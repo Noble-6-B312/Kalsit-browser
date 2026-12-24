@@ -4,7 +4,6 @@
 //! thread, never from the GTK main thread. It never receives a URL from page
 //! content or user navigation.
 
-use std::fs;
 use std::io::Read;
 use std::path::Path;
 use std::time::Duration;
@@ -143,14 +142,6 @@ fn validate_feed_snapshot(
         return Err("La fecha del feed no coincide con los metadatos del proveedor".to_string());
     }
     Ok(())
-}
-
-/// Remove a partially written snapshot only when the caller explicitly
-/// decides to discard it; the updater itself never writes temporary files.
-pub fn snapshot_exists(destination: &Path) -> bool {
-    fs::symlink_metadata(destination)
-        .map(|metadata| metadata.file_type().is_file())
-        .unwrap_or(false)
 }
 
 #[cfg(test)]
