@@ -24,7 +24,6 @@ code { padding: .15rem .35rem; border-radius: .3rem; background: rgba(127,127,12
 struct TabRecord {
     page: gtk::Box,
     web_view: webkit6::WebView,
-    title: gtk::Label,
 }
 
 #[derive(Clone)]
@@ -45,7 +44,12 @@ fn active_view(tabs: &Tabs, active_id: &Cell<u32>) -> Option<webkit6::WebView> {
         .map(|tab| tab.web_view.clone())
 }
 
-fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>, active_id: &Cell<u32>, controls: &Controls) {
+fn refresh_active(
+    id: u32,
+    tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
+    active_id: &Cell<u32>,
+    controls: &Controls,
+) {
     if active_id.get() != id {
         return;
     }
@@ -103,7 +107,6 @@ fn append_tab(
     tabs.borrow_mut().insert(id, TabRecord {
         page: page.clone(),
         web_view: web_view.clone(),
-        title: title.clone(),
     });
 
     notebook.append_page(&page, Some(&tab_label));
@@ -118,9 +121,7 @@ fn append_tab(
     let controls_for_load = controls.clone();
     web_view.connect_load_changed(move |_, event| {
         if active_for_load.get() == id {
-            if let Some(tabs) = weak_tabs.upgrade() {
-                refresh_active(id, &Rc::downgrade(&tabs), &active_for_load, &controls_for_load);
-            }
+            refresh_active(id, &weak_tabs, &active_for_load, &controls_for_load);
             controls_for_load.status.set_text(&format!("Carga: {event:?}"));
         }
     });
@@ -150,8 +151,12 @@ fn append_tab(
             (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade())
         else { return };
 
-        let removed_id = tabs.borrow().iter()
-            .find_map(|(tab_id, record)| (record.page == page).then_some(*tab_id));
+        let removed_id = {
+            let tabs_ref = tabs.borrow();
+            tabs_ref.iter().find_map(|(tab_id, record)| {
+                (record.page == page).then_some(*tab_id)
+            })
+        };
 
         if let Some(index) = notebook.page_num(&page) {
             notebook.remove_page(Some(index));
@@ -161,14 +166,30 @@ fn append_tab(
         }
 
         if notebook.n_pages() == 0 {
-            append_tab(&notebook, &tabs, &session_for_close, &active_for_close, &next_for_close, &controls_for_close);
+            append_tab(
+                &notebook,
+                &tabs,
+                &session_for_close,
+                &active_for_close,
+                &next_for_close,
+                &controls_for_close,
+            );
         } else if let Some(index) = notebook.current_page() {
             if let Some(page) = notebook.nth_page(Some(index)) {
-                if let Some(selected_id) = tabs.borrow().iter()
-                    .find_map(|(tab_id, record)| (record.page == page).then_some(*tab_id))
-                {
+                let selected_id = {
+                    let tabs_ref = tabs.borrow();
+                    tabs_ref.iter().find_map(|(tab_id, record)| {
+                        (record.page == page).then_some(*tab_id)
+                    })
+                };
+                if let Some(selected_id) = selected_id {
                     active_for_close.set(selected_id);
-                    refresh_active(selected_id, &Rc::downgrade(&tabs), &active_for_close, &controls_for_close);
+                    refresh_active(
+                        selected_id,
+                        &Rc::downgrade(&tabs),
+                        &active_for_close,
+                        &controls_for_close,
+                    );
                 }
             }
         }
@@ -201,7 +222,14 @@ fn main() {
         address.set_placeholder_text(Some("https://ejemplo.com"));
         let status = gtk::Label::new(Some("Preparado"));
         status.set_xalign(0.0);
-        let controls = Controls { address: address.clone(), status: status.clone(), back: back.clone(), forward: forward.clone(), reload: reload.clone(), stop: stop.clone() };
+        let controls = Controls {
+            address: address.clone(),
+            status: status.clone(),
+            back: back.clone(),
+            forward: forward.clone(),
+            reload: reload.clone(),
+            stop: stop.clone(),
+        };
 
         let notebook = gtk::Notebook::new();
         notebook.set_scrollable(true);
@@ -212,16 +240,18 @@ fn main() {
             let weak_tabs = Rc::downgrade(&tabs);
             let active = Rc::clone(&active_id);
             let controls = controls.clone();
-            notebook.connect_switch_page(move |notebook, page, _| {
-                if let Some(tabs) = weak_tabs.upgrade() {
-                    if let Some(id) = tabs.borrow().iter()
-                        .find_map(|(id, record)| (record.page == *page).then_some(*id))
-                    {
-                        active.set(id);
-                        refresh_active(id, &Rc::downgrade(&tabs), &active, &controls);
-                    }
+            notebook.connect_switch_page(move |_notebook, page, _| {
+                let Some(tabs) = weak_tabs.upgrade() else { return };
+                let selected_id = {
+                    let tabs_ref = tabs.borrow();
+                    tabs_ref.iter().find_map(|(id, record)| {
+                        (record.page == *page).then_some(*id)
+                    })
+                };
+                if let Some(id) = selected_id {
+                    active.set(id);
+                    refresh_active(id, &Rc::downgrade(&tabs), &active, &controls);
                 }
-                let _ = notebook;
             });
         }
 
@@ -232,7 +262,9 @@ fn main() {
             let active = Rc::clone(&active_id);
             let next = Rc::clone(&next_id);
             let controls = controls.clone();
-            new_tab.connect_clicked(move |_| append_tab(&notebook, &tabs, &session, &active, &next, &controls));
+            new_tab.connect_clicked(move |_| {
+                append_tab(&notebook, &tabs, &session, &active, &next, &controls)
+            });
         }
 
         for (button, action) in [
@@ -262,7 +294,9 @@ fn main() {
             let status = status.clone();
             address.connect_activate(move |entry| {
                 let raw = entry.text().trim().to_string();
-                if raw.is_empty() { return; }
+                if raw.is_empty() {
+                    return;
+                }
                 let uri = if raw.starts_with("http://") || raw.starts_with("https://") {
                     raw
                 } else if raw.contains(' ') || raw.contains(':') {
