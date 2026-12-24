@@ -1,4 +1,5 @@
 pub mod threat_list;
+pub mod threat_store;
 mod downloads;
 mod history;
 mod navigation;
