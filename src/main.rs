@@ -83,7 +83,18 @@ fn permission_label(type_name: &str) -> &'static str {
 
 fn attach_permission_policy(web_view: &webkit6::WebView) {
     web_view.connect_permission_request(|view, request| {
-        let permission = permission_label(request.type_().name());
+        let permission = if let Some(media) =
+            request.downcast_ref::<webkit6::UserMediaPermissionRequest>()
+        {
+            match (media.is_for_audio_device(), media.is_for_video_device()) {
+                (true, true) => "tu cámara y micrófono",
+                (true, false) => "tu micrófono",
+                (false, true) => "tu cámara",
+                (false, false) => "tus dispositivos multimedia",
+            }
+        } else {
+            permission_label(request.type_().name())
+        };
         let origin = view.uri()
             .and_then(|uri| url::Url::parse(uri.as_str()).ok())
             .and_then(|uri| uri.host_str().map(str::to_owned))
