@@ -32,6 +32,11 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Cosmetic scope | Apply a cosmetic rule on the main page and a nested frame | Only the intended document/frame is modified |
 | Site bypass | Append a domain-scoped `ignore-previous-rules` rule for one fixture origin | Protection is bypassed only for that origin and does not disable other sites; if this cannot be proven, per-site bypass design is revised |
 | Atomic replacement | Compile a valid replacement while an old filter is active, then simulate compilation failure | Old filter remains active unless replacement compilation succeeds |
+| Versioned identifiers | Save a candidate using a fresh generation identifier while the active generation remains stored | Candidate compilation does not overwrite the active generation |
+| Candidate verification | Save and then load a candidate filter before activation | Candidate is activated only after load succeeds |
+| Crash recovery | Simulate restart with old manifest, new orphan candidate, and missing active generation | Startup selects only the manifest generation or known-good fallback; orphan is ignored |
+| Manifest durability | Interrupt active-generation manifest replacement at each write stage | Startup reads either a complete old or complete new manifest; filesystem guarantees are documented |
+| Garbage collection | Keep active and previous known-good generations while removing older orphans | No active or recovery filter is removed |
 | Web-process extension | Load a minimal extension and receive a test request | Extension initializes in the web process and observes the request; do not use the current generated callback until its nullability defect is fixed |
 | Nullable callback safety | Trigger an ordinary request with no redirect response (only after a null-safe adapter exists) | Handler safely handles a null response pointer without constructing a Rust reference |
 | Redirect callback safety | Trigger a real HTTP redirect (only after a null-safe adapter exists) | Handler safely receives the non-null previous response and matches the redirected URL |
