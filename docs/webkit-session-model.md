@@ -21,9 +21,19 @@ WebKitGTK 6.0 trasladó la gestión de red desde las APIs antiguas de `WebContex
 2. Mantenerla en el controlador de ventana o en un propietario de perfil de vida más larga que todas las pestañas.
 3. Construir cada nueva WebView normal con exactamente esa sesión compartida.
 4. No crear una sesión persistente independiente por pestaña: dividiría cookies y otros datos que normalmente deben compartirse entre pestañas.
-5. Definir directorios persistentes de datos y caché mediante ubicaciones XDG antes de escribir código de producción. No fijar rutas personales ni asumir que el directorio de trabajo es una ubicación válida.
+5. La sesión normal de producción usa directorios explícitos derivados de GLib/XDG: `user_data_dir()/rhovian-browser/webkit-data` para datos web y `user_cache_dir()/rhovian-browser/webkit-cache` para caché. El arranque crea ambos directorios y muestra un error si no puede prepararlos; no cae silenciosamente en otra ubicación.
 
-### Navegación privada (futura)
+#### Perfil normal implementado
+
+`src/profile.rs` crea una única `NetworkSession` persistente con rutas explícitas:
+- Datos web: directorio de datos XDG del usuario, bajo `rhovian-browser/webkit-data`.
+- Caché: directorio de caché XDG del usuario, bajo `rhovian-browser/webkit-cache`.
+
+Las carpetas se preparan antes de crear la sesión. Si el sistema no permite crearlas o sus rutas no pueden representarse como UTF-8 para la API de WebKit, la inicialización se detiene con un diálogo de error. Todas las pestañas normales continúan compartiendo esta sesión. No se han añadido todavía perfiles múltiples ni modo privado.
+
+El historial reciente de Caldris sigue siendo una lista acotada en memoria (`src/history.rs`); no se persiste en disco. Es independiente de los datos de sitios web gestionados por WebKit. La barra de historial puede mostrar direcciones completas, incluidas sus cadenas de consulta, mientras la aplicación permanezca abierta: esto es una limitación de privacidad conocida y no debe confundirse con los logs, que no deben registrar URI sensibles.
+
+## Navegación privada (futura)
 
 1. Crear una sesión efímera separada para el conjunto de pestañas privadas.
 2. Compartir esa sesión solo entre las pestañas que pertenezcan al mismo contexto privado, si se adopta ese modelo.
@@ -85,7 +95,7 @@ Existe `experiments/webkit-tabs-spike/`, aislado del Cargo principal. Usa una se
 
 El spike ahora usa referencias débiles para los controles compartidos en callbacks de WebView y registra terminaciones del proceso web por pestaña. No hace recarga automática.
 
-La sesión usa directorios predeterminados de WebKit solo para este experimento. No es todavía la política de almacenamiento de producción: las rutas XDG y la separación de perfiles siguen pendientes. Tampoco incluye búsqueda, historial, descargas, ventanas emergentes, modo privado, restauración de sesión ni política de permisos. El manejo de ventanas emergentes se estudia por separado en `experiments/webkit-popup-spike/`.
+La sesión del spike usa directorios predeterminados de WebKit. No comparte la configuración explícita XDG del perfil normal de producción; las rutas XDG y la separación de perfiles para el spike siguen fuera de su alcance. Tampoco incluye búsqueda, historial, descargas, ventanas emergentes, modo privado, restauración de sesión ni política de permisos. El manejo de ventanas emergentes se estudia por separado en `experiments/webkit-popup-spike/`.
 
 ## Errores de carga y recuperación
 
