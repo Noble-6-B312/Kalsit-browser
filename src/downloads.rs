@@ -62,6 +62,54 @@ fn remember_download(
     save_history(&records);
 }
 
+fn is_manually_openable(path: &Path) -> bool {
+    let extension = path.extension().and_then(|value| value.to_str())
+        .unwrap_or_default().to_ascii_lowercase();
+    matches!(extension.as_str(),
+        "pdf" | "txt" | "md" | "csv" | "rtf" | "odt" | "doc" | "docx"
+        | "xls" | "xlsx" | "ods" | "ppt" | "pptx" | "odp"
+        | "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg"
+        | "mp3" | "ogg" | "wav" | "flac" | "mp4" | "m4v" | "webm"
+        | "mkv" | "avi" | "zip" | "7z" | "tar" | "gz" | "bz2" | "xz"
+    )
+}
+
+fn show_open_error(error: gtk::glib::Error) {
+    let dialog = gtk::MessageDialog::builder()
+        .message_type(gtk::MessageType::Error)
+        .buttons(gtk::ButtonsType::Close)
+        .text("No se pudo abrir el archivo")
+        .secondary_text(error.to_string())
+        .modal(true)
+        .build();
+    dialog.connect_response(|dialog, _| dialog.close());
+    dialog.present();
+}
+
+fn confirm_and_open_file(path: PathBuf) {
+    if !path.is_file() || !is_manually_openable(&path) { return; }
+    let filename = path.file_name().and_then(|value| value.to_str()).unwrap_or("archivo descargado").to_string();
+    let dialog = gtk::MessageDialog::builder()
+        .message_type(gtk::MessageType::Warning)
+        .buttons(gtk::ButtonsType::YesNo)
+        .text("¿Abrir este archivo?")
+        .secondary_text(&format!("{filename}\nSe abrirá con la aplicación predeterminada del escritorio. Abre únicamente archivos en los que confíes."))
+        .modal(true)
+        .build();
+    dialog.connect_response(move |dialog, response| {
+        dialog.close();
+        if response == gtk::ResponseType::Yes && path.is_file() {
+            let uri = gtk::gio::File::for_path(&path).uri();
+            gtk::gio::AppInfo::launch_default_for_uri_async(
+                uri.as_str(),
+                None::<&gtk::gio::AppLaunchContext>,
+                None::<&gtk::gio::Cancellable>,
+                move |result| { if let Err(error) = result { show_open_error(error); } },
+            );
+        }
+    });
+    dialog.present();
+}
 fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     row.set_margin_top(4);
@@ -70,9 +118,17 @@ fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
     label.set_xalign(0.0);
     label.set_hexpand(true);
     label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    let open = gtk::Button::with_label("Abrir…");
+    open.add_css_class("flat");
+    let filename = record.filename.clone();
+    let open_filename = filename.clone();
+    open.set_sensitive(is_manually_openable(Path::new(&filename)));
+    open.connect_clicked(move |_| {
+        let Some(directory) = downloads_directory() else { return };
+        confirm_and_open_file(directory.join(&open_filename));
+    });
     let folder = gtk::Button::with_label("Mostrar carpeta");
     folder.add_css_class("flat");
-    let filename = record.filename.clone();
     folder.connect_clicked(move |_| {
         let Some(directory) = downloads_directory() else { return };
         if !directory.join(&filename).is_file() { return; }
@@ -81,23 +137,12 @@ fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
             uri.as_str(),
             None::<&gtk::gio::AppLaunchContext>,
             None::<&gtk::gio::Cancellable>,
-            move |result| {
-                if let Err(error) = result {
-                    let dialog = gtk::MessageDialog::builder()
-                        .message_type(gtk::MessageType::Error)
-                        .buttons(gtk::ButtonsType::Close)
-                        .text("No se pudo mostrar la carpeta de descarga")
-                        .secondary_text(error.to_string())
-                        .modal(true)
-                        .build();
-                    dialog.connect_response(|dialog, _| dialog.close());
-                    dialog.present();
-                }
-            },
+            move |result| { if let Err(error) = result { show_open_error(error); } },
         );
     });
     row.add_css_class("download-finished");
     row.append(&label);
+    row.append(&open);
     row.append(&folder);
     list.append(&row);
 }
