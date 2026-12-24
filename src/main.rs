@@ -110,28 +110,18 @@ impl Controls {
 }
 
 fn permission_label(type_name: &str) -> Option<&'static str> {
-    if type_name.contains("Geolocation") {
-        Some("tu ubicación")
-    } else if type_name.contains("UserMedia") {
-        Some("tu cámara o micrófono")
-    } else if type_name.contains("Notification") {
-        Some("mostrar notificaciones")
-    } else if type_name.contains("Fullscreen") {
-        Some("usar pantalla completa")
-    } else if type_name.contains("PointerLock") {
-        Some("bloquear el puntero")
-    } else if type_name.contains("Clipboard") {
-        Some("acceder al portapapeles")
-    } else if type_name.contains("DeviceInfo") {
-        Some("información de tus dispositivos")
-    } else if type_name.contains("WebsiteDataAccess") {
-        Some("acceder a datos de otro sitio")
-    } else if type_name.contains("MediaKeySystem") {
-        Some("usar contenido multimedia protegido")
-    } else if type_name.contains("XR") {
-        Some("iniciar una sesión de realidad virtual o aumentada")
-    } else {
-        None
+    match type_name {
+        "WebKitGeolocationPermissionRequest" => Some("tu ubicación"),
+        "WebKitUserMediaPermissionRequest" => Some("tu cámara o micrófono"),
+        "WebKitNotificationPermissionRequest" => Some("mostrar notificaciones"),
+        "WebKitFullscreenPermissionRequest" => Some("usar pantalla completa"),
+        "WebKitPointerLockPermissionRequest" => Some("bloquear el puntero"),
+        "WebKitClipboardPermissionRequest" => Some("acceder al portapapeles"),
+        "WebKitDeviceInfoPermissionRequest" => Some("información de tus dispositivos"),
+        "WebKitWebsiteDataAccessPermissionRequest" => Some("acceder a datos de otro sitio"),
+        "WebKitMediaKeySystemPermissionRequest" => Some("usar contenido multimedia protegido"),
+        "WebKitXRPermissionRequest" => Some("iniciar una sesión de realidad virtual o aumentada"),
+        _ => None,
     }
 }
 
@@ -679,6 +669,9 @@ mod permission_tests {
     #[test]
     fn unknown_permission_types_are_not_approvable_by_default() {
         assert_eq!(permission_label("WebKitFuturePermissionRequest"), None);
+        assert_eq!(permission_label("FutureGeolocationPermissionRequest"), None);
+        assert_eq!(permission_label("WebKitGeolocationPermissionRequestV2"), None);
+        assert_eq!(permission_label("NotWebKitNotificationPermissionRequest"), None);
     }
 
     #[test]
