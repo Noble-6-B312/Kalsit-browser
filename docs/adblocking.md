@@ -152,6 +152,35 @@ References:
 - adblock-rust Request constructor and fields: https://docs.rs/adblock/latest/adblock/request/struct.Request.html
 - adblock-rust Engine network matching: https://docs.rs/adblock/latest/adblock/struct.Engine.html
 
+
+## UserContentManager lifecycle: confirmed API, unresolved live-update behavior
+
+The pinned Rust bindings expose `add_filter`, `remove_filter`, `remove_filter_by_id`, and `remove_all_filters` on `UserContentManager`. WebKit's C API documents that a filter can be reused across multiple managers and that filters are added to or removed from the manager's content-rule controller.
+
+What this confirms:
+- A manager can hold content filters and exposes explicit removal operations.
+- The same loaded filter object can be shared with multiple managers.
+- Rhovian can construct a manager with one compiled generation and pass it to a WebView.
+
+What the API documentation does **not** establish:
+- The precedence or composition semantics when multiple independent filters are attached.
+- Whether adding/removing a filter changes resource decisions for already-loaded documents, in-flight requests, or only later navigations.
+- Whether replacing filters is atomic from the perspective of every existing WebView.
+
+Therefore the conservative design remains:
+1. Compile one combined rule set per generation; do not split one logical list set across multiple manager filters.
+2. Attach exactly one active generation when constructing a WebView.
+3. Treat live replacement for existing WebViews as unproven. Until runtime tests establish otherwise, switch generations through a controlled WebView reload/recreation path rather than claiming an atomic hot swap.
+4. Keep the previous compiled generation on disk until every live view has moved to the new generation and the new generation has survived restart validation.
+5. Test add/remove behavior with a page that keeps issuing controlled requests, including a request already in flight, then navigate again and compare the observed generation.
+
+Do not infer that a successful `add_filter` or `remove_filter` call proves that all existing page contexts immediately use the new rules.
+
+References:
+- Rust `UserContentManager` 0.6.1 API: https://docs.rs/webkit6/0.6.1/webkit6/struct.UserContentManager.html
+- WebKitGTK 6.0 `add_filter`: https://webkitgtk.org/reference/webkitgtk/6.0/method.UserContentManager.add_filter.html
+- WebKitGTK 6.0 `remove_filter`: https://webkitgtk.org/reference/webkitgtk/6.0/method.UserContentManager.remove_filter.html
+
 ## Proposed minimal integration spike
 
 Do this in an isolated test target or temporary branch, not in the main browser startup path:
