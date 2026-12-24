@@ -41,6 +41,14 @@ Esto es independiente de web-process-terminated: una carga fallida no implica ne
 
 No se ha conectado aún WebView::create ni se ha habilitado target=_blank deliberadamente. La binding documenta que el callback debe devolver una WebView relacionada con la vista de origen y que no debe mostrarse hasta ready-to-show. La integración requiere coordinar el propietario de pestañas y la presentación GTK diferida. Se mantiene pendiente en vez de devolver una vista no adjunta o ignorar silenciosamente la solicitud.
 
+## Spike aislado de ventanas nuevas
+
+Se creó experiments/webkit-popup-spike/ para probar el contrato de WebKit sin modificar la app principal. El handler create devuelve una nueva WebView construida con related_view(source_view). Su página GTK queda adjunta al notebook pero oculta hasta ready-to-show; entonces se muestra y selecciona.
+
+La propiedad related-view es construct-only. No se debe reemplazar por una WebView normal con solo la misma NetworkSession: la relación con la vista origen también importa para el modelo de procesos de WebKit. Los callbacks de ready-to-show conservan referencias débiles a la página y al notebook.
+
+Pendiente de validación: confirmar que la página permanece correctamente retenida mientras está oculta, probar varias solicitudes simultáneas, cerrar la ventana durante la preparación, verificar target=_blank y window.open(), y comprobar que no se muestra una ventana GTK independiente. El spike no implementa aún el cierre solicitado por window.close() ni las propiedades de ventana.
+
 ## Otros comportamientos revisados
 
 ### GTK puro: `experiments/gtk-notebook-spike/`
