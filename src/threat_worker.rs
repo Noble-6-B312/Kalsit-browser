@@ -8,9 +8,12 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::io::Read;
+use std::sync::Mutex;
 
 use crate::threat_state::{CachedThreatList, load_cached_snapshot, record_successful_update};
 use crate::threat_update::{UpdateReport, fetch_and_install_primary};
+
+static REFRESH_MUTEX: Mutex<()> = Mutex::new(());
 
 #[derive(Debug)]
 pub enum CacheWorkerResult {
@@ -25,32 +28,6 @@ pub enum RefreshWorkerResult {
 }
 
 
-struct RefreshLock(PathBuf);
-
-impl RefreshLock {
-    fn acquire(parent: &Path) -> Result<Self, String> {
-        let path = parent.join("primary-update.lock");
-        OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-            .map_err(|error| {
-                if error.kind() == std::io::ErrorKind::AlreadyExists {
-                    "Ya hay una actualización del feed en curso".to_string()
-                } else {
-                    format!("No se pudo reservar la actualización del feed: {error}")
-                }
-            })?;
-        Ok(Self(path))
-    }
-}
-
-impl Drop for RefreshLock {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
-    }
-}
-
 /// Install immutable, content-addressed snapshots, then atomically switch the
 /// sidecar pointer. A crash before the sidecar replacement leaves the previous
 /// cache usable; at worst it leaves an unreferenced snapshot file.
@@ -63,7 +40,8 @@ fn refresh_versioned_snapshot(
     }
     let parent = snapshot_path.parent()
         .ok_or_else(|| "La ruta del snapshot no tiene directorio padre".to_string())?;
-    let _lock = RefreshLock::acquire(parent)?;
+    let _lock = REFRESH_MUTEX.lock()
+        .map_err(|_| "El bloqueo interno de actualización quedó envenenado".to_string())?;
     let staging_path = parent.join("primary-update.pending.json");
     let report = fetch_and_install_primary(&staging_path)?;
     let final_path = parent.join(format!("primary-{}.json", report.sha256));
