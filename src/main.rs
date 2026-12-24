@@ -1,7 +1,11 @@
 mod navigation;
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use webkit6::{gtk, prelude::*};
 use webkit6::gtk::prelude::*;
+use webkit6::LoadEvent;
 
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_PAGE: &str = "https://example.com";
@@ -36,6 +40,11 @@ fn main() -> gtk::glib::ExitCode {
 
         let web_view = webkit6::WebView::new();
         web_view.set_vexpand(true);
+
+        let status_label = gtk::Label::new(Some("Ready"));
+        status_label.set_xalign(0.0);
+        status_label.set_margin_start(8);
+        status_label.set_margin_end(8);
 
         let back_view = web_view.clone();
         back_button.connect_clicked(move |_| {
@@ -74,9 +83,42 @@ fn main() -> gtk::glib::ExitCode {
         let address_entry = address_bar.clone();
         let back_control = back_button.clone();
         let forward_control = forward_button.clone();
-        web_view.connect_load_changed(move |view, _| {
-            if let Some(uri) = view.uri() {
-                address_entry.set_text(uri.as_str());
+        let load_status = status_label.clone();
+        let load_failed = Rc::new(Cell::new(false));
+        let failed_for_signal = load_failed.clone();
+
+        web_view.connect_load_failed(move |_, _, failing_uri, error| {
+            failed_for_signal.set(true);
+            load_status.set_text(&format!("Could not load {failing_uri}: {error}"));
+            false
+        });
+
+        web_view.connect_load_changed(move |view, event| {
+            match event {
+                LoadEvent::Started => {
+                    load_failed.set(false);
+                    status_label.set_text("Loading…");
+                }
+                LoadEvent::Redirected => {
+                    status_label.set_text("Redirected…");
+                }
+                LoadEvent::Committed => {
+                    status_label.set_text("Receiving page…");
+                }
+                LoadEvent::Finished => {
+                    if !load_failed.get() {
+                        status_label.set_text("Ready");
+                    }
+                }
+                _ => {}
+            }
+
+            if matches!(event, LoadEvent::Redirected | LoadEvent::Committed | LoadEvent::Finished) {
+                if let Some(uri) = view.uri() {
+                    address_entry.set_text(uri.as_str());
+                    address_entry.remove_css_class("error");
+                    address_entry.set_tooltip_text(None);
+                }
             }
 
             back_control.set_sensitive(view.can_go_back());
@@ -85,6 +127,7 @@ fn main() -> gtk::glib::ExitCode {
 
         layout.append(&toolbar);
         layout.append(&web_view);
+        layout.append(&status_label);
         window.set_child(Some(&layout));
 
         web_view.load_uri(START_PAGE);
