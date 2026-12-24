@@ -275,6 +275,18 @@ mod tests {
     }
 
     #[test]
+    fn built_in_provider_catalogue_contains_validated_https_endpoints() {
+        let providers = SearchProvider::built_in_providers();
+        assert_eq!(
+            providers.iter().map(|provider| provider.id.as_str()).collect::<Vec<_>>(),
+            vec!["duckduckgo", "google", "bing"]
+        );
+        for provider in providers {
+            assert!(provider.build_search_url("caldris test").is_ok());
+        }
+    }
+
+    #[test]
     fn invalid_search_provider_templates_are_rejected() {
         for template in [
             "http://search.example/?q=%s",
