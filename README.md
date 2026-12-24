@@ -21,7 +21,7 @@ A lightweight, privacy-focused desktop web browser for Linux, built with Rust, G
 - Una vista WebKit por pestaña; las pestañas normales comparten una sesión de red. / One WebKit view per tab; ordinary tabs share one network session.
 - Gestor inicial de descargas ligado a `NetworkSession`: lista, progreso estimado, cancelación, nombres saneados y selección de nombres que no sobrescriben archivos existentes. / Initial `NetworkSession`-owned download manager: list, estimated progress, cancellation, sanitized filenames, and non-overwriting destination selection.
 - Las solicitudes `target=_blank` y `window.open()` crean pestañas relacionadas, presentadas cuando WebKit emite `ready-to-show`; no abren ventanas GTK independientes. / `target=_blank` and `window.open()` requests create related tabs, presented when WebKit emits `ready-to-show`; they do not open separate GTK windows.
-- DuckDuckGo es el proveedor inicial; la configuración validada del proveedor activo se carga desde un archivo GLib KeyFile en el directorio XDG de configuración. Todavía no hay pantalla para cambiarlo desde la aplicación. / DuckDuckGo is the initial provider; the validated active provider configuration is loaded from a GLib KeyFile in the XDG configuration directory. There is not yet an in-app screen to change it.
+- Selector compacto de buscador con DuckDuckGo, Google y Bing; el proveedor activo se guarda en un archivo GLib KeyFile dentro del directorio XDG de configuración. Las búsquedas se envían únicamente al proveedor elegido al pulsar Intro. / Compact search-engine selector with DuckDuckGo, Google, and Bing; the active provider is saved in a GLib KeyFile under the XDG configuration directory. Searches are sent only to the selected provider when Enter is pressed.
 - Sin telemetría propia, cuentas obligatorias ni servicio de sincronización. / No browser-owned telemetry, mandatory account, or synchronization service.
 - Sin dependencia de Chromium/Blink. / No Chromium/Blink dependency.
 
@@ -44,9 +44,9 @@ cargo check
 cargo run
 ```
 
-La aplicación abre una página de inicio local y no carga un sitio externo hasta que se introduce una dirección o búsqueda. En la barra, dominios con punto, localhost y direcciones IP se interpretan como destinos HTTPS si no llevan esquema; HTTP/HTTPS explícitos y `about:blank` se aceptan. Las palabras y frases se buscan con DuckDuckGo. Los esquemas no admitidos y las credenciales incrustadas se rechazan. El Historial se mantiene solo en memoria, no se guarda entre sesiones y no sustituye al historial atrás/adelante gestionado por WebKit.
+La aplicación abre una página de inicio local y no carga un sitio externo hasta que se introduce una dirección o búsqueda. En la barra, dominios con punto, localhost y direcciones IP se interpretan como destinos HTTPS si no llevan esquema; HTTP/HTTPS explícitos y `about:blank` se aceptan. Las palabras y frases se buscan con el proveedor seleccionado (DuckDuckGo, Google o Bing). Los esquemas no admitidos y las credenciales incrustadas se rechazan. El Historial se mantiene solo en memoria, no se guarda entre sesiones y no sustituye al historial atrás/adelante gestionado por WebKit.
 
-The application opens a local start page and does not load an external site until an address or search is entered. In the address bar, dotted domains, localhost, and IP addresses without a scheme are treated as HTTPS destinations; explicit HTTP/HTTPS and `about:blank` are accepted. Words and phrases are searched with DuckDuckGo. Unsupported schemes and embedded credentials are rejected. History is session-only and does not replace WebKit's back/forward navigation history.
+The application opens a local start page and does not load an external site until an address or search is entered. In the address bar, dotted domains, localhost, and IP addresses without a scheme are treated as HTTPS destinations; explicit HTTP/HTTPS and `about:blank` are accepted. Words and phrases are searched with the selected provider (DuckDuckGo, Google, or Bing). Unsupported schemes and embedded credentials are rejected. History is session-only and does not replace WebKit's back/forward navigation history.
 
 La lógica de historial, resolución, codificación de búsquedas y lectura/escritura de preferencias tiene pruebas unitarias escritas, pero todavía no se ha ejecutado una compilación ni las pruebas en Debian 13.
 
@@ -67,7 +67,7 @@ The history, address-resolution, search-encoding, and preference load/save logic
 2. Verificar direcciones, búsquedas, historial de navegación, redirecciones y estado de carga. / Verify address entry, searches, navigation history, redirects, and load-state behavior.
 3. Probar compatibilidad real, reproducción multimedia, permisos y estabilidad básica. / Test real-world compatibility, media playback, permissions, and basic stability.
 4. Validar localmente las pestañas, el cierre/reordenamiento, las cargas simultáneas y las descargas en KDE/Wayland. / Validate tabs, close/reorder behavior, concurrent loads, and downloads locally on KDE/Wayland.
-5. Completar la interfaz de preferencias y conectar los cambios con el almacenamiento validado. / Complete the preferences UI and connect changes to validated storage.
+5. Ampliar las preferencias solo cuando exista una necesidad clara, incluida la gestión segura de proveedores personalizados. / Extend preferences only when there is a clear need, including safe custom-provider management.
 6. Diseñar y probar las protecciones de privacidad. / Design and test privacy protections.
 7. Medir rendimiento y memoria antes de optimizar. / Measure performance and memory use before optimizing.
 8. Preparar paquetes Debian `.deb` reproducibles. / Package reproducible Debian `.deb` builds.
