@@ -53,6 +53,12 @@ pub fn resolve_input(input: &str) -> Result<NavigationTarget, AddressError> {
         return normalize_address(input).map(NavigationTarget::Url);
     }
 
+    // Whitespace makes this a search phrase, even when it contains punctuation
+    // such as a colon ("site: example.com", for instance).
+    if input.chars().any(char::is_whitespace) {
+        return build_search_url(input).map(NavigationTarget::Search);
+    }
+
     // A colon followed by a non-numeric suffix is likely an explicit scheme
     // (for example, javascript: or ftp:), not a hostname and port.
     if let Some((prefix, suffix)) = input.split_once(':') {
@@ -62,10 +68,6 @@ pub fn resolve_input(input: &str) -> Result<NavigationTarget, AddressError> {
         if !is_host_port && prefix.chars().all(|ch| ch.is_ascii_alphabetic()) {
             return Err(AddressError::UnsupportedScheme);
         }
-    }
-
-    if input.chars().any(char::is_whitespace) {
-        return build_search_url(input).map(NavigationTarget::Search);
     }
 
     let candidate = format!("https://{input}");
@@ -179,6 +181,15 @@ mod tests {
             panic!("expected a search target");
         };
         assert_eq!(url.query_pairs().find(|(key, _)| key == "q").unwrap().1, "cats & dogs");
+
+        let target = resolve_input("site: example.com").unwrap();
+        let NavigationTarget::Search(url) = target else {
+            panic!("expected a search target");
+        };
+        assert_eq!(
+            url.query_pairs().find(|(key, _)| key == "q").unwrap().1,
+            "site: example.com"
+        );
     }
 
     #[test]
