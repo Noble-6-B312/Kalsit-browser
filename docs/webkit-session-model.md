@@ -92,11 +92,11 @@ La sesión usa directorios predeterminados de WebKit solo para este experimento.
 La señal `WebView::load-failed` se emite cuando falla una operación de carga. En `webkit6 0.6.1`, el callback Rust recibe la vista, el evento de carga, la URI fallida y un `glib::Error`, y devuelve `bool`.
 
 Política del spike:
-- Guardar el mensaje y la URI fallida en el estado de la pestaña afectada.
+- Marcar un fallo genérico en el estado de la pestaña afectada; no conservar ni mostrar la URI fallida en el mensaje de estado, porque su query puede contener códigos de un solo uso o tokens de sesión.
 - Actualizar el estado compartido solo si esa pestaña sigue seleccionada.
 - Devolver `false` desde el callback para no suprimir el manejador predeterminado de WebKit; así se conserva su página de error estándar.
-- Mantener el error visible en la barra de estado hasta que comience una nueva navegación o una recarga explícita.
-- No convertir el texto de error o la URI en HTML. Se muestran como texto GTK normal.
+- Mantener el aviso genérico visible en la barra de estado hasta que comience una nueva navegación o una recarga explícita.
+- No escribir URI fallidas completas en logs ni mensajes de diagnóstico.
 
 Esto cubre errores ordinarios de carga, no terminaciones del proceso web, que siguen siendo un estado separado.
 
