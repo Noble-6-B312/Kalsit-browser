@@ -12,7 +12,7 @@ The request is retained while the dialog is open. Closing the dialog without cho
 
 The current labels cover:
 - Geolocation.
-- Camera and microphone access.
+- Camera and microphone access, with separate wording when WebKit identifies only one device type.
 - Website notifications.
 - Pointer lock.
 - Clipboard access.
@@ -39,3 +39,9 @@ Unknown request types use a generic protected-feature description and still requ
 - Dedicated manual tests for permission requests on Debian/KDE/Wayland.
 
 Do not add persistent grants until origin identity, storage lifecycle, private browsing behavior, and revocation semantics are designed and tested.
+
+## API references
+
+- WebKitGTK 6.0 permission request interface: https://webkitgtk.org/reference/webkitgtk/6.0/iface.PermissionRequest.html
+- WebKitGTK 6.0 WebView permission-request signal: https://webkitgtk.org/reference/webkitgtk/6.0/signal.WebView.permission-request.html
+- Rust `webkit6` 0.6.1 permission request API: https://docs.rs/webkit6/0.6.1/webkit6/prelude/trait.PermissionRequestExt.html
