@@ -60,11 +60,31 @@ Some unsupported options can be dropped when a rule also contains supported opti
 
 The converter also inserts an approximation for first-party document behavior because the target content-blocking format cannot express the exact ABP semantics. This must be covered by tests to ensure ordinary navigation is never blocked accidentally.
 
+## Native content-filter path: why it is the preferred experiment
+
+WebKit's content-filter pipeline is not a UI-side request callback. WebKit compiles a JSON rule set into an internal efficient representation and evaluates it in its resource-loading path. Its documented design also supports CSS injection for cosmetic rules. This avoids making Rhovian classify every request in application code and avoids the unsafe web-process callback discussed below.
+
+The JSON model has ordered rules. Actions are evaluated in order, and `ignore-previous-rules` can cancel earlier actions in the same content-blocking rule set. This ordering has architectural consequences:
+
+- Prefer one combined rule set for the enabled lists and browser-owned exceptions, rather than several independently attached filters whose cross-filter precedence has not been established.
+- Preserve the order emitted by `adblock-rust`; do not sort rules alphabetically or group them by type.
+- Record the order and source list of each test rule in fixtures.
+- Test allow/exception rules, first-party document handling, and cosmetic selectors together; isolated rule tests are insufficient.
+- A per-site protection bypass may be expressible as a carefully placed domain-scoped `ignore-previous-rules` rule, but this is only a candidate. Verify its exact scope and interaction with cosmetic rules in WebKitGTK before promising per-site controls.
+- To update rules safely, compile a complete replacement filter first. Only after compilation succeeds should the active filter be replaced; retain the previous filter on failure.
+
+The WebKit documentation describes triggers for URL, resource type, load type, and document domain, and explicitly warns that overly broad patterns can have unintended effects. The exact resource-type vocabulary and behavior must be checked against the WebKitGTK runtime packaged by Debian 13; do not blindly assume every newer Safari resource type is accepted by every WebKitGTK release.
+
+References:
+- WebKit content blocker architecture and ordered rules: https://webkit.org/blog/3476/content-blockers-first-look/
+- WebKitGTK filter store and JSON import: https://webkitgtk.org/reference/webkit2gtk/2.36.6/WebKitUserContentFilterStore.html
+- Current Rust manager API, including filter removal: https://docs.rs/webkit6/0.6.1/webkit6/struct.UserContentManager.html
+
 ## Alternative path: WebKit web-process extension
 
 A request-level interception hook exists in WebKit's C API, and a separate Rust binding crate exposes a wrapper for it. However, the currently published Rust crate is `webkit-web-process-extension6 0.6.0` (not 0.6.1), and the generated callback has a nullability mismatch described below. This is research only, not an approved integration path.
 
-The WebKit signal is emitted immediately before a request is sent. A handler can modify the request or cancel it. It is emitted again for redirects, with the previous response supplied as context. This is a real request interception point inside the web process, unlike the UI-only content-filter conversion path.
+The WebKit signal is emitted immediately before a request is sent. A handler can modify the request or cancel it. It is emitted again for redirects, with the previous response supplied as context. This is a request interception point inside the web process. It is not needed for the preferred native content-filter path, which performs matching inside WebKit's own resource-loading pipeline.
 
 The Rust extension bindings document the required loading model:
 
