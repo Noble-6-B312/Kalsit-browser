@@ -34,7 +34,9 @@ Brave's `adblock-rust` is the leading candidate for parsing and converting stand
 
 This is not full Brave blocker parity. The converter targets Apple's content-blocking representation and explicitly cannot represent several advanced rule families, including scriptlets, redirects, CSP, removeparam, procedural cosmetic rules, and some advanced regex/domain conditions. WebKit format compatibility must be proven with a local integration spike on Debian 13 before the dependency is added.
 
-See [adblocking integration research](adblocking.md) for confirmed APIs, conversion limitations, licensing notes, test plan, and release requirements.
+A separate WebKit web-process extension is another candidate for request-level interception. Its Rust bindings expose a pre-request callback, but it requires a separately loaded module and additional packaging/process integration. It is not yet selected.
+
+See [adblocking integration research](adblocking.md) for confirmed APIs, conversion limitations, the extension alternative, licensing notes, test plan, and release requirements.
 
 ## Web archive recovery
 
