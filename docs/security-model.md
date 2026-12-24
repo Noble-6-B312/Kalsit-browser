@@ -116,6 +116,29 @@ Phishing.Database también publica listas, pero la licencia del repositorio/cód
 
 Una posible fase posterior podría evaluar un proveedor con licencia explícita para integración en navegadores redistribuidos, o una lista de dominio público/CC0 con procedencia y mantenimiento verificables. También puede evaluarse un importador de listas locales elegidas por el usuario, claramente etiquetadas como listas personales y sin afirmar que constituyen protección completa.
 
+### 3.1. Referencias de diseño: Firefox, Brave y Chromium (24-12-2026)
+
+La comparación de sus mecanismos públicos sirve para orientar el diseño, no para copiar implementaciones ni asumir que sus listas tienen la misma licencia o cobertura.
+
+- **Firefox:** descarga listas locales de phishing, malware y software no deseado aproximadamente cada 30 minutos. La documentación de Mozilla indica que la actualización de listas no comunica qué sitios visita el usuario. Ante una coincidencia, puede realizar una comprobación adicional enviando información parcial derivada de la dirección, no la URL completa. La protección de descargas es un flujo distinto y puede enviar metadatos de ciertos ejecutables a Google Safe Browsing.
+- **Brave escritorio:** utiliza la implementación Safe Browsing de Chromium. Su documentación describe comprobaciones locales con prefijos de SHA-256 y una consulta de hashes completos solo si hay coincidencia potencial. Brave afirma que no envía URLs completas a Google y que canaliza las consultas mediante un proxy propio para separar la IP del usuario del proveedor. Sus listas se actualizan aproximadamente cada 30 minutos y se consideran válidas durante 45 minutos.
+- **Chromium/Chrome:** ofrece niveles de protección estándar y mejorada con diferentes compromisos de privacidad. La documentación de Chrome explica que incluso el modo estándar puede enviar datos adicionales ante señales de un incidente; el modo mejorado puede compartir URLs y fragmentos de contenido en más situaciones. No se adoptará ese comportamiento como valor predeterminado de Caldris.
+
+**Decisiones para Caldris:**
+
+1. Mantener el feed local y la comparación local como camino normal; no transmitir cada URL visitada.
+2. Separar protección de navegación, descargas y extensiones. El prototipo actual solo contempla reputación de host para navegación web; no debe presentarse como protección de archivos o complementos.
+3. No afirmar que el feed Primary equivale a Safe Browsing: la cobertura, granularidad y frecuencia de actualización son diferentes. Una lista de dominios no sustituye una reputación de URL completa ni análisis de contenido.
+4. No copiar los intervalos de 30/45 minutos sin medir la cadencia real del feed elegido. La política actual de seis horas para intentar actualizar y 24 horas para marcar caché obsoleta es una política provisional del prototipo, no una equivalencia con Firefox o Brave.
+5. Si más adelante se estudia una verificación remota opcional, debe especificar exactamente qué dato se envía, a qué proveedor, bajo qué condición y cómo se desactiva. No se habilitará por defecto ni se enviarán URLs completas.
+6. Una coincidencia debe producir una advertencia explicativa y reversible, no una afirmación de certeza. Una ausencia de coincidencia o una lista vencida tampoco garantiza que el sitio sea seguro.
+
+Fuentes de referencia:
+- Mozilla Support, funcionamiento y privacidad de Phishing and Malware Protection: https://support.mozilla.org/en-US/kb/how-does-phishing-and-malware-protection-work
+- Brave Help Center, Safe Browsing en Brave: https://support.brave.app/hc/en-us/articles/15222663599629-Safe-Browsing-in-Brave
+- Brave, política de privacidad del navegador: https://brave.com/privacy/browser/
+- Google Chrome Help, protección de datos en Safe Browsing: https://support.google.com/chrome/answer/13844634
+
 ### 4. Permisos web
 
 La política actual permanece por solicitud: mostrar un diálogo para capacidades reconocidas, denegar tipos desconocidos y no guardar concesiones.
