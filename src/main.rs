@@ -213,6 +213,10 @@ fn attach_navigation_policy(web_view: &webkit6::WebView) {
         };
 
         match parsed.scheme() {
+            "http" | "https" if !parsed.username().is_empty() || parsed.password().is_some() => {
+                navigation_decision.ignore();
+                true
+            }
             "http" | "https" => false,
             "about" if parsed.as_str() == "about:blank" => false,
             // These are web-content schemes, not desktop application handlers.
