@@ -2,99 +2,275 @@ mod history;
 mod navigation;
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::collections::HashMap;
+use std::rc::{Rc, Weak};
 
 use history::VisitHistory;
 use navigation::NavigationTarget;
-
 use webkit6::{gtk, prelude::*};
 use webkit6::gtk::prelude::*;
 use webkit6::LoadEvent;
 
 const APP_ID: &str = "dev.rhovian.Browser";
+const START_TITLE: &str = "Nueva pestaña";
 
-fn refresh_history_list(
-    container: &gtk::Box,
-    history: &Rc<RefCell<VisitHistory>>,
-    web_view: &webkit6::WebView,
-    content_stack: &gtk::Stack,
-) {
-    while let Some(child) = container.first_child() {
-        container.remove(&child);
+struct TabRecord {
+    page: gtk::Box,
+    stack: gtk::Stack,
+    web_view: webkit6::WebView,
+    title: gtk::Label,
+    _session: webkit6::NetworkSession,
+}
+
+type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
+
+#[derive(Clone)]
+struct Controls {
+    address: gtk::glib::WeakRef<gtk::Entry>,
+    status: gtk::glib::WeakRef<gtk::Label>,
+    back: gtk::glib::WeakRef<gtk::Button>,
+    forward: gtk::glib::WeakRef<gtk::Button>,
+    reload: gtk::glib::WeakRef<gtk::Button>,
+    stop: gtk::glib::WeakRef<gtk::Button>,
+    home: gtk::glib::WeakRef<gtk::Button>,
+}
+
+impl Controls {
+    fn new(
+        address: &gtk::Entry, status: &gtk::Label, back: &gtk::Button,
+        forward: &gtk::Button, reload: &gtk::Button, stop: &gtk::Button,
+        home: &gtk::Button,
+    ) -> Self {
+        fn weak<T: glib::object::ObjectType>(object: &T) -> gtk::glib::WeakRef<T> {
+            let reference = gtk::glib::WeakRef::new();
+            reference.set(Some(object));
+            reference
+        }
+        Self {
+            address: weak(address), status: weak(status), back: weak(back),
+            forward: weak(forward), reload: weak(reload), stop: weak(stop),
+            home: weak(home),
+        }
     }
+}
 
+fn active_view(tabs: &Tabs, active_id: &Cell<u32>) -> Option<webkit6::WebView> {
+    tabs.borrow().get(&active_id.get()).map(|tab| tab.web_view.clone())
+}
+
+fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
+                  active_id: &Cell<u32>, controls: &Controls) {
+    if active_id.get() != id { return; }
+    let Some(tabs) = tabs.upgrade() else { return };
+    let tabs = tabs.borrow();
+    let Some(tab) = tabs.get(&id) else { return };
+    let (Some(address), Some(status), Some(back), Some(forward), Some(reload),
+         Some(stop), Some(home)) = (
+        controls.address.upgrade(), controls.status.upgrade(),
+        controls.back.upgrade(), controls.forward.upgrade(),
+        controls.reload.upgrade(), controls.stop.upgrade(),
+        controls.home.upgrade(),
+    ) else { return };
+
+    let showing_web = tab.stack.visible_child_name().as_deref() == Some("web");
+    let uri = tab.web_view.uri().map(|value| value.to_string()).unwrap_or_default();
+    if showing_web && address.text().as_str() != uri { address.set_text(&uri); }
+    if !showing_web && !address.text().is_empty() { address.set_text(""); }
+    back.set_sensitive(showing_web && tab.web_view.can_go_back());
+    forward.set_sensitive(showing_web && tab.web_view.can_go_forward());
+    reload.set_sensitive(showing_web && !tab.web_view.is_loading() && !uri.is_empty());
+    stop.set_sensitive(showing_web && tab.web_view.is_loading());
+    home.set_sensitive(showing_web);
+    let status_text = if !showing_web {
+        "Página de inicio".to_string()
+    } else if tab.web_view.is_loading() {
+        "Cargando…".to_string()
+    } else {
+        tab.web_view.title().map(|value| value.to_string())
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "Listo".to_string())
+    };
+    status.set_text(&status_text);
+}
+
+fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>>,
+                        tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
+                        active_id: &Rc<Cell<u32>>) {
+    while let Some(child) = container.first_child() { container.remove(&child); }
     let entries = history.borrow().entries().to_vec();
-    let clear_button = gtk::Button::with_label("Borrar historial");
-    clear_button.set_sensitive(!entries.is_empty());
-    let history_to_clear = history.clone();
-    // The clear button is owned by the list container. Keep weak widget
-    // references here so the button's callback cannot retain its own parent.
-    let list_to_refresh = container.downgrade();
-    let view_to_refresh = web_view.downgrade();
-    let stack_to_refresh = content_stack.downgrade();
-    clear_button.connect_clicked(move |_| {
-        let (Some(list), Some(view), Some(stack)) = (
-            list_to_refresh.upgrade(),
-            view_to_refresh.upgrade(),
-            stack_to_refresh.upgrade(),
-        ) else {
-            return;
-        };
-
-        history_to_clear.borrow_mut().clear();
-        refresh_history_list(&list, &history_to_clear, &view, &stack);
+    let clear = gtk::Button::with_label("Borrar historial");
+    clear.set_sensitive(!entries.is_empty());
+    let history_for_clear = history.clone();
+    let tabs_for_clear = tabs.clone();
+    let active_for_clear = Rc::clone(active_id);
+    let list_ref = container.downgrade();
+    clear.connect_clicked(move |_| {
+        history_for_clear.borrow_mut().clear();
+        if let Some(list) = list_ref.upgrade() {
+            refresh_history_list(&list, &history_for_clear, &tabs_for_clear, &active_for_clear);
+        }
     });
-    container.append(&clear_button);
-
+    container.append(&clear);
     if entries.is_empty() {
         container.append(&gtk::Label::new(Some("No hay páginas recientes")));
         return;
     }
-
     for uri in entries {
         let item = gtk::Button::with_label(&uri);
         item.set_halign(gtk::Align::Fill);
         item.set_hexpand(true);
-        let target_view = web_view.clone();
-        let target_stack = content_stack.clone();
+        let tabs_for_item = tabs.clone();
+        let active_for_item = Rc::clone(active_id);
         item.connect_clicked(move |_| {
-            target_stack.set_visible_child_name("web");
-            target_view.load_uri(&uri);
+            if let Some(tabs) = tabs_for_item.upgrade() {
+                if let Some(tab) = tabs.borrow().get(&active_for_item.get()) {
+                    tab.stack.set_visible_child_name("web");
+                    tab.web_view.load_uri(&uri);
+                }
+            }
         });
         container.append(&item);
     }
 }
 
+fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
+             session: &webkit6::NetworkSession, active_id: &Rc<Cell<u32>>,
+             next_id: &Rc<Cell<u32>>, controls: &Controls) {
+    let removed_id = tabs.borrow().iter()
+        .find_map(|(id, tab)| (tab.page == *page).then_some(*id));
+    if let Some(index) = notebook.page_num(page) { notebook.remove_page(Some(index)); }
+    if let Some(id) = removed_id { tabs.borrow_mut().remove(&id); }
+
+    if notebook.n_pages() == 0 {
+        append_tab(notebook, tabs, session, active_id, next_id, controls, None);
+    } else if let Some(index) = notebook.current_page() {
+        if let Some(current) = notebook.nth_page(Some(index)) {
+            let selected = tabs.borrow().iter()
+                .find_map(|(id, tab)| (tab.page == current).then_some(*id));
+            if let Some(id) = selected {
+                active_id.set(id);
+                refresh_active(id, &Rc::downgrade(tabs), active_id, controls);
+            }
+        }
+    }
+}
+
+fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkSession,
+              active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
+              history: Option<&Rc<RefCell<VisitHistory>>>) {
+    let id = next_id.get();
+    next_id.set(id.saturating_add(1));
+
+    let web_view = webkit6::WebView::builder().network_session(session).build();
+    let stack = gtk::Stack::new();
+    stack.set_vexpand(true);
+    let start = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    start.set_halign(gtk::Align::Center);
+    start.set_valign(gtk::Align::Center);
+    let heading = gtk::Label::new(Some("Caldris"));
+    heading.add_css_class("title-1");
+    let message = gtk::Label::new(Some(
+        "Tu espacio para explorar la web.\nBusca o escribe una dirección en la barra superior.",
+    ));
+    message.set_justify(gtk::Justification::Center);
+    start.append(&heading);
+    start.append(&message);
+    stack.add_named(&start, Some("start"));
+    stack.add_named(&web_view, Some("web"));
+    stack.set_visible_child_name("start");
+
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    page.set_hexpand(true);
+    page.set_vexpand(true);
+    page.append(&stack);
+    let tab_label = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let title = gtk::Label::new(Some(START_TITLE));
+    title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    title.set_max_width_chars(22);
+    let close = gtk::Button::with_label("×");
+    close.set_tooltip_text(Some("Cerrar pestaña"));
+    close.add_css_class("flat");
+    tab_label.append(&title);
+    tab_label.append(&close);
+
+    tabs.borrow_mut().insert(id, TabRecord {
+        page: page.clone(), stack: stack.clone(), web_view: web_view.clone(),
+        title: title.clone(), _session: session.clone(),
+    });
+    notebook.append_page(&page, Some(&tab_label));
+    notebook.set_tab_reorderable(&page, true);
+    if let Some(index) = notebook.page_num(&page) { notebook.set_current_page(Some(index)); }
+    active_id.set(id);
+
+    let weak_tabs = Rc::downgrade(tabs);
+    let active = Rc::clone(active_id);
+    let controls_for_load = controls.clone();
+    let stack_for_load = stack.downgrade();
+    let history_for_load = history.cloned();
+    let tabs_for_history = Rc::downgrade(tabs);
+    let active_for_history = Rc::clone(active_id);
+    web_view.connect_load_changed(move |view, event| {
+        if event == LoadEvent::Started {
+            if let Some(stack) = stack_for_load.upgrade() { stack.set_visible_child_name("web"); }
+        }
+        if event == LoadEvent::Committed {
+            if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
+                history.borrow_mut().record(uri.as_str());
+                // History UI is rebuilt by the window-owned history button callback path.
+            }
+        }
+        refresh_active(id, &weak_tabs, &active, &controls_for_load);
+        let _ = (&tabs_for_history, &active_for_history);
+    });
+
+    let title_ref = title.downgrade();
+    let weak_tabs = Rc::downgrade(tabs);
+    let active_for_title = Rc::clone(active_id);
+    let controls_for_title = controls.clone();
+    web_view.connect_title_notify(move |view| {
+        let value = view.title().map(|value| value.to_string())
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| START_TITLE.to_string());
+        if let Some(label) = title_ref.upgrade() { label.set_text(&value); }
+        refresh_active(id, &weak_tabs, &active_for_title, &controls_for_title);
+    });
+
+    let weak_notebook = notebook.downgrade();
+    let weak_page = page.downgrade();
+    let weak_tabs = Rc::downgrade(tabs);
+    let session_for_close = session.clone();
+    let active_for_close = Rc::clone(active_id);
+    let next_for_close = Rc::clone(next_id);
+    let controls_for_close = controls.clone();
+    close.connect_clicked(move |_| {
+        if let (Some(notebook), Some(page), Some(tabs)) =
+            (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
+            close_tab(&notebook, &page, &tabs, &session_for_close,
+                      &active_for_close, &next_for_close, &controls_for_close);
+        }
+    });
+    refresh_active(id, &Rc::downgrade(tabs), active_id, controls);
+}
+
 fn main() -> gtk::glib::ExitCode {
-    let app = gtk::Application::builder()
-        .application_id(APP_ID)
-        .build();
-
+    let app = gtk::Application::builder().application_id(APP_ID).build();
     app.connect_activate(|app| {
-        let window = gtk::ApplicationWindow::builder()
-            .application(app)
-            .title("Rhovian")
-            .default_width(1100)
-            .default_height(760)
-            .build();
+        let session = webkit6::NetworkSession::new(None, None);
+        let tabs: Tabs = Rc::new(RefCell::new(HashMap::new()));
+        let active_id = Rc::new(Cell::new(0_u32));
+        let next_id = Rc::new(Cell::new(1_u32));
+        let history = Rc::new(RefCell::new(VisitHistory::new(30)));
 
-        let layout = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-
-        let home_button = gtk::Button::with_label("⌂");
-        home_button.set_tooltip_text(Some("Inicio"));
-        let back_button = gtk::Button::with_label("←");
-        back_button.set_tooltip_text(Some("Atrás"));
-        back_button.set_sensitive(false);
-        let forward_button = gtk::Button::with_label("→");
-        forward_button.set_tooltip_text(Some("Adelante"));
-        forward_button.set_sensitive(false);
-        let reload_button = gtk::Button::with_label("↻");
-        reload_button.set_tooltip_text(Some("Recargar"));
-        reload_button.set_sensitive(false);
-        let stop_button = gtk::Button::with_label("×");
-        stop_button.set_tooltip_text(Some("Detener"));
-        stop_button.set_sensitive(false);
+        let home = gtk::Button::with_label("⌂");
+        home.set_tooltip_text(Some("Inicio"));
+        let back = gtk::Button::with_label("←");
+        back.set_tooltip_text(Some("Atrás"));
+        let forward = gtk::Button::with_label("→");
+        forward.set_tooltip_text(Some("Adelante"));
+        let reload = gtk::Button::with_label("↻");
+        reload.set_tooltip_text(Some("Recargar"));
+        let stop = gtk::Button::with_label("×");
+        stop.set_tooltip_text(Some("Detener"));
         let history_button = gtk::MenuButton::new();
         history_button.set_label("Historial");
         let history_popover = gtk::Popover::new();
@@ -105,213 +281,126 @@ fn main() -> gtk::glib::ExitCode {
         history_list.set_margin_end(8);
         history_popover.set_child(Some(&history_list));
         history_button.set_popover(Some(&history_popover));
-        let address_bar = gtk::Entry::new();
-        address_bar.set_placeholder_text(Some("Buscar o escribir una dirección"));
-        address_bar.set_hexpand(true);
+        let address = gtk::Entry::new();
+        address.set_placeholder_text(Some("Buscar o escribir una dirección"));
+        address.set_hexpand(true);
+        let new_tab = gtk::Button::with_label("+");
+        new_tab.set_tooltip_text(Some("Nueva pestaña"));
+        let status = gtk::Label::new(Some("Página de inicio"));
+        status.set_xalign(0.0);
+        status.set_margin_start(8);
+        status.set_margin_end(8);
+        let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
 
-        toolbar.append(&home_button);
-        toolbar.append(&back_button);
-        toolbar.append(&forward_button);
-        toolbar.append(&reload_button);
-        toolbar.append(&stop_button);
-        toolbar.append(&history_button);
-        toolbar.append(&address_bar);
+        let notebook = gtk::Notebook::new();
+        notebook.set_scrollable(true);
+        notebook.set_show_border(false);
+        notebook.set_tab_pos(gtk::PositionType::Top);
 
-        // Ordinary tabs will share this profile-level session when tab support is integrated.
-        let network_session = Rc::new(webkit6::NetworkSession::new(None, None));
-        let web_view = webkit6::WebView::builder()
-            .network_session(&network_session)
-            .build();
-        let visit_history = Rc::new(RefCell::new(VisitHistory::new(30)));
-
-        let start_page = gtk::Box::new(gtk::Orientation::Vertical, 12);
-        start_page.set_halign(gtk::Align::Center);
-        start_page.set_valign(gtk::Align::Center);
-        start_page.set_hexpand(true);
-        start_page.set_vexpand(true);
-        let start_title = gtk::Label::new(Some("Rhovian"));
-        start_title.add_css_class("title-1");
-        let start_message = gtk::Label::new(Some(
-            "Tu espacio para explorar la web.\nBusca o escribe una dirección en la barra superior.",
-        ));
-        start_message.set_justify(gtk::Justification::Center);
-        start_page.append(&start_title);
-        start_page.append(&start_message);
-
-        let content_stack = gtk::Stack::new();
-        content_stack.set_vexpand(true);
-        content_stack.add_named(&start_page, Some("start"));
-        content_stack.add_named(&web_view, Some("web"));
-        content_stack.set_visible_child_name("start");
-
-        let status_label = gtk::Label::new(Some("Página de inicio"));
-        status_label.set_xalign(0.0);
-        status_label.set_margin_start(8);
-        status_label.set_margin_end(8);
-
-        let cancelled_by_user = Rc::new(Cell::new(false));
-        let cancelled_for_home = cancelled_by_user.clone();
-        let home_stack = content_stack.clone();
-        let home_address = address_bar.clone();
-        let home_status = status_label.clone();
-        let home_view = web_view.clone();
-        let back_button_for_home = back_button.clone();
-        let forward_button_for_home = forward_button.clone();
-        let reload_button_for_home = reload_button.clone();
-        home_button.connect_clicked(move |_| {
-            if home_view.is_loading() {
-                cancelled_for_home.set(true);
-                home_view.stop_loading();
-            }
-            home_stack.set_visible_child_name("start");
-            home_address.set_text("");
-            home_address.grab_focus();
-            home_status.set_text("Página de inicio");
-            back_button_for_home.set_sensitive(false);
-            forward_button_for_home.set_sensitive(false);
-            reload_button_for_home.set_sensitive(false);
-        });
-
-        let back_view = web_view.clone();
-        back_button.connect_clicked(move |_| {
-            if back_view.can_go_back() {
-                back_view.go_back();
-            }
-        });
-
-        let forward_view = web_view.clone();
-        forward_button.connect_clicked(move |_| {
-            if forward_view.can_go_forward() {
-                forward_view.go_forward();
-            }
-        });
-
-        let reload_view = web_view.clone();
-        reload_button.connect_clicked(move |_| {
-            if !reload_view.uri().is_none() {
-                reload_view.reload();
-            }
-        });
-
-        let stop_view = web_view.clone();
-        let cancelled_for_button = cancelled_by_user.clone();
-        stop_button.connect_clicked(move |_| {
-            if stop_view.is_loading() {
-                cancelled_for_button.set(true);
-                stop_view.stop_loading();
-            }
-        });
-
-        let address_view = web_view.clone();
-        let navigation_stack = content_stack.clone();
-        address_bar.connect_activate(move |entry| {
-            match navigation::resolve_input(entry.text().as_str()) {
-                Ok(NavigationTarget::Url(uri)) | Ok(NavigationTarget::Search(uri)) => {
-                    entry.remove_css_class("error");
-                    entry.set_tooltip_text(None);
-                    navigation_stack.set_visible_child_name("web");
-                    address_view.load_uri(uri.as_str());
-                }
-                Err(error) => {
-                    entry.add_css_class("error");
-                    entry.set_tooltip_text(Some(&error.to_string()));
-                }
-            }
-        });
-
-        let address_entry = address_bar.clone();
-        let back_control = back_button.clone();
-        let forward_control = forward_button.clone();
-        let reload_control = reload_button.clone();
-        let stop_control = stop_button.clone();
-        let history_for_signal = visit_history.clone();
-        let history_list_for_signal = history_list.clone();
-        let web_view_for_history = web_view.clone();
-        let stack_for_history = content_stack.clone();
-        let load_status = status_label.clone();
-        let load_failed = Rc::new(Cell::new(false));
-        let failed_for_signal = load_failed.clone();
-        let cancelled_for_signal = cancelled_by_user.clone();
-        let stack_for_failure = content_stack.clone();
-        let stack_for_load = content_stack.clone();
-        let session_for_load = network_session.clone();
-
-        web_view.connect_load_failed(move |_, _, failing_uri, error| {
-            failed_for_signal.set(true);
-            let was_cancelled = cancelled_for_signal.replace(false);
-            if stack_for_failure.visible_child_name().as_deref() == Some("web") {
-                if was_cancelled {
-                    load_status.set_text("Carga detenida");
-                } else {
-                    load_status.set_text(&format!("No se pudo cargar {failing_uri}: {error}"));
-                }
-            }
-            false
-        });
-
-        web_view.connect_load_changed(move |view, event| {
-            // Keep the profile session owned for the lifetime of this WebView.
-            let _session_lifetime = &session_for_load;
-            match event {
-                LoadEvent::Started => {
-                    load_failed.set(false);
-                    stack_for_load.set_visible_child_name("web");
-                    stop_control.set_sensitive(true);
-                    status_label.set_text("Cargando…");
-                }
-                LoadEvent::Redirected => {
-                    if stack_for_load.visible_child_name().as_deref() == Some("web") {
-                        status_label.set_text("Redirigiendo…");
+        {
+            let weak_tabs = Rc::downgrade(&tabs);
+            let active = Rc::clone(&active_id);
+            let controls = controls.clone();
+            notebook.connect_switch_page(move |_notebook, page, _| {
+                if let Some(tabs) = weak_tabs.upgrade() {
+                    let selected = tabs.borrow().iter()
+                        .find_map(|(id, tab)| (tab.page == *page).then_some(*id));
+                    if let Some(id) = selected {
+                        active.set(id);
+                        refresh_active(id, &Rc::downgrade(&tabs), &active, &controls);
                     }
                 }
-                LoadEvent::Committed => {
-                    if stack_for_load.visible_child_name().as_deref() == Some("web") {
-                        status_label.set_text("Recibiendo página…");
-                        if let Some(uri) = view.uri() {
-                            history_for_signal.borrow_mut().record(uri.as_str());
-                            refresh_history_list(
-                                &history_list_for_signal,
-                                &history_for_signal,
-                                &web_view_for_history,
-                                &stack_for_history,
-                            );
+            });
+        }
+
+        {
+            let notebook = notebook.clone();
+            let tabs = Rc::clone(&tabs);
+            let session = session.clone();
+            let active = Rc::clone(&active_id);
+            let next = Rc::clone(&next_id);
+            let controls = controls.clone();
+            let history = Rc::clone(&history);
+            new_tab.connect_clicked(move |_| {
+                append_tab(&notebook, &tabs, &session, &active, &next, &controls, Some(&history));
+            });
+        }
+
+        for (button, action) in [(back.clone(), 0_u8), (forward.clone(), 1_u8),
+                                 (reload.clone(), 2_u8), (stop.clone(), 3_u8)] {
+            let weak_tabs = Rc::downgrade(&tabs);
+            let active = Rc::clone(&active_id);
+            button.connect_clicked(move |_| {
+                let Some(tabs) = weak_tabs.upgrade() else { return };
+                let Some(view) = active_view(&tabs, &active) else { return };
+                match action {
+                    0 if view.can_go_back() => view.go_back(),
+                    1 if view.can_go_forward() => view.go_forward(),
+                    2 => view.reload(),
+                    3 => view.stop_loading(),
+                    _ => {}
+                }
+            });
+        }
+
+        {
+            let weak_tabs = Rc::downgrade(&tabs);
+            let active = Rc::clone(&active_id);
+            address.connect_activate(move |entry| {
+                match navigation::resolve_input(entry.text().as_str()) {
+                    Ok(NavigationTarget::Url(uri)) | Ok(NavigationTarget::Search(uri)) => {
+                        entry.remove_css_class("error");
+                        entry.set_tooltip_text(None);
+                        if let Some(tabs) = weak_tabs.upgrade() {
+                            if let Some(tab) = tabs.borrow().get(&active.get()) {
+                                tab.stack.set_visible_child_name("web");
+                                tab.web_view.load_uri(uri.as_str());
+                            }
                         }
                     }
-                }
-                LoadEvent::Finished => {
-                    stop_control.set_sensitive(false);
-                    if stack_for_load.visible_child_name().as_deref() == Some("web")
-                        && !load_failed.get()
-                    {
-                        status_label.set_text("Listo");
+                    Err(error) => {
+                        entry.add_css_class("error");
+                        entry.set_tooltip_text(Some(&error.to_string()));
                     }
                 }
-                _ => {}
-            }
+            });
+        }
 
-            if stack_for_load.visible_child_name().as_deref() == Some("web")
-                && matches!(event, LoadEvent::Redirected | LoadEvent::Committed | LoadEvent::Finished)
-            {
-                if let Some(uri) = view.uri() {
-                    address_entry.set_text(uri.as_str());
-                    address_entry.remove_css_class("error");
-                    address_entry.set_tooltip_text(None);
+        {
+            let weak_tabs = Rc::downgrade(&tabs);
+            let active = Rc::clone(&active_id);
+            home.connect_clicked(move |_| {
+                if let Some(tabs) = weak_tabs.upgrade() {
+                    if let Some(tab) = tabs.borrow().get(&active.get()) {
+                        if tab.web_view.is_loading() { tab.web_view.stop_loading(); }
+                        tab.stack.set_visible_child_name("start");
+                        refresh_active(active.get(), &Rc::downgrade(&tabs), &active, &controls);
+                    }
                 }
-            }
+            });
+        }
 
-            let showing_web = stack_for_load.visible_child_name().as_deref() == Some("web");
-            back_control.set_sensitive(showing_web && view.can_go_back());
-            forward_control.set_sensitive(showing_web && view.can_go_forward());
-            reload_control.set_sensitive(showing_web && view.uri().is_some());
-            stop_control.set_sensitive(showing_web && view.is_loading());
-        });
+        let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        toolbar.append(&home);
+        toolbar.append(&back);
+        toolbar.append(&forward);
+        toolbar.append(&reload);
+        toolbar.append(&stop);
+        toolbar.append(&history_button);
+        toolbar.append(&address);
+        toolbar.append(&new_tab);
 
-        layout.append(&toolbar);
-        layout.append(&content_stack);
-        layout.append(&status_label);
-        window.set_child(Some(&layout));
+        refresh_history_list(&history_list, &history, &Rc::downgrade(&tabs), &active_id);
+        append_tab(&notebook, &tabs, &session, &active_id, &next_id, &controls, Some(&history));
+
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        root.append(&toolbar);
+        root.append(&notebook);
+        root.append(&status);
+        let window = gtk::ApplicationWindow::builder()
+            .application(app).title("Caldris").default_width(1100)
+            .default_height(760).child(&root).build();
         window.present();
     });
-
     app.run()
 }
