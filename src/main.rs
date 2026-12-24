@@ -1,6 +1,7 @@
 mod downloads;
 mod history;
 mod navigation;
+mod settings;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -384,6 +385,7 @@ fn main() -> gtk::glib::ExitCode {
     let app = gtk::Application::builder().application_id(APP_ID).build();
     app.connect_activate(|app| {
         let session = webkit6::NetworkSession::new(None, None);
+        let settings = settings::BrowserSettings::load_or_default();
         let tabs: Tabs = Rc::new(RefCell::new(HashMap::new()));
         let active_id = Rc::new(Cell::new(0_u32));
         let next_id = Rc::new(Cell::new(1_u32));
@@ -489,8 +491,9 @@ fn main() -> gtk::glib::ExitCode {
         {
             let weak_tabs = Rc::downgrade(&tabs);
             let active = Rc::clone(&active_id);
+            let search_provider = settings.search_provider.clone();
             address.connect_activate(move |entry| {
-                match navigation::resolve_input(entry.text().as_str()) {
+                match navigation::resolve_input_with_provider(entry.text().as_str(), &search_provider) {
                     Ok(NavigationTarget::Url(uri)) | Ok(NavigationTarget::Search(uri)) => {
                         entry.remove_css_class("error");
                         entry.set_tooltip_text(None);
