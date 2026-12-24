@@ -86,6 +86,10 @@ La página del dataset también declara CC0 para los datos, mientras que el repo
 
 **Decisión técnica provisional:** Primary queda aprobado como candidato de licencia para una prueba aislada, condicionado a fijar y archivar la versión exacta del feed y su metadato. Community queda excluido. No realizar consultas de reputación por cada visita: descargar el feed y comparar localmente. El endpoint de feeds documenta JSON con `list`, `count`, `updated_at`, `domains[]`, ETag/Last-Modified, gzip y SHA-256 publicados en `/v1/feeds`. El endpoint delta conserva eliminaciones durante 30 días; una sincronización más antigua devuelve HTTP 410 y requiere descarga completa. Para la primera prueba, preferir snapshot completo antes de implementar deltas.
 
+**Observación de una respuesta real de metadatos (20 de diciembre de 2026):** Primary declaraba 245.875 entradas y el JSON ocupaba 5.616.237 bytes; el SHA-256 publicado era `02accc76ee370b2c5fae9e24fe6d1552b2f5688ee5fc7999504f8233861e56cd`. Esto es una muestra fechada, no un valor permanente ni una verificación independiente: el siguiente paso de implementación deberá descargar los bytes y recalcular el hash localmente. La consulta de `/v1/health` observada el 23 de diciembre informó estado `ok`, sincronización reciente y ninguna lista obsoleta; ese estado también es temporal.
+
+El endpoint `/v1/feeds` es un índice de metadatos y checksums; el feed real es el recurso separado `/v1/feed/primary.json`. Caldris no debe considerar el checksum como firma digital: HTTPS protege el transporte y el hash detecta discrepancias respecto del índice recibido, pero ambos dependen de la confianza en el mismo proveedor.
+
 Antes de cualquier bloqueo:
 1. Validar cada hostname estrictamente (longitud, etiquetas DNS, puntos, caracteres, IDNA y rechazo de IPs/URLs malformadas).
 2. Comparar límites de dominio por etiquetas, nunca por simple coincidencia de sufijos de texto: `notexample.com` no debe coincidir con `example.com`.
