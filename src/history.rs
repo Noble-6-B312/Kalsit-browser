@@ -27,6 +27,11 @@ impl VisitHistory {
         self.entries.truncate(self.capacity);
     }
 
+    /// Remove every address from the in-memory recent list.
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
+
     pub fn entries(&self) -> &[String] {
         &self.entries
     }
@@ -78,6 +83,16 @@ mod tests {
     fn ignores_empty_addresses() {
         let mut history = VisitHistory::new(3);
         history.record("  ");
+        assert!(history.entries().is_empty());
+    }
+
+    #[test]
+    fn clear_removes_all_recent_addresses() {
+        let mut history = VisitHistory::new(5);
+        history.record("https://one.example");
+        history.record("https://two.example");
+        history.clear();
+
         assert!(history.entries().is_empty());
     }
 
