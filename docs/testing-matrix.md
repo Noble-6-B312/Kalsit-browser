@@ -38,6 +38,22 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 
 Protection must have a per-site disable path and a global off switch before being enabled by default. Begin with conservative lists; do not assume the full Brave/uBlock rule set can be represented by WebKit's content-filter format. The detailed integration spike is in [docs/adblocking.md](adblocking.md).
 
+## Web archive test matrix (planned; not implemented)
+
+| Area | Test | Expected result |
+|---|---|---|
+| Explicit action | Open current page in Wayback from the browser menu | Opens the matching archive page only after user action |
+| Main-document status | Main page returns 404 or 410 | Recovery prompt appears only when the optional feature is enabled |
+| Server failure | Main page returns 500 or 503 | Recovery prompt appears only when enabled |
+| Subresource | Image, script, or iframe returns 404 | No page-level archive prompt |
+| Redirect | Page redirects and final response is 200 | No error prompt |
+| TLS / network | Certificate, DNS, offline, timeout, or cancellation error | No automatic archive lookup |
+| Privacy | URL contains query parameters or credentials | No silent lookup; credential-bearing URLs are refused |
+| API failure | Wayback is unavailable, rate-limited, or returns malformed JSON | Original page/error remains usable |
+| No capture | Availability API reports no archived snapshot | No automatic navigation |
+
+The detailed behavior and privacy policy are in [docs/web-archive.md](web-archive.md).
+
 ## Test record
 
 For every test run, record:
