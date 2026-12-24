@@ -12,8 +12,16 @@ pub struct SearchProvider {
 }
 
 impl SearchProvider {
-    pub fn new(id: impl Into<String>, name: impl Into<String>, template: impl Into<String>) -> Self {
-        Self { id: id.into(), name: name.into(), template: template.into() }
+    pub fn new(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        template: impl Into<String>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            template: template.into(),
+        }
     }
 
     pub fn duckduckgo() -> Self {
@@ -21,15 +29,25 @@ impl SearchProvider {
     }
 
     pub fn build_search_url(&self, query: &str) -> Result<Url, AddressError> {
-        if self.id.trim().is_empty() || self.name.trim().is_empty() || self.template.matches("%s").count() != 1 {
+        if self.id.trim().is_empty()
+            || self.name.trim().is_empty()
+            || self.template.matches("%s").count() != 1
+        {
             return Err(AddressError::InvalidSearchProvider);
         }
         let expanded = self.template.replace("%s", QUERY_PLACEHOLDER);
         let mut url = Url::parse(&expanded).map_err(|_| AddressError::InvalidSearchProvider)?;
-        if url.scheme() != "https" || url.host_str().is_none() || !url.username().is_empty() || url.password().is_some() {
+        if url.scheme() != "https"
+            || url.host_str().is_none()
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
             return Err(AddressError::InvalidSearchProvider);
         }
-        let pairs: Vec<(String, String)> = url.query_pairs().map(|(key, value)| (key.into_owned(), value.into_owned())).collect();
+        let pairs: Vec<(String, String)> = url
+            .query_pairs()
+            .map(|(key, value)| (key.into_owned(), value.into_owned()))
+            .collect();
         if pairs.iter().filter(|(_, value)| value == QUERY_PLACEHOLDER).count() != 1 {
             return Err(AddressError::InvalidSearchProvider);
         }
@@ -37,7 +55,14 @@ impl SearchProvider {
         {
             let mut query_pairs = url.query_pairs_mut();
             for (key, value) in pairs {
-                query_pairs.append_pair(&key, if value == QUERY_PLACEHOLDER { query } else { &value });
+                query_pairs.append_pair(
+                    &key,
+                    if value == QUERY_PLACEHOLDER {
+                        query
+                    } else {
+                        &value
+                    },
+                );
             }
         }
         Ok(url)
@@ -71,7 +96,9 @@ impl fmt::Display for AddressError {
             Self::EmbeddedCredentials => {
                 f.write_str("Addresses containing embedded usernames or passwords are blocked.")
             }
-            Self::InvalidSearchProvider => f.write_str("The search provider configuration is not valid."),
+            Self::InvalidSearchProvider => {
+                f.write_str("The search provider configuration is not valid.")
+            }
         }
     }
 }
@@ -84,9 +111,14 @@ pub fn resolve_input(input: &str) -> Result<NavigationTarget, AddressError> {
 }
 
 /// Classify address-bar input independently from search-provider selection.
-pub fn resolve_input_with_provider(input: &str, provider: &SearchProvider) -> Result<NavigationTarget, AddressError> {
+pub fn resolve_input_with_provider(
+    input: &str,
+    provider: &SearchProvider,
+) -> Result<NavigationTarget, AddressError> {
     let input = input.trim();
-    if input.is_empty() { return Err(AddressError::Empty); }
+    if input.is_empty() {
+        return Err(AddressError::Empty);
+    }
     if input == "about:blank" || input.contains("://") {
         return normalize_address(input).map(NavigationTarget::Url);
     }
@@ -105,7 +137,8 @@ pub fn resolve_input_with_provider(input: &str, provider: &SearchProvider) -> Re
     let parsed = Url::parse(&candidate).map_err(|_| AddressError::Invalid)?;
     let host = parsed.host_str().ok_or(AddressError::Invalid)?;
     let is_ip = host.parse::<std::net::IpAddr>().is_ok();
-    let looks_like_host = is_ip || host.eq_ignore_ascii_case("localhost") || host.contains('.');
+    let looks_like_host =
+        is_ip || host.eq_ignore_ascii_case("localhost") || host.contains('.');
     if looks_like_host {
         normalize_address(&candidate).map(NavigationTarget::Url)
     } else {
@@ -147,7 +180,10 @@ pub fn normalize_address(input: &str) -> Result<Url, AddressError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AddressError, NavigationTarget, SearchProvider, normalize_address, resolve_input, resolve_input_with_provider};
+    use super::{
+        AddressError, NavigationTarget, SearchProvider, normalize_address, resolve_input,
+        resolve_input_with_provider,
+    };
 
     #[test]
     fn adds_https_to_bare_hostnames() {
@@ -214,8 +250,16 @@ mod tests {
 
     #[test]
     fn custom_provider_encodes_search_terms_and_preserves_other_parameters() {
-        let provider = SearchProvider::new("google", "Google", "https://www.google.com/search?q=%s&source=caldris");
-        let NavigationTarget::Search(url) = resolve_input_with_provider("cats & dogs + tea", &provider).unwrap() else { panic!("expected search"); };
+        let provider = SearchProvider::new(
+            "google",
+            "Google",
+            "https://www.google.com/search?q=%s&source=caldris",
+        );
+        let NavigationTarget::Search(url) =
+            resolve_input_with_provider("cats & dogs + tea", &provider).unwrap()
+        else {
+            panic!("expected search");
+        };
         let pairs: Vec<_> = url.query_pairs().collect();
         assert!(pairs.contains(&("q".into(), "cats & dogs + tea".into())));
         assert!(pairs.contains(&("source".into(), "caldris".into())));
@@ -223,9 +267,18 @@ mod tests {
 
     #[test]
     fn invalid_search_provider_templates_are_rejected() {
-        for template in ["http://search.example/?q=%s", "https://user:pass@search.example/?q=%s", "https://search.example/?q=%s&x=%s", "https://search.example/path/%s", "not a URL %s"] {
+        for template in [
+            "http://search.example/?q=%s",
+            "https://user:pass@search.example/?q=%s",
+            "https://search.example/?q=%s&x=%s",
+            "https://search.example/path/%s",
+            "not a URL %s",
+        ] {
             let provider = SearchProvider::new("custom", "Custom", template);
-            assert_eq!(provider.build_search_url("test"), Err(AddressError::InvalidSearchProvider));
+            assert_eq!(
+                provider.build_search_url("test"),
+                Err(AddressError::InvalidSearchProvider)
+            );
         }
     }
 
