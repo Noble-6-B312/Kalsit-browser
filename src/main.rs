@@ -133,16 +133,20 @@ fn main() -> gtk::glib::ExitCode {
         status_label.set_margin_start(8);
         status_label.set_margin_end(8);
 
+        let cancelled_by_user = Rc::new(Cell::new(false));
+        let cancelled_for_home = cancelled_by_user.clone();
         let home_stack = content_stack.clone();
         let home_address = address_bar.clone();
         let home_status = status_label.clone();
         let home_view = web_view.clone();
         home_button.connect_clicked(move |_| {
             if home_view.is_loading() {
+                cancelled_for_home.set(true);
                 home_view.stop_loading();
             }
             home_stack.set_visible_child_name("start");
             home_address.set_text("");
+            home_address.grab_focus();
             home_status.set_text("Página de inicio");
         });
 
@@ -168,7 +172,6 @@ fn main() -> gtk::glib::ExitCode {
         });
 
         let stop_view = web_view.clone();
-        let cancelled_by_user = Rc::new(Cell::new(false));
         let cancelled_for_button = cancelled_by_user.clone();
         stop_button.connect_clicked(move |_| {
             if stop_view.is_loading() {
