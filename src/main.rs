@@ -117,7 +117,11 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&history_button);
         toolbar.append(&address_bar);
 
-        let web_view = webkit6::WebView::new();
+        // Ordinary tabs will share this profile-level session when tab support is integrated.
+        let network_session = Rc::new(webkit6::NetworkSession::new(None, None));
+        let web_view = webkit6::WebView::builder()
+            .network_session(&network_session)
+            .build();
         let visit_history = Rc::new(RefCell::new(VisitHistory::new(30)));
 
         let start_page = gtk::Box::new(gtk::Orientation::Vertical, 12);
@@ -230,6 +234,7 @@ fn main() -> gtk::glib::ExitCode {
         let cancelled_for_signal = cancelled_by_user.clone();
         let stack_for_failure = content_stack.clone();
         let stack_for_load = content_stack.clone();
+        let session_for_load = network_session.clone();
 
         web_view.connect_load_failed(move |_, _, failing_uri, error| {
             failed_for_signal.set(true);
@@ -245,6 +250,8 @@ fn main() -> gtk::glib::ExitCode {
         });
 
         web_view.connect_load_changed(move |view, event| {
+            // Keep the profile session owned for the lifetime of this WebView.
+            let _session_lifetime = &session_for_load;
             match event {
                 LoadEvent::Started => {
                     load_failed.set(false);
