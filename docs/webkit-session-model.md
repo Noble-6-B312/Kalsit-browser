@@ -46,6 +46,12 @@ La política exacta para varias ventanas privadas aún debe decidirse: una sesi�
 - La política inicial recomendada es usar el directorio Descargas del usuario, sanitizar el nombre sugerido y elegir un nombre libre sin sobrescribir. La ruta XDG/directorio especial debe obtenerse del sistema, no codificarse. Si no se puede determinar un destino seguro, cancelar con un estado comprensible en vez de escribir en una ubicación inesperada.
 - El gestor debe mostrar estado y progreso sin retener referencias a pestañas cerradas. La cancelación explícita del usuario llama a `Download::cancel`; cerrar la pestaña de origen no debe hacerlo.
 
+## Gestor inicial integrado
+
+`src/downloads.rs` conecta `NetworkSession::download-started` con una lista GTK compartida. Conserva referencias fuertes a las descargas activas hasta `finished`, y las elimina de ese registro al finalizar. El callback de destino usa `glib::user_special_dir(UserDirectory::Downloads)`, sanea el nombre sugerido y busca un nombre libre con sufijo incremental. `allow-overwrite` permanece desactivado. La interfaz muestra progreso estimado y permite cancelar cada transferencia. Si no existe un directorio Descargas resoluble, cancela la transferencia en lugar de guardar en una ruta alternativa inesperada.
+
+Este primer corte no incluye reanudar, abrir archivo/carpeta, límites de concurrencia, selección interactiva de destino ni persistencia del historial de descargas. La búsqueda de nombre libre más `allow-overwrite(false)` evita sobrescrituras silenciosas; ante una carrera de filesystem la descarga puede fallar, pero no debe reemplazar el archivo que apareció entretanto. Todo el flujo sigue pendiente de validación local.
+
 ## Modelo de procesos y aislamiento
 
 WebKitGTK 6.0 mantiene el sandbox del proceso web obligatorio y el cambio de proceso entre sitios cruzados también es obligatorio. No asumir que una pestaña equivale a un proceso web exclusivo ni que compartir una NetworkSession implica compartir un único proceso web.
