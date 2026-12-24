@@ -1,3 +1,4 @@
+mod downloads;
 mod history;
 mod navigation;
 
@@ -395,6 +396,17 @@ fn main() -> gtk::glib::ExitCode {
         stop.set_tooltip_text(Some("Detener"));
         let history_button = gtk::MenuButton::new();
         history_button.set_label("Historial");
+        let downloads_button = gtk::MenuButton::new();
+        downloads_button.set_label("Descargas");
+        let downloads_popover = gtk::Popover::new();
+        let downloads_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        downloads_list.set_margin_top(8);
+        downloads_list.set_margin_bottom(8);
+        downloads_list.set_margin_start(8);
+        downloads_list.set_margin_end(8);
+        downloads_popover.set_child(Some(&downloads_list));
+        downloads_button.set_popover(Some(&downloads_popover));
+        downloads::attach(&session, &downloads_list);
         let history_popover = gtk::Popover::new();
         let history_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
         history_list.set_margin_top(8);
@@ -516,6 +528,7 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&reload);
         toolbar.append(&stop);
         toolbar.append(&history_button);
+        toolbar.append(&downloads_button);
         toolbar.append(&address);
         toolbar.append(&new_tab);
 
