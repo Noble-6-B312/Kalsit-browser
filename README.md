@@ -62,7 +62,7 @@ The history, address-resolution, and search-encoding logic has unit tests, but n
 1. Verificar la compilación nativa y el inicio en Debian 13 / Wayland. / Verify the native build and launch on Debian 13 / Wayland.
 2. Verificar direcciones, búsquedas, historial de navegación, redirecciones y estado de carga. / Verify address entry, searches, navigation history, redirects, and load-state behavior.
 3. Probar compatibilidad real, reproducción multimedia, permisos y estabilidad básica. / Test real-world compatibility, media playback, permissions, and basic stability.
-4. Prototipar el ciclo de vida de pestañas con GTK/Libadwaita antes de integrarlo con WebKit. / Prototype the GTK/Libadwaita tab lifecycle before integrating it with WebKit.
+4. Validar el prototipo aislado de pestañas GTK/Libadwaita (`experiments/tab-widget-spike/`) antes de integrarlo con WebKit. / Validate the isolated GTK/Libadwaita tab spike (`experiments/tab-widget-spike/`) before integrating it with WebKit.
 5. Integrar WebKit en cada pestaña y verificar el aislamiento de eventos. / Integrate WebKit into each tab and verify event isolation.
 6. Añadir persistencia solo cuando la navegación y las pestañas sean sólidas. / Add persistence only after navigation and tabs are stable.
 7. Diseñar y probar las protecciones de privacidad. / Design and test privacy protections.
