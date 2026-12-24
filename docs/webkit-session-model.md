@@ -103,6 +103,10 @@ El spike también instala un botón de cierre por pestaña y escucha `WebView::c
 
 Sigue siendo una prueba de ciclo de vida, no una política completa de ventanas: no gestiona diálogos modales, dimensiones/posición solicitadas, permisos, descargas ni límites contra creación abusiva de ventanas. No integrarlo en producción hasta compilarlo y probar cierres, múltiples solicitudes y navegación real.
 
+## Production close requests
+
+The production tab path now listens to `WebView::close` as well as the GTK close button. Both use the same window-owned tab removal routine, including replacement of the final tab and preservation of the shared history/session owners. This handles closure requests from an already existing page; it does not yet create tabs for `target=_blank` or `window.open()`.
+
 ## Fuentes primarias consultadas
 
 - Guía oficial de migración WebKitGTK 6.0: https://github.com/WebKit/WebKit/blob/main/Source/WebKit/gtk/migrating-to-webkitgtk-6.0.md
