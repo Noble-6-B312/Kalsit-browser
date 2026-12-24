@@ -806,6 +806,14 @@ fn main() -> gtk::glib::ExitCode {
         status.set_xalign(0.0);
         status.set_margin_start(8);
         status.set_margin_end(8);
+        let threat_status = gtk::Label::new(Some("Lista local: preparando servicio…"));
+        threat_status.set_xalign(0.0);
+        threat_status.set_margin_start(8);
+        threat_status.set_margin_end(8);
+        threat_status.set_tooltip_text(Some(
+            "El feed local todavía no está conectado a la política de navegación.",
+        ));
+        let threat_paths = profile::threat_cache_paths();
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
 
         let notebook = gtk::Notebook::new();
@@ -948,6 +956,68 @@ fn main() -> gtk::glib::ExitCode {
         root.append(&toolbar);
         root.append(&notebook);
         root.append(&status);
+        root.append(&threat_status);
+
+        match threat_paths {
+            Ok((snapshot_path, state_path)) => {
+                match threat_service::start_threat_service_async(snapshot_path, state_path) {
+                    Ok(receiver) => {
+                        let threat_status = threat_status.clone();
+                        gtk::glib::timeout_add_local(
+                            std::time::Duration::from_millis(100),
+                            move || match receiver.try_recv() {
+                                Ok(result) => {
+                                    let freshness_text = match result.cache.as_ref() {
+                                        Some(cache) => match cache.freshness {
+                                            threat_state::CacheFreshness::Fresh => {
+                                                format!("disponible · {} dominios · feed {}", cache.count, cache.updated_at)
+                                            }
+                                            threat_state::CacheFreshness::Stale => {
+                                                format!("obsoleta · {} dominios · feed {}", cache.count, cache.updated_at)
+                                            }
+                                            threat_state::CacheFreshness::ClockSkew => {
+                                                format!("reloj no confiable · {} dominios", cache.count)
+                                            }
+                                        },
+                                        None => "no disponible; no se puede evaluar".to_string(),
+                                    };
+                                    let update_text = match result.update {
+                                        threat_service::ThreatUpdateStatus::NotNeeded => "sin actualización necesaria",
+                                        threat_service::ThreatUpdateStatus::Updated(_) => "actualizada",
+                                        threat_service::ThreatUpdateStatus::Failed(_) => "falló la actualización",
+                                    };
+                                    threat_status.set_text(&format!(
+                                        "Lista local: {freshness_text} · {update_text} · bloqueo aún no activado"
+                                    ));
+                                    if let Some(error) = result.cache_error {
+                                        threat_status.set_tooltip_text(Some(&format!(
+                                            "No se pudo cargar la caché anterior: {error}"
+                                        )));
+                                    }
+                                    gtk::glib::ControlFlow::Break
+                                }
+                                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                                    gtk::glib::ControlFlow::Continue
+                                }
+                                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                                    threat_status.set_text(
+                                        "Lista local: el servicio terminó sin entregar un resultado",
+                                    );
+                                    gtk::glib::ControlFlow::Break
+                                }
+                            },
+                        );
+                    }
+                    Err(error) => threat_status.set_text(&format!(
+                        "Lista local: no se pudo iniciar el servicio · {error}"
+                    )),
+                }
+            }
+            Err(error) => threat_status.set_text(&format!(
+                "Lista local: no se pudo preparar el almacenamiento · {error}"
+            )),
+        }
+
         let window = gtk::ApplicationWindow::builder()
             .application(app).title("Caldris").default_width(1100)
             .default_height(760).child(&root).build();
