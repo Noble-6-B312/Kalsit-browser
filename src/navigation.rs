@@ -28,6 +28,15 @@ impl SearchProvider {
         Self::new("duckduckgo", "DuckDuckGo", "https://duckduckgo.com/?q=%s")
     }
 
+    /// Search engines offered directly by the browser.
+    pub fn built_in_providers() -> Vec<Self> {
+        vec![
+            Self::duckduckgo(),
+            Self::new("google", "Google", "https://www.google.com/search?q=%s"),
+            Self::new("bing", "Bing", "https://www.bing.com/search?q=%s"),
+        ]
+    }
+
     pub fn build_search_url(&self, query: &str) -> Result<Url, AddressError> {
         if self.id.trim().is_empty()
             || self.name.trim().is_empty()
