@@ -11,6 +11,16 @@ fn downloads_directory() -> Option<PathBuf> {
         .filter(|path| path.is_dir())
 }
 
+fn is_filename_format_control(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{061c}'
+            | '\u{200e}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2066}'..='\u{2069}'
+    )
+}
+
 fn safe_filename(suggested: &str) -> String {
     let name = Path::new(suggested)
         .file_name()
@@ -20,13 +30,22 @@ fn safe_filename(suggested: &str) -> String {
     let cleaned: String = name
         .chars()
         .map(|ch| {
-            if ch.is_control() || matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+            if ch.is_control()
+                || is_filename_format_control(ch)
+                || matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+            {
                 '_'
             } else {
                 ch
             }
         })
         .collect();
+
+    // Keep below common filesystem component limits, counting UTF-8 bytes.
+    let mut cleaned = cleaned.trim().trim_matches('.').to_string();
+    while cleaned.len() > 240 {
+        cleaned.pop();
+    }
     let cleaned = cleaned.trim().trim_matches('.');
     if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
         "download".to_string()
@@ -253,6 +272,18 @@ mod tests {
     fn replaces_empty_and_dot_names() {
         assert_eq!(safe_filename(".."), "download");
         assert_eq!(safe_filename(""), "download");
+    }
+
+    #[test]
+    fn removes_bidirectional_format_controls_from_names() {
+        assert_eq!(safe_filename("photo\u{202e}gpj.exe"), "photo_gpj.exe");
+    }
+
+    #[test]
+    fn keeps_sanitized_names_within_a_safe_component_length() {
+        let name = safe_filename(&format!("{}.txt", "é".repeat(200)));
+        assert!(name.len() <= 240);
+        assert!(!name.is_empty());
     }
 
     #[test]
