@@ -41,7 +41,7 @@ impl Controls {
         forward: &gtk::Button, reload: &gtk::Button, stop: &gtk::Button,
         home: &gtk::Button,
     ) -> Self {
-        fn weak<T: glib::object::ObjectType>(object: &T) -> gtk::glib::WeakRef<T> {
+        fn weak<T: gtk::glib::object::ObjectType>(object: &T) -> gtk::glib::WeakRef<T> {
             let reference = gtk::glib::WeakRef::new();
             reference.set(Some(object));
             reference
@@ -135,14 +135,14 @@ fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>
 
 fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
              session: &webkit6::NetworkSession, active_id: &Rc<Cell<u32>>,
-             next_id: &Rc<Cell<u32>>, controls: &Controls) {
+             next_id: &Rc<Cell<u32>>, controls: &Controls, history_list: &gtk::Box) {
     let removed_id = tabs.borrow().iter()
         .find_map(|(id, tab)| (tab.page == *page).then_some(*id));
     if let Some(index) = notebook.page_num(page) { notebook.remove_page(Some(index)); }
     if let Some(id) = removed_id { tabs.borrow_mut().remove(&id); }
 
     if notebook.n_pages() == 0 {
-        append_tab(notebook, tabs, session, active_id, next_id, controls, None);
+        append_tab(notebook, tabs, session, active_id, next_id, controls, None, &gtk::Box::new(gtk::Orientation::Vertical, 0));
     } else if let Some(index) = notebook.current_page() {
         if let Some(current) = notebook.nth_page(Some(index)) {
             let selected = tabs.borrow().iter()
@@ -207,6 +207,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let controls_for_load = controls.clone();
     let stack_for_load = stack.downgrade();
     let history_for_load = history.cloned();
+    let history_list_ref = history_list.downgrade();
     let tabs_for_history = Rc::downgrade(tabs);
     let active_for_history = Rc::clone(active_id);
     web_view.connect_load_changed(move |view, event| {
@@ -216,7 +217,9 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         if event == LoadEvent::Committed {
             if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
                 history.borrow_mut().record(uri.as_str());
-                // History UI is rebuilt by the window-owned history button callback path.
+                if let (Some(list), Some(history)) = (history_list_ref.upgrade(), &history_for_load) {
+                    refresh_history_list(&list, history, &tabs_for_history, &active_for_history);
+                }
             }
         }
         refresh_active(id, &weak_tabs, &active, &controls_for_load);
@@ -322,7 +325,7 @@ fn main() -> gtk::glib::ExitCode {
             let controls = controls.clone();
             let history = Rc::clone(&history);
             new_tab.connect_clicked(move |_| {
-                append_tab(&notebook, &tabs, &session, &active, &next, &controls, Some(&history));
+                append_tab(&notebook, &tabs, &session, &active, &next, &controls, Some(&history), &history_list);
             });
         }
 
@@ -391,7 +394,7 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&new_tab);
 
         refresh_history_list(&history_list, &history, &Rc::downgrade(&tabs), &active_id);
-        append_tab(&notebook, &tabs, &session, &active_id, &next_id, &controls, Some(&history));
+        append_tab(&notebook, &tabs, &session, &active_id, &next_id, &controls, Some(&history), &history_list);
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
         root.append(&toolbar);
