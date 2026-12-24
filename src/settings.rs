@@ -29,10 +29,6 @@ impl BrowserSettings {
         Self::load_from_path(&config_path())
     }
 
-    pub fn load_or_default() -> Self {
-        Self::load().unwrap_or_default()
-    }
-
     pub fn load_from_path(path: &Path) -> Result<Self, String> {
         if !path.exists() {
             return Ok(Self::default());
@@ -79,7 +75,11 @@ impl BrowserSettings {
         let key_file = glib::KeyFile::new();
         key_file.set_string(SETTINGS_GROUP, "provider-id", &self.search_provider.id);
         key_file.set_string(SETTINGS_GROUP, "provider-name", &self.search_provider.name);
-        key_file.set_string(SETTINGS_GROUP, "provider-template", &self.search_provider.template);
+        key_file.set_string(
+            SETTINGS_GROUP,
+            "provider-template",
+            &self.search_provider.template,
+        );
         key_file
             .save_to_file(path)
             .map_err(|error| error.to_string())
@@ -131,6 +131,15 @@ mod tests {
         let _ = std::fs::remove_file(&path);
 
         assert_eq!(loaded, settings);
+    }
+
+    #[test]
+    fn malformed_configuration_is_reported() {
+        let path = temporary_path();
+        std::fs::write(&path, "[broken\\n").unwrap();
+
+        assert!(BrowserSettings::load_from_path(&path).is_err());
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
