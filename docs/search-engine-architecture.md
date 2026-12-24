@@ -1,0 +1,68 @@
+# Search engine architecture
+
+Status: design decision. Address-bar search currently uses DuckDuckGo directly in `src/navigation.rs`; selectable providers and persisted preferences are not implemented yet.
+
+## Decision
+
+DuckDuckGo may remain the initial default, but it must not be a permanent browser assumption. Users must be able to change the default search engine without rebuilding Caldris or editing source code.
+
+The address bar remains the single entry point for both URLs and search terms. URL classification and search-provider selection are separate responsibilities:
+- URL input is parsed and validated as navigation.
+- Search input is encoded by a selected search-provider definition.
+- External HTTP/HTTPS requests bypass search-provider selection entirely.
+
+## Reference behavior
+
+Firefox is a useful behavior reference, not a source-code template. Its Search settings allow users to select a default provider, manage available providers, add custom providers, and control suggestions independently. Custom providers can be described by a URL template containing a query placeholder. See Mozilla's current help pages:
+- Manage search settings: https://support.mozilla.org/en-US/kb/change-your-default-search-settings-firefox
+- Add custom search engines: https://support.mozilla.org/en-US/kb/add-custom-search-engine-firefox
+
+For Caldris, adopt the user-control principle without copying Firefox's UI, internal data format, or extension ecosystem.
+
+## Provider model
+
+A provider definition should contain only the data required to build a search request:
+- Stable internal identifier.
+- User-visible display name.
+- HTTPS search URL template with one explicit query placeholder.
+- Optional keyword shortcut, if keyword search is implemented.
+- Built-in/user-added origin and enabled state.
+
+The active default should be stored as a provider identifier in browser preferences, not as a hardcoded URL in navigation callbacks. Provider definitions and preferences should have one owner and one validation path.
+
+## Custom provider validation
+
+- Require HTTPS for provider templates by default.
+- Require exactly one supported query placeholder.
+- Parse the template as a URL and encode the query as a URL query parameter; never concatenate raw search text into a URL.
+- Reject credentials, malformed templates, unsupported schemes, and ambiguous placeholders.
+- Do not fetch remote provider definitions automatically.
+- Do not silently replace a provider or change the user's default.
+- Avoid sending keystrokes or suggestions to a provider before the user submits a search. Suggestions, if added later, must be separately opt-in and clearly disclosed.
+
+## Privacy and network boundaries
+
+Changing a search provider changes which external service receives submitted search terms. Caldris should make that consequence clear in settings. Search requests are user-initiated network requests; there must be no browser-owned telemetry or background search requests.
+
+The provider choice must not affect:
+- External links opened by Discord, games, or other applications.
+- HTTP/HTTPS links received through desktop URI handling.
+- WebKit popup policy.
+- Site navigation or redirect handling.
+
+## Initial provider and future choices
+
+DuckDuckGo can be the initial default. The architecture must support adding other providers such as Google, Bing, Brave Search, or a user-defined HTTPS template, subject to their current endpoint behavior and terms. Listing a provider does not imply endorsement or a partnership.
+
+Do not add a long preset catalog before the settings model exists. Start with a small, maintained set and a custom-provider option.
+
+## Implementation sequence
+
+1. Introduce a provider value type and a single query-template validation/encoding function.
+2. Keep the initial DuckDuckGo definition as a default data value, not as URL construction embedded in `resolve_input`.
+3. Add settings persistence and a selected-provider identifier when the preferences layer is introduced.
+4. Add a search section to settings: choose default, add/edit/remove custom providers, and restore built-in defaults.
+5. Test query encoding, reserved characters, invalid templates, unknown provider IDs, and provider changes.
+6. Verify that external URI navigation never passes through search resolution.
+
+No selectable search-engine UI or persistent preference is claimed to exist yet.
