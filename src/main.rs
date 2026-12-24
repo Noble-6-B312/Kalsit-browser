@@ -565,6 +565,19 @@ fn main() -> gtk::glib::ExitCode {
     {
         let controller = Rc::clone(&controller);
         app.connect_open(move |app, files, _hint| {
+            // Validate every incoming URI before activating the application. An
+            // unsupported or malformed request must not open an empty window.
+            let urls: Vec<_> = files
+                .iter()
+                .filter_map(|file| {
+                    let uri = file.uri();
+                    navigation::parse_external_uri(uri.as_str()).ok()
+                })
+                .collect();
+            if urls.is_empty() {
+                return;
+            }
+
             if controller.borrow().is_none() {
                 app.activate();
             }
@@ -572,13 +585,8 @@ fn main() -> gtk::glib::ExitCode {
             let Some(browser) = browser_ref.as_ref() else {
                 return;
             };
-            let mut opened_any = false;
-            for file in files {
-                let uri = file.uri();
-                if let Ok(url) = navigation::parse_external_uri(uri.as_str()) {
-                    browser.open_external_url(&url, !opened_any);
-                    opened_any = true;
-                }
+            for (index, url) in urls.iter().enumerate() {
+                browser.open_external_url(url, index == 0);
             }
         });
     }
