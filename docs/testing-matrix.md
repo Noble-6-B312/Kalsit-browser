@@ -4,6 +4,19 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 
 | Area | Test | Expected result |
 |---|---|---|
+| Tab container dependency | Install/run on Debian 13 with the selected GTK theme | Tab widgets load using the packaged system libadwaita; no missing runtime library |
+| Tab creation | Open a new tab from the toolbar and keyboard shortcut | A new native start page appears and becomes selected |
+| Tab switching | Open two pages, switch repeatedly | Each tab restores its own URI, title, loading and back/forward state |
+| Background page events | Load a page in tab A, switch to B, then let A redirect/finish | A's events do not overwrite B's address bar, status, title, or navigation controls |
+| Tab close | Close a background tab, then close the selected tab | Correct remaining tab is selected; no stale callbacks update the window |
+| Last tab | Close the only remaining tab | Documented policy is followed (new start tab or application close); never leave invalid selected-page state |
+| Close with active work | Attempt to close a tab with a download or permission request | Work is not silently discarded; explicit close policy is applied |
+| Tab reorder | Reorder tabs and switch between them | Page identity and state remain attached to the same tab |
+| WebKit new-window request | Open a link requesting a new browsing context | Request is handled intentionally or safely rejected; no orphaned WebView |
+| Renderer termination | Terminate a test web process for one tab | Browser window remains responsive; affected tab shows recoverable error state |
+| KDE appearance | Inspect tab bar under the user's KDE GTK theme on Wayland | No forced GNOME header bar/layout; tab controls remain legible and usable |
+| Accessibility and keyboard | Navigate tab controls using keyboard and assistive technology | Focus order, accessible labels, and switching shortcuts work |
+| Multi-tab memory | Compare 1, 3, 5 and 10 simple tabs plus media tabs | Record total app/process memory and workload; no automatic suspension is enabled before measurements |
 | Startup | Launch on Debian 13 / KDE / Wayland | Window opens without crash |
 | Start page | Launch the application without interacting | Native start page appears without a network request |
 | Start page navigation | Enter a URL or search in the toolbar from the start page | The same address entry navigates to the WebKit view |
