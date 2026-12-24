@@ -37,6 +37,27 @@ El control **Borrar historial reciente** vacía únicamente esta lista temporal 
 
 El historial reciente tampoco sustituye al historial de navegación atrás/adelante que mantiene WebKit.
 
+## Limpieza futura de datos web
+
+La binding fijada en el proyecto, `webkit6 0.6.1`, expone el acceso desde `NetworkSession::website_data_manager()`. El administrador ofrece operaciones asíncronas:
+- `fetch(types, cancellable, callback)` para enumerar los registros disponibles.
+- `remove(types, website_data, cancellable, callback)` para retirar categorías de datos de registros concretos.
+- `clear(types, timespan, cancellable, callback)` para retirar categorías de datos del perfil.
+
+La futura interfaz debe distinguir claramente dos acciones:
+1. **Eliminar datos de un sitio:** consultar los registros de WebKit y permitir seleccionar uno; no inferir el dominio a partir del historial reciente, porque ese historial elimina query y fragmento y no es el inventario de almacenamiento de WebKit.
+2. **Borrar datos de navegación del perfil:** solicitar confirmación y usar las categorías explícitas de `WebsiteDataTypes`; mostrar el resultado de la operación asíncrona y no anunciar éxito antes de recibirlo.
+
+WebKit documenta que `clear` con `timespan = 0` elimina todos los datos de los tipos seleccionados. También advierte que, por una limitación de implementación, `clear` con un intervalo distinto de cero actualmente no elimina cookies almacenadas. Por ello, no ofrecer todavía filtros de «última hora» o «últimos días» como si garantizasen una limpieza completa. La primera versión de limpieza, cuando se implemente y valide, debe limitarse a una operación explícita de todos los datos seleccionados del perfil; la limpieza selectiva por sitio puede usar `fetch` + `remove` y debe comprobarse con cookies, almacenamiento local, IndexedDB y cachés.
+
+No borrar manualmente los directorios XDG mientras la sesión WebKit está activa. No incluir historial de descargas ni archivos descargados dentro de «datos del sitio»: son recursos separados con políticas propias. Tampoco presentar la limpieza del perfil como borrado seguro de copias, backups, swap o registros externos al navegador.
+
+Fuentes de API para la versión fijada:
+- `NetworkSession::website_data_manager`: https://docs.rs/webkit6/0.6.1/webkit6/struct.NetworkSession.html
+- `WebsiteDataManager::fetch / remove / clear`: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebsiteDataManager.html
+- `WebsiteData::name / size / types`: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebsiteData.html
+- Limitación de limpieza por intervalo: https://api.pygobject.gnome.org/WebKit-6.0/class-WebsiteDataManager.html
+
 ## Navegación privada (futura)
 
 1. Crear una sesión efímera separada para el conjunto de pestañas privadas.
