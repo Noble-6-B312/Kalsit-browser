@@ -37,17 +37,15 @@ El spike ahora escucha WebView::load-failed y guarda el mensaje junto con la URI
 
 Esto es independiente de web-process-terminated: una carga fallida no implica necesariamente que el proceso web haya terminado.
 
-## Nuevas ventanas solicitadas por páginas
-
-No se ha conectado aún WebView::create ni se ha habilitado target=_blank deliberadamente. La binding documenta que el callback debe devolver una WebView relacionada con la vista de origen y que no debe mostrarse hasta ready-to-show. La integración requiere coordinar el propietario de pestañas y la presentación GTK diferida. Se mantiene pendiente en vez de devolver una vista no adjunta o ignorar silenciosamente la solicitud.
-
-## Spike aislado de ventanas nuevas
+## Spike aislado de ventanas nuevas y cierre
 
 Se creó experiments/webkit-popup-spike/ para probar el contrato de WebKit sin modificar la app principal. El handler create devuelve una nueva WebView construida con related_view(source_view). Su página GTK queda adjunta al notebook pero oculta hasta ready-to-show; entonces se muestra y selecciona.
 
 La propiedad related-view es construct-only. No se debe reemplazar por una WebView normal con solo la misma NetworkSession: la relación con la vista origen también importa para el modelo de procesos de WebKit. Los callbacks de ready-to-show conservan referencias débiles a la página y al notebook.
 
-Pendiente de validación: confirmar que la página permanece correctamente retenida mientras está oculta, probar varias solicitudes simultáneas, cerrar la ventana durante la preparación, verificar target=_blank y window.open(), y comprobar que no se muestra una ventana GTK independiente. El spike no implementa aún el cierre solicitado por window.close() ni las propiedades de ventana.
+El spike ahora instala un botón de cierre en cada etiqueta de pestaña y escucha WebView::close. Ambos caminos llaman a la misma rutina: localizar la página, quitarla del notebook y, si era la última, crear una pestaña normal nueva. Los callbacks guardan referencias débiles al notebook y a la página; la sesión compartida se conserva explícitamente para crear el reemplazo. La prueba local incluye un botón que abre about:blank y solicita window.close() después de 1,5 segundos.
+
+Pendiente de validación: probar varias solicitudes simultáneas, cerrar la ventana durante la preparación, verificar target=_blank y window.open(), comprobar el cierre por script y asegurar que no aparece una ventana GTK independiente. También faltan propiedades de tamaño/posición, diálogos y límites de creación abusiva.
 
 ## Otros comportamientos revisados
 
