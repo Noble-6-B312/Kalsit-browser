@@ -24,16 +24,42 @@ code { padding: .15rem .35rem; border-radius: .3rem; background: rgba(127,127,12
 struct TabRecord {
     page: gtk::Box,
     web_view: webkit6::WebView,
+    process_failure: Option<String>,
 }
 
 #[derive(Clone)]
-struct Controls {
-    address: gtk::Entry,
-    status: gtk::Label,
-    back: gtk::Button,
-    forward: gtk::Button,
-    reload: gtk::Button,
-    stop: gtk::Button,
+struct WeakControls {
+    address: gtk::glib::WeakRef<gtk::Entry>,
+    status: gtk::glib::WeakRef<gtk::Label>,
+    back: gtk::glib::WeakRef<gtk::Button>,
+    forward: gtk::glib::WeakRef<gtk::Button>,
+    reload: gtk::glib::WeakRef<gtk::Button>,
+    stop: gtk::glib::WeakRef<gtk::Button>,
+}
+
+impl WeakControls {
+    fn new(
+        address: &gtk::Entry,
+        status: &gtk::Label,
+        back: &gtk::Button,
+        forward: &gtk::Button,
+        reload: &gtk::Button,
+        stop: &gtk::Button,
+    ) -> Self {
+        let weak = |widget: &dyn gtk::glib::object::IsA<gtk::glib::Object>| {
+            let reference = gtk::glib::WeakRef::new();
+            reference.set(Some(widget));
+            reference
+        };
+        Self {
+            address: weak(address).downcast().expect("Entry weak reference type"),
+            status: weak(status).downcast().expect("Label weak reference type"),
+            back: weak(back).downcast().expect("Button weak reference type"),
+            forward: weak(forward).downcast().expect("Button weak reference type"),
+            reload: weak(reload).downcast().expect("Button weak reference type"),
+            stop: weak(stop).downcast().expect("Button weak reference type"),
+        }
+    }
 }
 
 type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
@@ -48,7 +74,7 @@ fn refresh_active(
     id: u32,
     tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     active_id: &Cell<u32>,
-    controls: &Controls,
+    controls: &WeakControls,
 ) {
     if active_id.get() != id {
         return;
@@ -57,20 +83,39 @@ fn refresh_active(
     let tabs = tabs.borrow();
     let Some(tab) = tabs.get(&id) else { return };
 
+    let (Some(address), Some(status), Some(back), Some(forward), Some(reload), Some(stop)) = (
+        controls.address.upgrade(),
+        controls.status.upgrade(),
+        controls.back.upgrade(),
+        controls.forward.upgrade(),
+        controls.reload.upgrade(),
+        controls.stop.upgrade(),
+    ) else {
+        return;
+    };
+
     let uri = tab.web_view.uri().map(|value| value.to_string()).unwrap_or_default();
-    if controls.address.text().as_str() != uri {
-        controls.address.set_text(&uri);
+    if address.text().as_str() != uri {
+        address.set_text(&uri);
     }
-    controls.back.set_sensitive(tab.web_view.can_go_back());
-    controls.forward.set_sensitive(tab.web_view.can_go_forward());
-    controls.reload.set_sensitive(!tab.web_view.is_loading() && !uri.is_empty());
-    controls.stop.set_sensitive(tab.web_view.is_loading());
+    back.set_sensitive(tab.web_view.can_go_back());
+    forward.set_sensitive(tab.web_view.can_go_forward());
+    reload.set_sensitive(!tab.web_view.is_loading() && !uri.is_empty());
+    stop.set_sensitive(tab.web_view.is_loading());
 
     let title = tab.web_view.title()
         .map(|value| value.to_string())
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| "Nueva pestaña".to_string());
-    controls.status.set_text(&title);
+
+    let status_text = if let Some(reason) = &tab.process_failure {
+        format!("El proceso web terminó ({reason}). Recarga para intentar recuperar esta pestaña.")
+    } else if tab.web_view.is_loading() {
+        "Cargando…".to_string()
+    } else {
+        title
+    };
+    status.set_text(&status_text);
 }
 
 fn append_tab(
@@ -79,7 +124,7 @@ fn append_tab(
     session: &webkit6::NetworkSession,
     active_id: &Rc<Cell<u32>>,
     next_id: &Rc<Cell<u32>>,
-    controls: &Controls,
+    controls: &WeakControls,
 ) {
     let id = next_id.get();
     next_id.set(id.saturating_add(1));
@@ -107,6 +152,7 @@ fn append_tab(
     tabs.borrow_mut().insert(id, TabRecord {
         page: page.clone(),
         web_view: web_view.clone(),
+        process_failure: None,
     });
 
     notebook.append_page(&page, Some(&tab_label));
@@ -119,14 +165,11 @@ fn append_tab(
     let weak_tabs = Rc::downgrade(tabs);
     let active_for_load = Rc::clone(active_id);
     let controls_for_load = controls.clone();
-    web_view.connect_load_changed(move |_, event| {
-        if active_for_load.get() == id {
-            refresh_active(id, &weak_tabs, &active_for_load, &controls_for_load);
-            controls_for_load.status.set_text(&format!("Carga: {event:?}"));
-        }
+    web_view.connect_load_changed(move |_, _| {
+        refresh_active(id, &weak_tabs, &active_for_load, &controls_for_load);
     });
 
-    let title_for_notify = title.clone();
+    let title_for_notify = title.downgrade();
     let weak_tabs = Rc::downgrade(tabs);
     let active_for_title = Rc::clone(active_id);
     let controls_for_title = controls.clone();
@@ -135,8 +178,22 @@ fn append_tab(
             .map(|value| value.to_string())
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| "Nueva pestaña".to_string());
-        title_for_notify.set_text(&page_title);
+        if let Some(title) = title_for_notify.upgrade() {
+            title.set_text(&page_title);
+        }
         refresh_active(id, &weak_tabs, &active_for_title, &controls_for_title);
+    });
+
+    let weak_tabs = Rc::downgrade(tabs);
+    let active_for_process = Rc::clone(active_id);
+    let controls_for_process = controls.clone();
+    web_view.connect_web_process_terminated(move |_, reason| {
+        if let Some(tabs) = weak_tabs.upgrade() {
+            if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
+                tab.process_failure = Some(format!("{reason:?}"));
+            }
+        }
+        refresh_active(id, &weak_tabs, &active_for_process, &controls_for_process);
     });
 
     let weak_notebook = notebook.downgrade();
@@ -222,14 +279,7 @@ fn main() {
         address.set_placeholder_text(Some("https://ejemplo.com"));
         let status = gtk::Label::new(Some("Preparado"));
         status.set_xalign(0.0);
-        let controls = Controls {
-            address: address.clone(),
-            status: status.clone(),
-            back: back.clone(),
-            forward: forward.clone(),
-            reload: reload.clone(),
-            stop: stop.clone(),
-        };
+        let controls = WeakControls::new(&address, &status, &back, &forward, &reload, &stop);
 
         let notebook = gtk::Notebook::new();
         notebook.set_scrollable(true);
@@ -281,7 +331,12 @@ fn main() {
                 match action {
                     0 if view.can_go_back() => view.go_back(),
                     1 if view.can_go_forward() => view.go_forward(),
-                    2 => view.reload(),
+                    2 => {
+                        if let Some(tab) = tabs.borrow_mut().get_mut(&active.get()) {
+                            tab.process_failure = None;
+                        }
+                        view.reload();
+                    }
                     3 => view.stop_loading(),
                     _ => {}
                 }
@@ -291,7 +346,7 @@ fn main() {
         {
             let weak_tabs = Rc::downgrade(&tabs);
             let active = Rc::clone(&active_id);
-            let status = status.clone();
+            let status = status.downgrade();
             address.connect_activate(move |entry| {
                 let raw = entry.text().trim().to_string();
                 if raw.is_empty() {
@@ -300,13 +355,18 @@ fn main() {
                 let uri = if raw.starts_with("http://") || raw.starts_with("https://") {
                     raw
                 } else if raw.contains(' ') || raw.contains(':') {
-                    status.set_text("Solo se admiten direcciones HTTP o HTTPS en este experimento.");
+                    if let Some(status) = status.upgrade() {
+                        status.set_text("Solo se admiten direcciones HTTP o HTTPS en este experimento.");
+                    }
                     return;
                 } else {
                     format!("https://{raw}")
                 };
                 let Some(tabs) = weak_tabs.upgrade() else { return };
                 if let Some(view) = active_view(&tabs, &active) {
+                    if let Some(tab) = tabs.borrow_mut().get_mut(&active.get()) {
+                        tab.process_failure = None;
+                    }
                     view.load_uri(&uri);
                 }
             });
