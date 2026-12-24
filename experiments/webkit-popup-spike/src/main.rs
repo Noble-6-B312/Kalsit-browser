@@ -9,6 +9,7 @@ const START_HTML: &str = r#"<!doctype html>
 <p>Los siguientes enlaces solicitan una nueva ventana/pestaña. Solo al pulsarlos se realiza una conexión externa.</p>
 <p><a href="https://example.org/" target="_blank" rel="noopener">Abrir example.org con target=_blank</a></p>
 <p><button onclick="window.open('https://example.org/', '_blank')">Abrir con window.open()</button></p>
+<p><button onclick="const popup = window.open('about:blank', '_blank'); setTimeout(() => popup?.close(), 1500)">Abrir y cerrar una ventana de prueba</button></p>
 </body></html>"#;
 
 fn make_page(view: &webkit6::WebView, initial_title: &str) -> (gtk::Box, gtk::Box, gtk::Label, gtk::Button) {
