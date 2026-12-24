@@ -13,7 +13,7 @@ A lightweight, privacy-focused desktop web browser for Linux, built with Rust, G
 - Escritorio Linux; inicialmente Debian 13. / Linux desktop; initially Debian 13.
 - Interfaz nativa GTK 4. / Native GTK 4 interface.
 - WebKitGTK 6.0 como motor inicial candidato. / WebKitGTK 6.0 as the initial engine candidate.
-- Campo de dirección que distingue entre sitios y búsquedas, navegación atrás/adelante, recarga, detener carga y lista «Recent» con las últimas 30 direcciones de la sesión. / Address bar that distinguishes websites from searches, back/forward navigation, reload, stop loading, and a “Recent” list of the last 30 addresses in the current session.
+- Campo de dirección que distingue entre sitios y búsquedas, navegación atrás/adelante, recarga, detener carga y lista «Recent» con las últimas 30 direcciones de la sesión y opción para borrarlas. / Address bar that distinguishes websites from searches, back/forward navigation, reload, stop loading, and a “Recent” list of the last 30 session addresses with a clear action.
 - Las búsquedas se envían a DuckDuckGo; los términos se codifican como parámetros de consulta. / Searches are sent to DuckDuckGo; terms are encoded as query parameters.
 - Sin telemetría propia, cuentas obligatorias ni servicio de sincronización. / No browser-owned telemetry, mandatory account, or synchronization service.
 - Sin dependencia de Chromium/Blink. / No Chromium/Blink dependency.
@@ -41,9 +41,9 @@ El prototipo actual abre `https://example.com`. En la barra, dominios con punto,
 
 The current prototype starts at `https://example.com`. In the address bar, dotted domains, localhost, and IP addresses without a scheme are treated as HTTPS destinations; explicit HTTP/HTTPS and `about:blank` are accepted. Words and phrases are searched with DuckDuckGo. Unsupported schemes and embedded credentials are rejected. The “Recent” list is session-only and does not replace WebKit's back/forward navigation history.
 
-La lógica de resolución y codificación de búsquedas tiene pruebas unitarias escritas, pero todavía no se ha ejecutado una compilación ni las pruebas en Debian 13.
+La lista «Recent» permite borrar las direcciones de la sesión; no hay historial persistente. La lógica de historial, resolución y codificación de búsquedas tiene pruebas unitarias escritas, pero todavía no se ha ejecutado una compilación ni las pruebas en Debian 13.
 
-The address-resolution and search-encoding logic has unit tests, but neither a build nor the tests have yet been run on Debian 13.
+The “Recent” list can be cleared for the current session; no persistent history exists. The history, address-resolution, and search-encoding logic has unit tests, but neither a build nor the tests have yet been run on Debian 13.
 
 ## Principios de desarrollo / Development principles
 
