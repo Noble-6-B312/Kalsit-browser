@@ -6,13 +6,18 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 |---|---|---|
 | Startup | Launch on Debian 13 / KDE / Wayland | Window opens without crash |
 | Navigation | Load HTTP and HTTPS pages | Page loads; certificate errors remain visible |
+| Address resolution | Enter a dotted domain without a scheme | HTTPS destination is selected |
+| Address resolution | Enter localhost with a port or an IP address | A web destination is selected |
+| Search | Enter a single ordinary word | DuckDuckGo search URL is generated |
+| Search | Enter a phrase containing spaces and punctuation | Query is encoded as one search parameter without changing its meaning |
+| Search safety | Enter ftp:, javascript:, or an unsupported about: page | Input is rejected; it is not converted into a search |
+| Address safety | Enter embedded credentials | Navigation is rejected and the address field indicates an error |
 | Redirects | Follow ordinary redirects | Final destination loads |
 | Load state | Start a page load, receive content, and finish | Status label moves through loading/receiving/ready states |
 | Load failure | Request an unreachable test host | Failure URI and error are shown; browser window remains usable |
 | Stop loading | Start a deliberately slow page, then press Stop | WebKit cancels the load, the status reads “Loading stopped”, and the window remains usable |
 | Stop control state | Observe Stop before, during, and after navigation | Stop is disabled when idle and enabled only while a load is active |
 | Redirect UI | Load a controlled redirect | Address bar follows the committed/final URI |
-| Address validation | Enter unsupported scheme and embedded credentials | Navigation is rejected and address field indicates an error |
 | Recent pages | Visit several pages and open Recent | Committed page addresses appear newest-first and can be reopened |
 | Recent-page deduplication | Revisit an address already in Recent | Address moves to the front without a duplicate entry |
 | Recent-page limit | Visit more than 30 distinct addresses | Only the newest 30 remain in the session list |
