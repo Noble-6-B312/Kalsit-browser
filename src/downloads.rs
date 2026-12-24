@@ -3,8 +3,104 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use serde::{Deserialize, Serialize};
+
 use webkit6::{gtk, prelude::*};
 use gtk::prelude::*;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct DownloadRecord {
+    filename: String,
+    bytes: u64,
+}
+
+const MAX_HISTORY: usize = 50;
+
+fn history_path() -> Option<PathBuf> {
+    let directory = gtk::glib::user_data_dir().join("rhovian-browser");
+    std::fs::create_dir_all(&directory).ok()?;
+    Some(directory.join("download-history.json"))
+}
+
+fn load_history() -> Vec<DownloadRecord> {
+    let Some(path) = history_path() else { return Vec::new() };
+    let Ok(contents) = std::fs::read_to_string(path) else { return Vec::new() };
+    let Ok(mut records) = serde_json::from_str::<Vec<DownloadRecord>>(&contents) else {
+        return Vec::new();
+    };
+
+    records.retain(|record| {
+        let filename = safe_filename(&record.filename);
+        filename == record.filename
+            && downloads_directory()
+                .map(|directory| directory.join(&filename).is_file())
+                .unwrap_or(false)
+    });
+    records.truncate(MAX_HISTORY);
+    records
+}
+
+fn save_history(records: &[DownloadRecord]) {
+    let Some(path) = history_path() else { return };
+    let Ok(contents) = serde_json::to_vec_pretty(records) else { return };
+    let temporary = path.with_extension("json.tmp");
+    if std::fs::write(&temporary, contents).is_ok() {
+        let _ = std::fs::rename(temporary, path);
+    }
+}
+
+fn remember_download(
+    records: &Rc<RefCell<Vec<DownloadRecord>>>,
+    filename: String,
+    bytes: u64,
+) {
+    let filename = safe_filename(&filename);
+    let mut records = records.borrow_mut();
+    records.retain(|record| record.filename != filename);
+    records.insert(0, DownloadRecord { filename, bytes });
+    records.truncate(MAX_HISTORY);
+    save_history(&records);
+}
+
+fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    row.set_margin_top(4);
+    row.set_margin_bottom(4);
+    let label = gtk::Label::new(Some(&format!("{} — {} bytes", record.filename, record.bytes)));
+    label.set_xalign(0.0);
+    label.set_hexpand(true);
+    label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    let folder = gtk::Button::with_label("Mostrar carpeta");
+    folder.add_css_class("flat");
+    let filename = record.filename.clone();
+    folder.connect_clicked(move |_| {
+        let Some(directory) = downloads_directory() else { return };
+        if !directory.join(&filename).is_file() { return; }
+        let uri = gtk::gio::File::for_path(&directory).uri();
+        gtk::gio::AppInfo::launch_default_for_uri_async(
+            uri.as_str(),
+            None::<&gtk::gio::AppLaunchContext>,
+            None::<&gtk::gio::Cancellable>,
+            move |result| {
+                if let Err(error) = result {
+                    let dialog = gtk::MessageDialog::builder()
+                        .message_type(gtk::MessageType::Error)
+                        .buttons(gtk::ButtonsType::Close)
+                        .text("No se pudo mostrar la carpeta de descarga")
+                        .secondary_text(error.to_string())
+                        .modal(true)
+                        .build();
+                    dialog.connect_response(|dialog, _| dialog.close());
+                    dialog.present();
+                }
+            },
+        );
+    });
+    row.add_css_class("download-finished");
+    row.append(&label);
+    row.append(&folder);
+    list.append(&row);
+}
 
 fn downloads_directory() -> Option<PathBuf> {
     gtk::glib::user_special_dir(gtk::glib::UserDirectory::Downloads)
@@ -112,6 +208,10 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         Rc::new(std::cell::RefCell::new(HashMap::new()));
     let next_id = Rc::new(Cell::new(1_u64));
     let weak_list = list.downgrade();
+    let history = Rc::new(RefCell::new(load_history()));
+    for record in history.borrow().iter() {
+        append_history_row(list, record);
+    }
 
     session.connect_download_started(move |_session, download| {
         let id = next_id.get();
@@ -251,6 +351,7 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         let row_for_finish = row.downgrade();
         let list_for_finish = weak_list.clone();
         let active_for_finish = Rc::clone(&active);
+        let history_for_finish = Rc::clone(&history);
         download.connect_finished(move |download| {
             active_for_finish.borrow_mut().remove(&id);
             if !failed.get() {
@@ -270,7 +371,13 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                         .and_then(|name| name.to_str())
                         .map(str::to_owned)
                         .unwrap_or_else(|| "Descarga".to_string());
+                    let bytes = download.received_data_length();
+                    remember_download(&history_for_finish, filename.clone(), bytes);
                     name.set_text(&format!("{filename} — Completada"));
+                    if let Some(list) = list_for_finish.upgrade() {
+                        let record = DownloadRecord { filename, bytes };
+                        append_history_row(&list, &record);
+                    }
                 }
                 if let Some(progress) = progress_for_finish.upgrade() {
                     progress.set_fraction(1.0);
