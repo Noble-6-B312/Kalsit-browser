@@ -18,6 +18,8 @@ The spike is deliberately small:
 
 The current spike source implements native placeholder pages, new/close actions, selected-page title updates, explicit close confirmation, and a zero-page replacement policy driven by `n_pages` notification. These are source-level implementations only; they are not yet runtime-verified.
 
+A static API pass also corrected the close-signal return type to use Libadwaita's re-exported `glib::Propagation`, avoiding an undeclared direct `glib` dependency. The spike initializes Libadwaita from GTK application's `startup` signal, as documented by the crate. This is source/API review, not a successful compilation.
+
 ## Why the spike uses native pages first
 
 This isolates the tab widget lifecycle from WebKit's asynchronous navigation signals. It lets us verify Libadwaita initialization, GTK integration, selection, page titles, close requests, last-tab behavior, and KDE appearance without mixing in browser-specific state or security decisions.
