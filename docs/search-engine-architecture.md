@@ -1,6 +1,6 @@
 # Search engine architecture
 
-Status: design decision. Address-bar search currently uses DuckDuckGo directly in `src/navigation.rs`; selectable providers and persisted preferences are not implemented yet.
+Status: provider abstraction implemented in `src/navigation.rs`. DuckDuckGo remains the active initial provider. Provider selection, settings UI, and persisted preferences are not implemented.
 
 ## Decision
 
@@ -10,6 +10,10 @@ The address bar remains the single entry point for both URLs and search terms. U
 - URL input is parsed and validated as navigation.
 - Search input is encoded by a selected search-provider definition.
 - External HTTP/HTTPS requests bypass search-provider selection entirely.
+
+## Current implementation
+
+`SearchProvider` contains an identifier, display name, and URL template. Its URL builder requires one `%s` placeholder as a query-parameter value, validates HTTPS, host, and absence of embedded credentials, then encodes submitted text through URL query-pair handling. `resolve_input_with_provider` classifies addresses independently and delegates only search terms to the supplied provider. The existing `resolve_input` wrapper still selects DuckDuckGo, and the running application continues to use that wrapper. There is no provider-selection UI or persisted choice yet. Templates placing the placeholder in a path or fragment are intentionally unsupported.
 
 ## Reference behavior
 
