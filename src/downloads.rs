@@ -35,6 +35,29 @@ fn safe_filename(suggested: &str) -> String {
     }
 }
 
+fn trim_completed_rows(list: &gtk::Box, max_rows: usize) {
+    let mut count = 0;
+    let mut child = list.first_child();
+    let mut completed = Vec::new();
+
+    while let Some(widget) = child {
+        count += 1;
+        if widget.has_css_class("download-finished") {
+            completed.push(widget.clone());
+        }
+        child = widget.next_sibling();
+    }
+
+    let mut excess = count.saturating_sub(max_rows);
+    for widget in completed {
+        if excess == 0 {
+            break;
+        }
+        list.remove(&widget);
+        excess -= 1;
+    }
+}
+
 fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
     let filename = safe_filename(suggested);
     let original = Path::new(&filename);
@@ -95,23 +118,6 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
 
         if let Some(list) = weak_list.upgrade() {
             list.append(&row);
-            while list.first_child().is_some() {
-                let count = list.first_child().map(|_| {
-                    let mut count = 0;
-                    let mut child = list.first_child();
-                    while let Some(widget) = child {
-                        count += 1;
-                        child = widget.next_sibling();
-                    }
-                    count
-                }).unwrap_or(0);
-                if count <= 50 { break; }
-                if let Some(oldest) = list.first_child() {
-                    list.remove(&oldest);
-                } else {
-                    break;
-                }
-            }
         }
 
         let failed = Rc::new(Cell::new(false));
@@ -188,6 +194,9 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
 
         let name_for_finish = name.downgrade();
         let progress_for_finish = progress.downgrade();
+        let cancel_for_finish = cancel.downgrade();
+        let row_for_finish = row.downgrade();
+        let list_for_finish = weak_list.clone();
         let active_for_finish = Rc::clone(&active);
         download.connect_finished(move |download| {
             active_for_finish.borrow_mut().remove(&id);
@@ -206,6 +215,15 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                     progress.set_fraction(1.0);
                     progress.set_text(Some("Completada"));
                 }
+            }
+            if let Some(cancel) = cancel_for_finish.upgrade() {
+                cancel.set_sensitive(false);
+            }
+            if let Some(row) = row_for_finish.upgrade() {
+                row.add_css_class("download-finished");
+            }
+            if let Some(list) = list_for_finish.upgrade() {
+                trim_completed_rows(&list, 50);
             }
         });
 
