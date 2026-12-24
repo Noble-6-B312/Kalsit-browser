@@ -28,6 +28,10 @@ Do not build substantial browser features on top of the engine until the prototy
 
 If the engine has isolated integration problems, fix those in the browser. If it has structural compatibility gaps that prevent the target sites from working, reassess the engine before investing in a large UI or storage layer. Do not add a second engine as a workaround.
 
+## Navigation history
+
+The first Recent list is intentionally session-only and bounded to 30 committed page addresses. It is a convenience list for reopening recently visited pages, not the browser's chronological back/forward stack; WebKit remains authoritative for back/forward navigation. No URLs are written to disk at this stage. Persistent history requires a later privacy decision, retention controls, and a clear-history action before storage is introduced.
+
 ## Content blocking
 
 Brave's `adblock-rust` is the leading candidate for parsing and converting standard filter lists. WebKitGTK's native content-filter store compiles JSON rules for evaluation in its resource-loading path; the design also supports cosmetic CSS actions. The `webkit6 0.6.1` binding exposes save/load/attach and filter-removal APIs. This is the preferred integration experiment because it avoids a custom per-request callback in Rhovian.
