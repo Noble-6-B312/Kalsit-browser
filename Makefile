@@ -10,7 +10,7 @@ DESKTOP_FILE = data/$(APP_ID).desktop
 INSTALL ?= install
 RM ?= rm -f
 
-.PHONY: release check-binary check-desktop install uninstall refresh-desktop-database
+.PHONY: release check-binary check-desktop install uninstall
 
 release:
 	cargo build --release
