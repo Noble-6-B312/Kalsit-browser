@@ -111,6 +111,8 @@ La política exacta para varias ventanas privadas aún debe decidirse: una sesi�
 
 Este primer corte no incluye reanudar, abrir archivo/carpeta, límites de concurrencia, selección interactiva de destino ni persistencia del historial de descargas. La búsqueda de nombre libre más `allow-overwrite(false)` evita sobrescrituras silenciosas; ante una carrera de filesystem la descarga puede fallar, pero no debe reemplazar el archivo que apareció entretanto. Todo el flujo sigue pendiente de validación local.
 
+Los nombres sugeridos se normalizan antes de construir el destino: se descartan componentes de ruta, se sustituyen separadores y caracteres no válidos, y se neutralizan controles Unicode bidireccionales que podrían hacer que una extensión o parte del nombre se muestre en un orden engañoso. El componente se limita a 240 bytes UTF-8 para dejar margen frente a límites comunes de filesystem. Esta normalización mejora la legibilidad y reduce riesgos de ruta/nombre; no valida el contenido descargado ni convierte un archivo en seguro para abrir.
+
 ## Modelo de procesos y aislamiento
 
 WebKitGTK 6.0 mantiene el sandbox del proceso web obligatorio y el cambio de proceso entre sitios cruzados también es obligatorio. No asumir que una pestaña equivale a un proceso web exclusivo ni que compartir una NetworkSession implica compartir un único proceso web.
