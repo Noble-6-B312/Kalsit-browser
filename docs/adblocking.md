@@ -117,6 +117,21 @@ References:
 - Crate version and dependencies: https://docs.rs/crate/webkit-web-process-extension6/latest/source/Cargo.toml
 - WebKitGTK migration warning: https://github.com/WebKit/WebKit/blob/main/Source/WebKit/gtk/migrating-to-webkitgtk-6.0.md
 
+## Request-context gap in the web-process extension
+
+There is a second blocker beyond the nullable-pointer defect: the public `send-request` signal exposes a `WebPage`, the outgoing `URIRequest`, and an optional previous response for redirects. It does not directly provide an explicit adblock resource type or the initiating frame/document URL for each resource.
+
+By contrast, `adblock-rust`'s `Request::new(url, source_url, request_type, method)` needs the request URL, source URL, resource type, and method to construct matching context. Its engine then evaluates network rules against that context. Treating every request as `Other`, or using only the top-level page URL as the source for every frame, is not an acceptable substitute: it can misclassify script, image, stylesheet, fetch, iframe, websocket, and nested-frame requests, producing both false positives and missed blocks.
+
+Possible request headers may provide hints in some cases, but Rhovian has not established that WebKit supplies a complete, stable, trustworthy mapping for every resource class and frame context. Do not infer correctness from a few happy-path tests.
+
+**Conclusion:** even after fixing the Rust nullability bug, the current extension callback is not yet a proven adapter for the full `adblock-rust` request model. It remains blocked until a reliable mapping is demonstrated for request type, initiator/source URL, party context, method, and redirects. If any required context is unavailable or ambiguous, the safe behavior is to allow the request rather than guess and break a page.
+
+References:
+- WebKit signal arguments: https://webkitgtk.org/reference/webkitgtk-web-process-extension/stable/signal.WebPage.send-request.html
+- adblock-rust Request constructor and fields: https://docs.rs/adblock/latest/adblock/request/struct.Request.html
+- adblock-rust Engine network matching: https://docs.rs/adblock/latest/adblock/struct.Engine.html
+
 ## Proposed minimal integration spike
 
 Do this in an isolated test target or temporary branch, not in the main browser startup path:
