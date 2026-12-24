@@ -72,6 +72,21 @@ External application launches should be reviewed individually and presented to t
 
 Implementation notes: `src/navigation.rs` exposes `parse_external_uri`, which accepts only absolute HTTP(S) URLs and rejects credentials or unsupported schemes. `src/main.rs` enables `HANDLES_OPEN`, validates each received GFile URI, and routes accepted URLs through a shared `BrowserController`. An empty start tab is reused; otherwise an additional tab is created. The controller presents the existing window. The desktop entry is present in source, but installation, default-handler selection, and runtime behavior have not yet been verified.
 
+
+## Local installation (Debian/Linux)
+
+The repository includes a small `Makefile` for installing the release binary and desktop entry without introducing a packaging framework prematurely.
+
+1. Build as the regular user: `make release`.
+2. Install system-wide: `sudo make install`.
+3. Or install for the current user: `make install PREFIX="$HOME/.local"`.
+4. To stage files for a future package build, use `make install DESTDIR="/path/to/staging" PREFIX=/usr`.
+5. Remove a system-wide installation with `sudo make uninstall`; for a user installation, use the same `PREFIX` without `sudo`.
+
+The install target copies the executable to `$(PREFIX)/bin` and the desktop entry to `$(PREFIX)/share/applications`. It refreshes the desktop MIME database when `update-desktop-database` is available. It does not silently change the user's default browser; that choice remains in KDE's application settings.
+
+The release target is intentionally separate from installation so that `sudo` is never used to run Cargo. The Makefile also supports `DESTDIR` staging, which can be reused by future Debian packaging. This is an installation helper, not yet a signed or distributable `.deb` package.
+
 ## Reference behavior checked
 
 The design follows documented desktop/browser behavior rather than application-specific integrations:
