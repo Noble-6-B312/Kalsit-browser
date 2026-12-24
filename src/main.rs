@@ -101,28 +101,37 @@ impl Controls {
     }
 }
 
-fn permission_label(type_name: &str) -> &'static str {
+fn permission_label(type_name: &str) -> Option<&'static str> {
     if type_name.contains("Geolocation") {
-        "tu ubicación"
+        Some("tu ubicación")
     } else if type_name.contains("UserMedia") {
-        "tu cámara o micrófono"
+        Some("tu cámara o micrófono")
     } else if type_name.contains("Notification") {
-        "mostrar notificaciones"
+        Some("mostrar notificaciones")
+    } else if type_name.contains("Fullscreen") {
+        Some("usar pantalla completa")
     } else if type_name.contains("PointerLock") {
-        "bloquear el puntero"
+        Some("bloquear el puntero")
     } else if type_name.contains("Clipboard") {
-        "acceder al portapapeles"
+        Some("acceder al portapapeles")
     } else if type_name.contains("DeviceInfo") {
-        "información de tus dispositivos"
+        Some("información de tus dispositivos")
     } else if type_name.contains("WebsiteDataAccess") {
-        "acceder a datos de otro sitio"
+        Some("acceder a datos de otro sitio")
     } else if type_name.contains("MediaKeySystem") {
-        "usar contenido multimedia protegido"
+        Some("usar contenido multimedia protegido")
     } else if type_name.contains("XR") {
-        "iniciar una sesión de realidad virtual o aumentada"
+        Some("iniciar una sesión de realidad virtual o aumentada")
     } else {
-        "una función protegida del navegador"
+        None
     }
+}
+
+fn permission_origin(uri: Option<&str>) -> String {
+    uri.and_then(|value| url::Url::parse(value).ok())
+        .filter(|url| matches!(url.scheme(), "http" | "https"))
+        .map(|url| url.origin().ascii_serialization())
+        .unwrap_or_else(|| "origen desconocido".to_string())
 }
 
 fn attach_permission_policy(web_view: &webkit6::WebView) {
@@ -130,19 +139,23 @@ fn attach_permission_policy(web_view: &webkit6::WebView) {
         let permission = if let Some(media) =
             request.downcast_ref::<webkit6::UserMediaPermissionRequest>()
         {
-            match (media.is_for_audio_device(), media.is_for_video_device()) {
+            Some(match (media.is_for_audio_device(), media.is_for_video_device()) {
                 (true, true) => "tu cámara y micrófono",
                 (true, false) => "tu micrófono",
                 (false, true) => "tu cámara",
                 (false, false) => "tus dispositivos multimedia",
-            }
+            })
         } else {
             permission_label(request.type_().name())
         };
-        let origin = view.uri()
-            .and_then(|uri| url::Url::parse(uri.as_str()).ok())
-            .and_then(|uri| uri.host_str().map(str::to_owned))
-            .unwrap_or_else(|| "este sitio".to_string());
+
+        // New WebKit permission types must not become user-approvable by accident.
+        let Some(permission) = permission else {
+            request.deny();
+            return true;
+        };
+
+        let origin = permission_origin(view.uri().as_deref());
 
         let dialog = gtk::MessageDialog::builder()
             .message_type(gtk::MessageType::Question)
@@ -543,21 +556,38 @@ fn add_search_provider_option(
 
 #[cfg(test)]
 mod permission_tests {
-    use super::permission_label;
+    use super::{permission_label, permission_origin};
 
     #[test]
     fn known_permission_types_have_specific_prompts() {
-        assert_eq!(permission_label("WebKitGeolocationPermissionRequest"), "tu ubicación");
-        assert_eq!(permission_label("WebKitUserMediaPermissionRequest"), "tu cámara o micrófono");
-        assert_eq!(permission_label("WebKitNotificationPermissionRequest"), "mostrar notificaciones");
+        assert_eq!(permission_label("WebKitGeolocationPermissionRequest"), Some("tu ubicación"));
+        assert_eq!(permission_label("WebKitUserMediaPermissionRequest"), Some("tu cámara o micrófono"));
+        assert_eq!(permission_label("WebKitNotificationPermissionRequest"), Some("mostrar notificaciones"));
+        assert_eq!(permission_label("WebKitFullscreenPermissionRequest"), Some("usar pantalla completa"));
     }
 
     #[test]
-    fn unknown_permission_types_are_not_silently_trusted() {
+    fn unknown_permission_types_are_not_approvable_by_default() {
+        assert_eq!(permission_label("WebKitFuturePermissionRequest"), None);
+    }
+
+    #[test]
+    fn permission_prompt_shows_scheme_and_non_default_port() {
         assert_eq!(
-            permission_label("WebKitFuturePermissionRequest"),
-            "una función protegida del navegador"
+            permission_origin(Some("http://example.com:8080/path")),
+            "http://example.com:8080"
         );
+        assert_eq!(
+            permission_origin(Some("https://example.com/path")),
+            "https://example.com"
+        );
+    }
+
+    #[test]
+    fn invalid_and_non_web_permission_origins_are_not_displayed_as_trusted() {
+        assert_eq!(permission_origin(Some("file:///tmp/example")), "origen desconocido");
+        assert_eq!(permission_origin(Some("not a url")), "origen desconocido");
+        assert_eq!(permission_origin(None), "origen desconocido");
     }
 }
 
