@@ -203,3 +203,14 @@ La documentación vigente publica `/v1/feeds` como catálogo con conteo, fecha d
 - Las pruebas unitarias de consistencia de snapshot están escritas, no ejecutadas. No se ha compilado el proyecto.
 
 La API actual documenta `/v1/feeds` como un objeto `lists.primary.files.json` con `url`, `bytes` y `sha256`; el feed JSON contiene `list`, `count`, `updated_at` y `domains[]`. Los feeds admiten ETag/Last-Modified y gzip, pero la primera versión descarga un snapshot completo sin compresión. La sincronización incremental y las peticiones condicionales quedan pospuestas hasta validar el ciclo completo y la persistencia del cursor.
+
+#### Estado persistente de la caché antiphishing (prototipo)
+
+- `src/threat_state.rs` guarda un archivo lateral JSON junto al snapshot, en el mismo directorio privado de la aplicación.
+- Registra versión del esquema, proveedor Primary, cantidad de dominios, fecha publicada por el proveedor, instante local de descarga, tamaño y SHA-256.
+- Al guardar el estado vuelve a leer el snapshot y verifica checksum, tamaño, cantidad y fecha contra el informe del actualizador.
+- Al cargarlo vuelve a verificar el estado, el tipo de archivo, tamaño, checksum y estructura completa del feed. Un estado ausente, alterado o incompatible hace que la caché no esté disponible; no se interpreta como una lista vacía ni como navegación segura.
+- El JSON de estado se instala mediante archivo temporal exclusivo, permisos Unix `0600`, sincronización y reemplazo atómico. Los dos archivos deben estar en el mismo directorio privado.
+- La caché se marca como reciente hasta 24 horas; después se marca obsoleta, pero sigue disponible para comprobación local. Si el reloj retrocede y la descarga aparece en el futuro, el estado queda como `ClockSkew`, no como reciente.
+- Este estado no es una firma criptográfica independiente. Un atacante que pueda modificar ambos archivos en el perfil también puede falsificar sus metadatos; la protección depende de los permisos del perfil y de la descarga HTTPS verificada.
+- La persistencia está implementada como funciones aisladas, pero todavía no está conectada al arranque del navegador ni al ciclo automático de actualización. Las pruebas están escritas, no ejecutadas.
