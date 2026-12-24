@@ -220,7 +220,10 @@ fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>
                         active_id: &Rc<Cell<u32>>) {
     while let Some(child) = container.first_child() { container.remove(&child); }
     let entries = history.borrow().entries().to_vec();
-    let clear = gtk::Button::with_label("Borrar historial");
+    let clear = gtk::Button::with_label("Borrar historial reciente");
+    clear.set_tooltip_text(Some(
+        "Elimina solo esta lista temporal. No borra cookies, caché ni datos de sitios.",
+    ));
     clear.set_sensitive(!entries.is_empty());
     let history_for_clear = history.clone();
     let tabs_for_clear = tabs.clone();
