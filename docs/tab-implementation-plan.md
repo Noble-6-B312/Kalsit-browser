@@ -1,6 +1,6 @@
 # Caldris tab implementation plan
 
-Status: two isolated widget spikes exist under `experiments/tab-widget-spike/` (Libadwaita) and `experiments/gtk-notebook-spike/` (GTK-only). A third isolated experiment connects GTK notebook pages to real WebKit views with a shared session under `experiments/webkit-tabs-spike/`. The production window now creates an explicit `NetworkSession` and gives it to its current WebView; production still has only one WebView and no tab strip. Local build and KDE runtime validation remain pending.
+Status: the production application now uses a GTK `Notebook` tab strip with one WebKit view per tab. Ordinary tabs share one explicit `NetworkSession`; each tab has its own native start page, title, navigation state, and load/process failure state. New, select, close, reorder, and last-tab replacement paths are implemented in source. Local build and KDE runtime validation remain pending.
 
 ## First-stage widget comparison
 
@@ -9,6 +9,20 @@ The Libadwaita and GTK-only spikes remain separate so they can be compared on De
 ## Production session groundwork
 
 `src/main.rs` now creates one explicit `NetworkSession` for the browser window and constructs its current WebView with that session. A signal closure retains the session for the WebView lifetime. This is a small production change that establishes the profile-level session boundary needed for ordinary tabs; it does not yet add tabs, persistence-path configuration, private browsing, or popup handling. The session currently uses WebKit's default data/cache locations, so XDG directory policy remains unresolved.
+
+## Production tabs
+
+The production window now uses GTK `Notebook` rather than the isolated Libadwaita prototype. Each tab owns one WebKit view and a native GTK start page. The window owns the shared toolbar, selected-tab routing, one normal `NetworkSession`, and the in-memory recent-pages list.
+
+Implemented in `src/main.rs`:
+- Create, select, close, and reorder tabs.
+- Replace the final closed tab with a fresh native start page.
+- Share one normal `NetworkSession` across ordinary tabs.
+- Keep per-tab load failures and web-process termination state.
+- Update shared controls only for the selected tab.
+- Keep the recent-pages list shared across tabs and bounded to 30 committed addresses.
+
+This is an initial source integration, not a runtime-validated browser feature. The tab strip's KDE appearance, keyboard navigation, rapid close/reorder behavior, multiple concurrent loads, and renderer recovery still require local tests. Popup requests, downloads, permissions, private browsing, persistent XDG paths, and session restore remain unimplemented.
 
 ## WebKit integration spike
 
@@ -30,7 +44,7 @@ It does not yet implement private browsing, downloads, permission prompts, popup
 
 ### Window-level controller
 Owns:
-- The selected tab widget implementation (GTK-only or Libadwaita, not yet chosen).
+- The GTK `Notebook` tab widget currently used in production.
 - Shared toolbar and address entry.
 - Selected-page routing for Back, Forward, Reload, Stop, Home, and status.
 - The normal persistent `NetworkSession`, shared by all ordinary tabs.
@@ -41,7 +55,7 @@ Owns:
 Owns:
 - One WebKitWebView.
 - Its current URI and page title.
-- Loading / load failure state.
+- Loading, navigation failure, and web-process termination state.
 - Back and forward availability.
 - Per-tab status message.
 - Any pending close or navigation confirmation state.
@@ -94,8 +108,7 @@ If the tab strip imposes unwanted Adwaita styling on KDE Plasma, or if package a
 
 ## Explicitly deferred
 
-- Production tab widget selection and integration.
-- Popup and target=_blank behavior.
+- Popup and `target=_blank` integration into production.
 - Downloads, permission prompts, and close confirmation with active work.
 - Private browsing and isolated data stores.
 - Session restore.
