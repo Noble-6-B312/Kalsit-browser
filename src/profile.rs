@@ -1,7 +1,7 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::Path;
 
-use webkit6::NetworkSession;
+use webkit6::{NetworkSession, gtk::glib};
 
 /// Create the persistent session used by all normal browser tabs.
 ///
@@ -25,16 +25,15 @@ pub fn create_persistent_session() -> Result<NetworkSession, String> {
     Ok(NetworkSession::new(Some(data_path), Some(cache_path)))
 }
 
-fn prepare_directory(path: &PathBuf) -> Result<(), String> {
+fn prepare_directory(path: &Path) -> Result<(), String> {
     fs::create_dir_all(path).map_err(|error| {
         format!("No se pudo preparar {}: {error}", path.display())
     })
 }
 
-fn path_as_utf8(path: &PathBuf) -> Result<&str, String> {
+fn path_as_utf8(path: &Path) -> Result<&str, String> {
     path.to_str().ok_or_else(|| {
         format!("La ruta del perfil no se puede representar como UTF-8: {}", path.display())
     })
 }
 
-use webkit6::gtk::glib;
