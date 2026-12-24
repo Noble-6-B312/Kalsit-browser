@@ -25,6 +25,7 @@ struct TabRecord {
     page: gtk::Box,
     web_view: webkit6::WebView,
     process_failure: Option<String>,
+    load_failure: Option<String>,
 }
 
 #[derive(Clone)]
@@ -117,6 +118,8 @@ fn refresh_active(
 
     let status_text = if let Some(reason) = &tab.process_failure {
         format!("El proceso web terminó ({reason}). Recarga para intentar recuperar esta pestaña.")
+    } else if let Some(error) = &tab.load_failure {
+        format!("Error de navegación: {error}")
     } else if tab.web_view.is_loading() {
         "Cargando…".to_string()
     } else {
@@ -160,6 +163,7 @@ fn append_tab(
         page: page.clone(),
         web_view: web_view.clone(),
         process_failure: None,
+        load_failure: None,
     });
 
     notebook.append_page(&page, Some(&tab_label));
@@ -179,10 +183,26 @@ fn append_tab(
             if let Some(tabs) = weak_tabs.upgrade() {
                 if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
                     tab.process_failure = None;
+                    tab.load_failure = None;
                 }
             }
         }
         refresh_active(id, &weak_tabs, &active_for_load, &controls_for_load);
+    });
+
+    // Keep WebKit's stock error page, but retain the failure in this tab's
+    // state so the shared status label does not immediately lose the reason.
+    let weak_tabs = Rc::downgrade(tabs);
+    let active_for_error = Rc::clone(active_id);
+    let controls_for_error = controls.clone();
+    web_view.connect_load_failed(move |_, _, failing_uri, error| {
+        if let Some(tabs) = weak_tabs.upgrade() {
+            if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
+                tab.load_failure = Some(format!("{} ({failing_uri})", error.message()));
+            }
+        }
+        refresh_active(id, &weak_tabs, &active_for_error, &controls_for_error);
+        false
     });
 
     let title_for_notify = title.downgrade();
@@ -350,6 +370,7 @@ fn main() {
                     2 => {
                         if let Some(tab) = tabs.borrow_mut().get_mut(&active.get()) {
                             tab.process_failure = None;
+                            tab.load_failure = None;
                         }
                         view.reload();
                     }
@@ -382,6 +403,7 @@ fn main() {
                 if let Some(view) = active_view(&tabs, &active) {
                     if let Some(tab) = tabs.borrow_mut().get_mut(&active.get()) {
                         tab.process_failure = None;
+                        tab.load_failure = None;
                     }
                     view.load_uri(&uri);
                 }
