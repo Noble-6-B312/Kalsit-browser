@@ -188,3 +188,18 @@ Cuando se implemente persistencia:
 - Se añadieron pruebas unitarias para metadatos válidos, URL no autorizada, límites y checksum malformado. Están escritas, no ejecutadas.
 
 La documentación vigente publica `/v1/feeds` como catálogo con conteo, fecha de compilación, URL, tamaño y SHA-256 por formato. También documenta ETag/Last-Modified para feeds y deltas, HTTP 410 cuando el cursor incremental supera la retención de 30 días y HTTP 429 con `Retry-After`. La primera implementación seguirá usando snapshot completo; los deltas se posponen para evitar complejidad de reconciliación hasta que la ruta completa esté probada.
+
+
+#### Cliente HTTPS de actualización (prototipo aislado)
+
+- `src/threat_update.rs` consulta el catálogo oficial `https://api.destroy.tools/v1/feeds` y descarga únicamente `primary.json`.
+- Usa `reqwest` con TLS Rustls, HTTPS obligatorio, redirecciones desactivadas, timeout de conexión de 10 s y timeout total de 45 s.
+- Solicita `Accept-Encoding: identity`: el checksum y el tamaño publicados se comparan con los bytes sin compresión, sin ambigüedad por descompresión automática.
+- Limita el catálogo a 1 MiB y el feed a 32 MiB; valida también `Content-Length` cuando el servidor lo envía.
+- Rechaza estados HTTP no exitosos; para 429 informa `Retry-After`, sin reintentos automáticos ni bucles.
+- Antes de instalar, compara tamaño, cantidad, fecha y estructura. El almacenamiento vuelve a verificar SHA-256 y reemplaza el snapshot atómicamente.
+- La función es síncrona y está documentada para ejecutarse exclusivamente en un hilo de trabajo. Todavía no se conecta a la interfaz ni al flujo de navegación.
+- No usa cookies, credenciales, URLs visitadas ni datos del usuario; las únicas solicitudes son al catálogo y al feed fijados en el código.
+- Las pruebas unitarias de consistencia de snapshot están escritas, no ejecutadas. No se ha compilado el proyecto.
+
+La API actual documenta `/v1/feeds` como un objeto `lists.primary.files.json` con `url`, `bytes` y `sha256`; el feed JSON contiene `list`, `count`, `updated_at` y `domains[]`. Los feeds admiten ETag/Last-Modified y gzip, pero la primera versión descarga un snapshot completo sin compresión. La sincronización incremental y las peticiones condicionales quedan pospuestas hasta validar el ciclo completo y la persistencia del cursor.
