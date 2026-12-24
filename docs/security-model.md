@@ -159,6 +159,8 @@ La segunda señal no revela automáticamente el origen de una solicitud recibida
 
 **Decisión de implementación:** mantener el flujo actual sin persistencia. Antes de añadir gestión por sitio, crear una arquitectura única y explícita de `WebContext` para las vistas normales, definir almacenamiento/revocación y conectar tanto las consultas `query-permission-state` como la precarga de notificaciones. Probar el ciclo con procesos web nuevos y ya existentes en Debian 13 antes de presentar la función como terminada.
 
+La clasificación de solicitudes conocidas en el diálogo usa nombres GType completos y exactos (por ejemplo, `WebKitGeolocationPermissionRequest`), no coincidencias parciales de subcadenas. Los tipos futuros, clases con nombres parecidos y tipos no reconocidos no reciben un diálogo aprobable: se deniegan. Hay pruebas unitarias para nombres desconocidos y falsos parecidos; están escritas, no ejecutadas.
+
 El diálogo actual muestra el origen de la pestaña como contexto, no como identidad probada del solicitante. Aclara que el frame iniciador podría ser contenido incrustado y usa **No** como respuesta predeterminada. Esto reduce la posibilidad de confundir el origen principal con el origen que pidió el permiso, pero no sustituye una atribución exacta por solicitud. Las concesiones siguen siendo temporales y no se guardan.
 
 Cuando se implemente persistencia:
