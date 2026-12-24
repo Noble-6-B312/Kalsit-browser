@@ -52,3 +52,15 @@ fn path_as_utf8(path: &Path) -> Result<&str, String> {
     })
 }
 
+/// Prepare the private directory used for verified local threat-feed snapshots.
+pub fn threat_cache_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
+    let directory = glib::user_data_dir()
+        .join("rhovian-browser")
+        .join("threats");
+    prepare_directory(&directory)?;
+
+    Ok((
+        directory.join("primary.json"),
+        directory.join("state.json"),
+    ))
+}
