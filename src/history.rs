@@ -1,7 +1,11 @@
-/// Small in-memory list of recently committed page addresses.
+use url::Url;
+
+/// Small in-memory list of recent web destinations.
 ///
-/// This is intentionally a recent-pages list, not a replacement for WebKit's
-/// back/forward navigation stack. WebKit remains the source of truth for that.
+/// This intentionally stores only the scheme, host, port, and path. Query
+/// parameters and fragments are omitted because they can contain search terms,
+/// one-time codes, or session tokens. WebKit remains the source of truth for
+/// the full back/forward navigation stack.
 #[derive(Debug, Clone)]
 pub struct VisitHistory {
     entries: Vec<String>,
@@ -16,14 +20,24 @@ impl VisitHistory {
         }
     }
 
-    /// Put a committed address at the front, removing an older duplicate.
+    /// Record a committed HTTP(S) destination without its query or fragment.
+    ///
+    /// Some sites place credentials in path segments; this conservative
+    /// normalization cannot reliably identify or remove those values.
     pub fn record(&mut self, uri: &str) {
-        if uri.trim().is_empty() {
+        let Ok(mut url) = Url::parse(uri) else {
+            return;
+        };
+        if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
             return;
         }
 
-        self.entries.retain(|entry| entry != uri);
-        self.entries.insert(0, uri.to_owned());
+        url.set_query(None);
+        url.set_fragment(None);
+        let safe_uri = url.to_string();
+
+        self.entries.retain(|entry| entry != &safe_uri);
+        self.entries.insert(0, safe_uri);
         self.entries.truncate(self.capacity);
     }
 
@@ -49,21 +63,29 @@ mod tests {
 
         assert_eq!(
             history.entries(),
-            &["https://two.example", "https://one.example"]
+            &["https://two.example/", "https://one.example/"]
         );
     }
 
     #[test]
-    fn revisiting_moves_address_to_front_without_duplicate() {
+    fn revisiting_moves_normalized_address_to_front_without_duplicate() {
         let mut history = VisitHistory::new(5);
-        history.record("https://one.example");
+        history.record("https://one.example/path?session=first#section");
         history.record("https://two.example");
-        history.record("https://one.example");
+        history.record("https://one.example/path?session=second#other");
 
         assert_eq!(
             history.entries(),
-            &["https://one.example", "https://two.example"]
+            &["https://one.example/path", "https://two.example/"]
         );
+    }
+
+    #[test]
+    fn history_omits_query_parameters_and_fragments() {
+        let mut history = VisitHistory::new(5);
+        history.record("https://example.com/search?q=private+term&token=secret#results");
+
+        assert_eq!(history.entries(), &["https://example.com/search"]);
     }
 
     #[test]
@@ -75,14 +97,18 @@ mod tests {
 
         assert_eq!(
             history.entries(),
-            &["https://three.example", "https://two.example"]
+            &["https://three.example/", "https://two.example/"]
         );
     }
 
     #[test]
-    fn ignores_empty_addresses() {
+    fn ignores_empty_and_non_web_addresses() {
         let mut history = VisitHistory::new(3);
         history.record("  ");
+        history.record("about:blank");
+        history.record("file:///tmp/private");
+        history.record("not a URL");
+
         assert!(history.entries().is_empty());
     }
 
@@ -102,6 +128,6 @@ mod tests {
         history.record("https://one.example");
         history.record("https://two.example");
 
-        assert_eq!(history.entries(), &["https://two.example"]);
+        assert_eq!(history.entries(), &["https://two.example/"]);
     }
 }
