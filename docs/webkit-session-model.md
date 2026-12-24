@@ -1,6 +1,6 @@
 # WebKitGTK 6.0: modelo de sesiones para pestañas
 
-Estado: decisión de arquitectura documentada a partir de la guía oficial de migración de WebKitGTK 6.0 y de las bindings Rust `webkit6 0.6.1`. No es una implementación ni una prueba de runtime.
+Estado: modelo de arquitectura documentado y primer spike de integración escrito con las bindings Rust `webkit6 0.6.1`. El código todavía no está compilado ni probado en ejecución.
 
 ## Cambio de API que condiciona el diseño
 
@@ -64,21 +64,26 @@ Los eventos de pestañas en segundo plano pueden actualizar su propio título, U
 
 Los callbacks deben quedar invalidados o desconectados al destruir la pestaña. La mera comprobación de que una WebView sigue viva no basta: también hay que verificar que su página continúa asociada al controlador y que sigue seleccionada antes de tocar controles compartidos.
 
+## Spike de integración WebKit
+
+Existe ahora `experiments/webkit-tabs-spike/`, aislado del Cargo principal. Su código:
+
+- Crea una `NetworkSession::new(None, None)` persistente por ventana de prueba.
+- Construye cada WebView con esa misma sesión.
+- Crea una WebView independiente por pestaña.
+- Usa una página inicial HTML local para evitar solicitudes de red automáticas.
+- Mantiene la relación pestaña/WebView en un registro propio.
+- Sincroniza dirección y controles desde la vista seleccionada.
+- Ignora para la barra compartida los eventos de carga de pestañas inactivas.
+- Incluye atrás, adelante, recargar, detener, nueva pestaña, cierre y reemplazo de la última pestaña.
+
+La sesión usa directorios predeterminados de WebKit solo para este experimento. No es todavía la política de almacenamiento de producción: las rutas XDG y la separación de perfiles siguen pendientes. La barra de dirección del spike acepta direcciones HTTP/HTTPS, no búsquedas.
+
+El spike es revisión estática, no una prueba de compilación ni de ejecución. Aún deben validarse cambios rápidos de pestaña durante carga, cierre mientras navega, reordenamiento, restauración del estado visible y comportamiento en KDE.
+
 ## Política para nuevas ventanas y enlaces
 
 La integración no debe ignorar silenciosamente solicitudes `target=_blank` o de nueva ventana. Antes de habilitarlas, definir y probar una política que cree una pestaña adjunta al controlador y devuelva la WebView esperada por WebKit. No crear una WebView huérfana ni cargar una vista que nunca se inserta en la interfaz.
-
-## Próximo spike recomendado
-
-Después de que el usuario pueda probar el widget de pestañas, crear un experimento aislado que:
-- Use una sola sesión normal compartida por dos WebViews.
-- Cree una página nativa por pestaña.
-- Mantenga estado de carga/título/URI separado por pestaña.
-- Demuestre que cambiar la pestaña seleccionada sincroniza la barra.
-- Demuestre que navegar en una pestaña en segundo plano no cambia la barra activa.
-- No implemente todavía descargas, privacidad, persistencia de pestañas, popups ni optimizaciones de memoria.
-
-Este spike debe usar las APIs verificadas de `webkit6 0.6.1`, mantenerse fuera del Cargo principal y no declararse probado hasta compilarse y ejecutarse localmente.
 
 ## Fuentes primarias consultadas
 
