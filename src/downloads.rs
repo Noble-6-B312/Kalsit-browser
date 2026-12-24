@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -128,8 +128,40 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         name.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
         let cancel = gtk::Button::with_label("Cancelar");
         cancel.add_css_class("flat");
+        let show_folder = gtk::Button::with_label("Mostrar carpeta");
+        show_folder.add_css_class("flat");
+        show_folder.set_sensitive(false);
         details.append(&name);
+        details.append(&show_folder);
         details.append(&cancel);
+
+        let completed_directory: Rc<RefCell<Option<PathBuf>>> =
+            Rc::new(RefCell::new(None));
+        let directory_for_button = Rc::clone(&completed_directory);
+        show_folder.connect_clicked(move |_| {
+            let Some(directory) = directory_for_button.borrow().clone() else {
+                return;
+            };
+            let folder_uri = gtk::gio::File::for_path(&directory).uri();
+            gtk::gio::AppInfo::launch_default_for_uri_async(
+                folder_uri.as_str(),
+                None::<&gtk::gio::AppLaunchContext>,
+                None::<&gtk::gio::Cancellable>,
+                move |result| {
+                    if let Err(error) = result {
+                        let dialog = gtk::MessageDialog::builder()
+                            .message_type(gtk::MessageType::Error)
+                            .buttons(gtk::ButtonsType::Close)
+                            .text("No se pudo mostrar la carpeta de descarga")
+                            .secondary_text(error.to_string())
+                            .modal(true)
+                            .build();
+                        dialog.connect_response(|dialog, _| dialog.close());
+                        dialog.present();
+                    }
+                },
+            );
+        });
         let progress = gtk::ProgressBar::new();
         progress.set_show_text(true);
         row.append(&details);
@@ -214,19 +246,29 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         let name_for_finish = name.downgrade();
         let progress_for_finish = progress.downgrade();
         let cancel_for_finish = cancel.downgrade();
+        let show_folder_for_finish = show_folder.downgrade();
+        let directory_for_finish = Rc::clone(&completed_directory);
         let row_for_finish = row.downgrade();
         let list_for_finish = weak_list.clone();
         let active_for_finish = Rc::clone(&active);
         download.connect_finished(move |download| {
             active_for_finish.borrow_mut().remove(&id);
             if !failed.get() {
+                let destination = download.destination()
+                    .and_then(|value| gtk::gio::File::for_uri(value.as_str()).path());
+                if let Some(path) = destination.as_ref() {
+                    if let Some(directory) = path.parent() {
+                        *directory_for_finish.borrow_mut() = Some(directory.to_path_buf());
+                        if let Some(button) = show_folder_for_finish.upgrade() {
+                            button.set_sensitive(true);
+                        }
+                    }
+                }
                 if let Some(name) = name_for_finish.upgrade() {
-                    let filename = download.destination()
-                        .and_then(|value| {
-                            Path::new(value.as_str()).file_name()
-                                .and_then(|name| name.to_str())
-                                .map(str::to_owned)
-                        })
+                    let filename = destination.as_ref()
+                        .and_then(|path| path.file_name())
+                        .and_then(|name| name.to_str())
+                        .map(str::to_owned)
                         .unwrap_or_else(|| "Descarga".to_string());
                     name.set_text(&format!("{filename} — Completada"));
                 }
