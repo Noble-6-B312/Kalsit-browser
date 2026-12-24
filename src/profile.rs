@@ -28,7 +28,22 @@ pub fn create_persistent_session() -> Result<NetworkSession, String> {
 fn prepare_directory(path: &Path) -> Result<(), String> {
     fs::create_dir_all(path).map_err(|error| {
         format!("No se pudo preparar {}: {error}", path.display())
+    })?;
+    set_private_directory_permissions(path)
+}
+
+#[cfg(unix)]
+fn set_private_directory_permissions(path: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700)).map_err(|error| {
+        format!("No se pudieron restringir los permisos de {}: {error}", path.display())
     })
+}
+
+#[cfg(not(unix))]
+fn set_private_directory_permissions(_path: &Path) -> Result<(), String> {
+    Ok(())
 }
 
 fn path_as_utf8(path: &Path) -> Result<&str, String> {
