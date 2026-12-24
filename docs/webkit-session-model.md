@@ -31,7 +31,7 @@ WebKitGTK 6.0 trasladó la gestión de red desde las APIs antiguas de `WebContex
 
 Las carpetas se preparan antes de crear la sesión. Si el sistema no permite crearlas o sus rutas no pueden representarse como UTF-8 para la API de WebKit, la inicialización se detiene con un diálogo de error. Todas las pestañas normales continúan compartiendo esta sesión. No se han añadido todavía perfiles múltiples ni modo privado.
 
-El historial reciente de Caldris sigue siendo una lista acotada en memoria (`src/history.rs`); no se persiste en disco. Es independiente de los datos de sitios web gestionados por WebKit. La barra de historial puede mostrar direcciones completas, incluidas sus cadenas de consulta, mientras la aplicación permanezca abierta: esto es una limitación de privacidad conocida y no debe confundirse con los logs, que no deben registrar URI sensibles.
+El historial reciente de Caldris sigue siendo una lista acotada en memoria (`src/history.rs`); no se persiste en disco y es independiente de los datos de sitios web gestionados por WebKit. Antes de guardar una entrada, conserva únicamente esquema, host, puerto y ruta: elimina query strings y fragmentos para no retener parámetros que pueden contener búsquedas, códigos de un solo uso o tokens. Al abrir una entrada reciente se navega a esa dirección normalizada, por lo que una página que dependa de parámetros de consulta puede no restaurar exactamente el mismo estado. Esta protección no puede detectar secretos codificados dentro de segmentos de la ruta. El historial tampoco sustituye al historial de navegación atrás/adelante que mantiene WebKit.
 
 ## Navegación privada (futura)
 
