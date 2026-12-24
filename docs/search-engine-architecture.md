@@ -60,13 +60,11 @@ DuckDuckGo can be the initial default. The architecture must support adding othe
 
 Do not add a long preset catalog before the settings model exists. Start with a small, maintained set and a custom-provider option.
 
-## Implementation sequence
+## Remaining implementation sequence
 
-1. Introduce a provider value type and a single query-template validation/encoding function.
-2. Keep the initial DuckDuckGo definition as a default data value, not as URL construction embedded in `resolve_input`.
-3. Add settings persistence and a selected-provider identifier when the preferences layer is introduced.
-4. Add a search section to settings: choose default, add/edit/remove custom providers, and restore built-in defaults.
-5. Test query encoding, reserved characters, invalid templates, unknown provider IDs, and provider changes.
-6. Verify that external URI navigation never passes through search resolution.
+1. Add settings persistence and a selected-provider identifier when the preferences layer is introduced.
+2. Add a search section to settings: choose default, add/edit/remove custom providers, and restore built-in defaults.
+3. Test provider changes and unknown provider IDs at the preferences boundary.
+4. Verify that external URI navigation never passes through search resolution.
 
 No selectable search-engine UI or persistent preference is claimed to exist yet.
