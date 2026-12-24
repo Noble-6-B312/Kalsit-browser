@@ -34,7 +34,7 @@ Brave's `adblock-rust` is the leading candidate for parsing and converting stand
 
 This is not full Brave blocker parity. The converter targets Apple's content-blocking representation and explicitly cannot represent several advanced rule families, including scriptlets, redirects, CSP, removeparam, procedural cosmetic rules, and some advanced regex/domain conditions. WebKit format compatibility must be proven with a local integration spike on Debian 13 before the dependency is added.
 
-A separate WebKit web-process extension is an experimental candidate for request-level interception. Its Rust bindings expose a pre-request callback, but it requires a separately loaded module and additional packaging/process integration. WebKitGTK's migration documentation warns that the web-process API may be removed in the future. Therefore, Rhovian must not depend on this extension for startup or ordinary navigation; the experiment must be re-evaluated against the exact Debian 13 runtime and future WebKitGTK releases.
+A separate WebKit web-process extension is a high-risk experiment, not a selected path. The published Rust crate currently appears as version 0.6.0, and its generated `send-request` callback incorrectly models a nullable C response pointer as a mandatory Rust reference. Do not use that generated callback until the upstream binding is fixed or a separately audited null-safe FFI adapter exists. WebKitGTK also warns that the web-process API may be removed in the future. Rhovian must not depend on this extension for startup or ordinary navigation.
 
 See [adblocking integration research](adblocking.md) for confirmed APIs, conversion limitations, the extension alternative, licensing notes, test plan, and release requirements.
 
