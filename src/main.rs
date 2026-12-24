@@ -572,10 +572,12 @@ fn main() -> gtk::glib::ExitCode {
             let Some(browser) = browser_ref.as_ref() else {
                 return;
             };
-            for (index, file) in files.iter().enumerate() {
+            let mut opened_any = false;
+            for file in files {
                 let uri = file.uri();
                 if let Ok(url) = navigation::parse_external_uri(uri.as_str()) {
-                    browser.open_external_url(&url, index == 0);
+                    browser.open_external_url(&url, !opened_any);
+                    opened_any = true;
                 }
             }
         });
