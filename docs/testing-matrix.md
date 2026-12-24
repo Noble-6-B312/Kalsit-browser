@@ -22,20 +22,21 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 
 | Area | Test | Expected result |
 |---|---|---|
-| Conversion | Convert a small known ABP list with adblock-rust | Converted and skipped rule counts are visible |
+| Conversion | Convert a small known ABP list with adblock-rust | JSON is valid; converted rule count and successful source-line count are recorded |
+| Conversion coverage | Include unsupported scriptlet, redirect, CSP, and removeparam rules | Unsupported behavior is documented; it is not reported as active |
 | WebKit bridge | Import converted JSON into WebKit's filter store | Filter compiles and can be attached to a WebView |
 | Network rules | Block a known third-party test resource | Resource is blocked without blocking the top-level page |
 | Exceptions | Add a matching allow/exception rule | Exception wins according to the filter semantics |
 | Cosmetic rules | Hide a known test element | Only the intended element is hidden |
+| First-party documents | Navigate between local test pages | Top-level navigation is never blocked by an ordinary subresource rule |
 | Site control | Disable protection for one test origin | That site's requests/content are no longer filtered |
 | Global control | Turn protection off | No content filter remains active |
 | Compatibility | Test GitHub, Reddit, YouTube, Discord Web, Google Docs, and authentication flows | Core functions remain usable with protection enabled |
 | False positives | Exercise sign-in, media, uploads, downloads, payments, and embedded widgets | No critical first-party resource is blocked |
 | Updates | Replace a list with a newer version | New filter compiles before replacing the previous working filter |
 | Failure recovery | Feed malformed or unsupported list content | Existing working filters remain active; error is visible |
-| Accounting | Compare original list lines with converted lines | Unsupported rules are not silently counted as active |
 
-Protection must have a per-site disable path and a global off switch before being enabled by default. Begin with conservative lists; do not assume the full Brave/uBlock rule set can be represented by WebKit's content-filter format.
+Protection must have a per-site disable path and a global off switch before being enabled by default. Begin with conservative lists; do not assume the full Brave/uBlock rule set can be represented by WebKit's content-filter format. The detailed integration spike is in [docs/adblocking.md](adblocking.md).
 
 ## Test record
 
