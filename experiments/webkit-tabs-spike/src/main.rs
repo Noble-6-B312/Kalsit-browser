@@ -172,7 +172,16 @@ fn append_tab(
     let weak_tabs = Rc::downgrade(tabs);
     let active_for_load = Rc::clone(active_id);
     let controls_for_load = controls.clone();
-    web_view.connect_load_changed(move |_, _| {
+    web_view.connect_load_changed(move |view, _| {
+        // A user-initiated Back/Forward navigation also counts as recovery
+        // from a previously terminated content process.
+        if view.is_loading() {
+            if let Some(tabs) = weak_tabs.upgrade() {
+                if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
+                    tab.process_failure = None;
+                }
+            }
+        }
         refresh_active(id, &weak_tabs, &active_for_load, &controls_for_load);
     });
 
