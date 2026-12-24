@@ -381,13 +381,50 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     (web_view, page.downgrade())
 }
 
+fn add_search_provider_option(
+    provider: navigation::SearchProvider,
+    menu: &gtk::Box,
+    settings: &Rc<RefCell<settings::BrowserSettings>>,
+    status: &gtk::Label,
+    menu_button: &gtk::MenuButton,
+) {
+    let option = gtk::Button::with_label(&provider.name);
+    option.set_halign(gtk::Align::Fill);
+    option.set_hexpand(true);
+
+    let settings_for_click = Rc::clone(settings);
+    let status_for_click = status.downgrade();
+    let menu_button_for_click = menu_button.downgrade();
+    let provider_for_click = provider.clone();
+    option.connect_clicked(move |_| {
+        let Some(status) = status_for_click.upgrade() else { return };
+        let previous = settings_for_click.borrow().clone();
+        if previous.search_provider.id == provider_for_click.id {
+            return;
+        }
+
+        settings_for_click.borrow_mut().search_provider = provider_for_click.clone();
+        if let Err(error) = settings_for_click.borrow().save() {
+            *settings_for_click.borrow_mut() = previous;
+            status.set_text(&format!("No se pudo guardar el buscador: {error}"));
+            return;
+        }
+
+        if let Some(button) = menu_button_for_click.upgrade() {
+            button.set_label(&provider_for_click.name);
+        }
+        status.set_text(&format!("Buscador cambiado a {}", provider_for_click.name));
+    });
+    menu.append(&option);
+}
+
 fn main() -> gtk::glib::ExitCode {
     let app = gtk::Application::builder().application_id(APP_ID).build();
     app.connect_activate(|app| {
         let session = webkit6::NetworkSession::new(None, None);
         let settings_result = settings::BrowserSettings::load();
         let settings_error = settings_result.as_ref().err().cloned();
-        let settings = settings_result.unwrap_or_default();
+        let settings = Rc::new(RefCell::new(settings_result.unwrap_or_default()));
         let tabs: Tabs = Rc::new(RefCell::new(HashMap::new()));
         let active_id = Rc::new(Cell::new(0_u32));
         let next_id = Rc::new(Cell::new(1_u32));
@@ -493,8 +530,9 @@ fn main() -> gtk::glib::ExitCode {
         {
             let weak_tabs = Rc::downgrade(&tabs);
             let active = Rc::clone(&active_id);
-            let search_provider = settings.search_provider.clone();
+            let settings_for_address = Rc::clone(&settings);
             address.connect_activate(move |entry| {
+                let search_provider = settings_for_address.borrow().search_provider.clone();
                 match navigation::resolve_input_with_provider(entry.text().as_str(), &search_provider) {
                     Ok(NavigationTarget::Url(uri)) | Ok(NavigationTarget::Search(uri)) => {
                         entry.remove_css_class("error");
@@ -531,6 +569,26 @@ fn main() -> gtk::glib::ExitCode {
             });
         }
 
+        let search_button = gtk::MenuButton::new();
+        search_button.set_label(&settings.borrow().search_provider.name);
+        search_button.set_tooltip_text(Some("Elegir buscador"));
+        let search_popover = gtk::Popover::new();
+        let search_options = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        search_options.set_margin_top(8);
+        search_options.set_margin_bottom(8);
+        search_options.set_margin_start(8);
+        search_options.set_margin_end(8);
+        let search_heading = gtk::Label::new(Some("Buscar con"));
+        search_heading.set_xalign(0.0);
+        search_options.append(&search_heading);
+        for provider in navigation::SearchProvider::built_in_providers() {
+            add_search_provider_option(
+                provider, &search_options, &settings, &status, &search_button,
+            );
+        }
+        search_popover.set_child(Some(&search_options));
+        search_button.set_popover(Some(&search_popover));
+
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         toolbar.append(&home);
         toolbar.append(&back);
@@ -539,6 +597,7 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&stop);
         toolbar.append(&history_button);
         toolbar.append(&downloads_button);
+        toolbar.append(&search_button);
         toolbar.append(&address);
         toolbar.append(&new_tab);
 
