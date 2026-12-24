@@ -338,7 +338,12 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let controls_for_create = controls.clone();
     let history_for_create = history.cloned();
     let history_list_for_create = history_list.downgrade();
-    web_view.connect_create(move |source_view, _navigation_action| {
+    web_view.connect_create(move |source_view, navigation_action| {
+        // Reject unsolicited popups; keep new contexts requested by a user gesture.
+        if !navigation_action.is_user_gesture() {
+            return None;
+        }
+
         let (Some(notebook), Some(tabs), Some(history), Some(history_list)) = (
             weak_notebook_for_create.upgrade(),
             weak_tabs_for_create.upgrade(),
