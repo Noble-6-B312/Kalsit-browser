@@ -60,6 +60,33 @@ Some unsupported options can be dropped when a rule also contains supported opti
 
 The converter also inserts an approximation for first-party document behavior because the target content-blocking format cannot express the exact ABP semantics. This must be covered by tests to ensure ordinary navigation is never blocked accidentally.
 
+## Alternative path: WebKit web-process extension
+
+A second, more capable integration path has now been confirmed in the Rust bindings: the separate `webkit-web-process-extension6 0.6.1` crate exposes `WebPage::connect_send_request`.
+
+The WebKit signal is emitted immediately before a request is sent. A handler can modify the request or cancel it. It is emitted again for redirects, with the previous response supplied as context. This is a real request interception point inside the web process, unlike the UI-only content-filter conversion path.
+
+The Rust extension bindings document the required loading model:
+
+- Build a loadable WebKit web-process extension module.
+- Export the WebKit extension initialization function.
+- Connect to each new page and register its `send-request` handler.
+- Configure the extension directory on the `WebContext` before pages are loaded.
+- Use the WebContext extension-initialization signal at the documented point in startup.
+
+This may let Rhovian use the full `adblock-rust` network matching engine for requests instead of translating every network rule into Apple's content-blocking format. It is **not** proof of full Brave parity: cosmetic rules, scriptlets, redirects/resource replacements, CSP, and browser-specific behavior each need separate analysis and tests.
+
+Important implementation risks:
+
+- The extension is a separately loaded binary module, so packaging, ABI compatibility, installation paths, and process startup become part of the browser.
+- Filter data must reach the web process safely and consistently. Avoid reparsing large lists for every page or request.
+- The callback must remain fast and deterministic; do not perform network I/O or blocking database work in it.
+- Request matching needs the correct top-level site, request URL, resource type, initiator, and redirect context. Incorrect context can create false positives or allow rules that should block.
+- Confirm nullability and ownership of the generated Rust callback parameters against the C API before relying on redirect-response data.
+- Keep a fail-safe path: extension startup or filter errors must not make ordinary browsing unusable.
+
+Therefore, keep the native WebKit content-filter route as the simpler baseline and evaluate the extension route in a separate experiment. Do not add this crate to the main application or create the extension binary until the minimal prototype can demonstrate correct blocking and exceptions.
+
 ## Proposed minimal integration spike
 
 Do this in an isolated test target or temporary branch, not in the main browser startup path:
