@@ -13,7 +13,7 @@ A lightweight, privacy-focused desktop web browser for Linux, built with Rust, G
 - Escritorio Linux; inicialmente Debian 13. / Linux desktop; initially Debian 13.
 - Interfaz nativa GTK 4. / Native GTK 4 interface.
 - WebKitGTK 6.0 como motor inicial candidato. / WebKitGTK 6.0 as the initial engine candidate.
-- Campo de dirección validado, atrás, adelante, recargar, detener carga y estado básico de carga/error. / Validated address entry, back, forward, reload, stop loading, and basic loading/error status.
+- Campo de dirección validado, navegación atrás/adelante, recarga, detener carga y lista «Recent» con las últimas 30 direcciones de la sesión. / Validated address entry, back/forward navigation, reload, stop loading, and a “Recent” list of the last 30 addresses in the current session.
 - Sin telemetría propia, cuentas obligatorias ni servicio de sincronización. / No browser-owned telemetry, mandatory account, or synchronization service.
 - Sin dependencia de Chromium/Blink. / No Chromium/Blink dependency.
 
