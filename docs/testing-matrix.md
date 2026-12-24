@@ -9,6 +9,9 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Start page navigation | Enter a URL or search in the toolbar from the start page | The same address entry navigates to the WebKit view |
 | Home | Navigate to a page, then press Home | Native start page returns and the address entry is cleared |
 | Home during load | Start a slow page and press Home | Loading is stopped and the start page remains visible |
+| Navigation controls at startup | Launch the application before navigating | Back, Forward, Reload, and Stop are disabled |
+| Navigation controls on Home | Navigate to a page, press Home, then inspect the toolbar | Back, Forward, and Reload are disabled while the native start page is visible |
+| Navigation controls on web page | Navigate to a page and then visit another page | Back becomes enabled only when WebKit has a previous entry; Forward becomes enabled only when a forward entry exists; Reload is enabled while a web page is shown |
 | Navigation | Load HTTP and HTTPS pages | Page loads; certificate errors remain visible |
 | Address resolution | Enter a dotted domain without a scheme | HTTPS destination is selected |
 | Address resolution | Enter localhost with a port or an IP address | A web destination is selected |
