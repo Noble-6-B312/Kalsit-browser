@@ -1,6 +1,6 @@
 # External URI handling
 
-Status: architecture decision; desktop integration and URI delivery are not implemented yet.
+Status: strict URI validation and GTK application-level URI delivery are implemented in source; desktop registration and runtime verification remain pending.
 
 ## Goal
 
@@ -62,13 +62,14 @@ External application launches should be reviewed individually and presented to t
 ## Implementation sequence
 
 1. Add the desktop entry and standard `http`/`https` MIME declarations when packaging metadata is introduced.
-2. Configure the GTK application to handle URI-open requests and route them to a single application/window controller.
-3. Refactor window-owned navigation state behind that controller so activation and external-open events share one routing path.
-4. Add focused tests for accepted HTTP/HTTPS URLs, malformed URLs, credentials, unsupported schemes, and duplicate/open-while-running delivery.
-5. Validate manually with a second application on Debian/KDE, including a loopback sign-in callback.
-6. Only then consider user-configurable custom protocol integrations, based on a concrete use case.
+2. [x] Configure the GTK application with `HANDLES_OPEN` and receive URI-open requests through `connect_open`.
+3. [x] Add a shared browser controller so activation and external-open events use the same window, tabs, session, and history.
+4. [x] Add focused validator tests for accepted HTTP/HTTPS URLs, malformed URLs, credentials, and unsupported schemes. Tests are written but not yet executed.
+5. [ ] Add desktop registration for only `http` and `https` when packaging metadata is introduced.
+6. [ ] Validate manually with a second application on Debian/KDE, including a loopback sign-in callback and delivery to an already-running instance.
+7. Only then consider user-configurable custom protocol integrations, based on a concrete use case.
 
-No implementation or runtime behavior is claimed by this design note.
+Implementation notes: `src/navigation.rs` exposes `parse_external_uri`, which accepts only absolute HTTP(S) URLs and rejects credentials or unsupported schemes. `src/main.rs` enables `HANDLES_OPEN`, validates each received GFile URI, and routes accepted URLs through a shared `BrowserController`. An empty start tab is reused; otherwise an additional tab is created. The controller presents the existing window. Desktop MIME registration and runtime behavior have not yet been verified.
 
 ## Reference behavior checked
 
