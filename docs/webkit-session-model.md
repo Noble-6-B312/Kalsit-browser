@@ -106,7 +106,7 @@ WebKit diferencia `NEW_WINDOW_ACTION` dentro de `decide-policy` y la señal `Web
 
 Además, WebKit indica que la nueva vista no debe mostrarse al usuario hasta que emita `ready-to-show`. En la binding Rust `webkit6 0.6.1` existen `connect_create`, `WebViewBuilder::related_view` y `connect_ready_to_show`.
 
-Existe ahora `experiments/webkit-popup-spike/`, aislado del Cargo principal. Conecta `create`, construye la nueva vista con `related_view(source_view)`, adjunta su página al `GtkNotebook` oculta y la hace visible/seleccionada solo al recibir `ready-to-show`. El callback devuelve la nueva WebView como `Option<gtk::Widget>`.
+Existe ahora `experiments/webkit-popup-spike/`, aislado del Cargo principal. Conecta `create`, construye la nueva vista con `related_view(source_view)`, adjunta su página al `GtkNotebook` oculta y la hace visible/seleccionada solo al recibir `ready-to-show`. La integración de producción solo acepta solicitudes cuyo `NavigationAction::is_user_gesture()` sea verdadero; las aperturas automáticas sin gesto se rechazan. Esta señal es una primera barrera contra popups no solicitados, no un límite de tasa ni una garantía contra páginas abusivas. El callback devuelve la nueva WebView como `Option<gtk::Widget>`.
 
 El spike mantiene el propietario de la página en el notebook y usa referencias débiles en el callback de presentación. No crea una ventana GTK separada. La relación `related-view` es construct-only y WebKit la usa para mantener la relación de proceso web y NetworkSession con la vista de origen.
 
