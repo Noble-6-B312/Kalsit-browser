@@ -27,17 +27,22 @@ fn refresh_history_list(
     let clear_button = gtk::Button::with_label("Borrar historial");
     clear_button.set_sensitive(!entries.is_empty());
     let history_to_clear = history.clone();
-    let list_to_refresh = container.clone();
-    let view_to_refresh = web_view.clone();
-    let stack_to_refresh = content_stack.clone();
+    // The clear button is owned by the list container. Keep weak widget
+    // references here so the button's callback cannot retain its own parent.
+    let list_to_refresh = container.downgrade();
+    let view_to_refresh = web_view.downgrade();
+    let stack_to_refresh = content_stack.downgrade();
     clear_button.connect_clicked(move |_| {
+        let (Some(list), Some(view), Some(stack)) = (
+            list_to_refresh.upgrade(),
+            view_to_refresh.upgrade(),
+            stack_to_refresh.upgrade(),
+        ) else {
+            return;
+        };
+
         history_to_clear.borrow_mut().clear();
-        refresh_history_list(
-            &list_to_refresh,
-            &history_to_clear,
-            &view_to_refresh,
-            &stack_to_refresh,
-        );
+        refresh_history_list(&list, &history_to_clear, &view, &stack);
     });
     container.append(&clear_button);
 
