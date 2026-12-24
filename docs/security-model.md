@@ -150,6 +150,15 @@ Hay dos señales distintas en WebKitGTK:
 
 La segunda señal no revela automáticamente el origen de una solicitud recibida por la primera. No presentar el origen de la página principal como si fuera el frame solicitante. No crear concesiones persistentes hasta poder asociar cada tipo de solicitud a un origen confiable.
 
+**Comportamiento de las consultas de estado y notificaciones (revisión de API 24-12-2026):**
+
+- En `webkit6 0.6.1`, `query-permission-state` puede responder mediante `PermissionStateQuery::finish()`. Si la aplicación no maneja una consulta, WebKit documenta que el resultado vuelve a `Prompt`; no se convierte silenciosamente en `Granted`. Por tanto, no hace falta añadir un manejador que conteste `Prompt` a todas las consultas solo para evitar concesiones accidentales. Cuando Caldris implemente decisiones guardadas, deberá contestar según la política real y el origen/capacidad consultados.
+- `WebView::context()` permite recuperar el `WebContext` asociado a una vista. Esto ofrece un punto verificable para estudiar la configuración a nivel de contexto, pero no demuestra por sí solo que todas las vistas construidas con distintas rutas del builder compartan el mismo contexto. La relación entre vistas normales, pestañas relacionadas y sesiones de red debe comprobarse antes de conectar un único gestor global.
+- `WebContext::initialize_notification_permissions(allowed_origins, disallowed_origins)` es una API de precarga de decisiones de notificaciones de escritorio para procesos web que aún no se han creado. Debe llamarse al atender `initialize-notification-permissions` cuando existan decisiones por origen que aplicar. Para los orígenes incluidos en esas listas, WebKit no genera después un `NotificationPermissionRequest`; por eso una concesión o denegación persistente no puede depender únicamente del diálogo genérico `permission-request`.
+- Esta API solo afecta a procesos web futuros. No revoca por sí misma permisos ya aplicados en procesos existentes ni sustituye una interfaz de revocación. Tampoco se debe llamar con listas vacías como cambio cosmético: mientras no haya decisiones persistentes, no aporta una política nueva.
+
+**Decisión de implementación:** mantener el flujo actual sin persistencia. Antes de añadir gestión por sitio, crear una arquitectura única y explícita de `WebContext` para las vistas normales, definir almacenamiento/revocación y conectar tanto las consultas `query-permission-state` como la precarga de notificaciones. Probar el ciclo con procesos web nuevos y ya existentes en Debian 13 antes de presentar la función como terminada.
+
 El diálogo actual muestra el origen de la pestaña como contexto, no como identidad probada del solicitante. Aclara que el frame iniciador podría ser contenido incrustado y usa **No** como respuesta predeterminada. Esto reduce la posibilidad de confundir el origen principal con el origen que pidió el permiso, pero no sustituye una atribución exacta por solicitud. Las concesiones siguen siendo temporales y no se guardan.
 
 Cuando se implemente persistencia:
