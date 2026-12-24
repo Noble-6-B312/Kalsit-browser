@@ -263,17 +263,18 @@ fn attach_permission_policy(web_view: &webkit6::WebView) {
             return true;
         };
 
-        let origin = permission_origin(view.uri().as_deref());
+        let tab_origin = permission_origin(view.uri().as_deref());
 
         let dialog = gtk::MessageDialog::builder()
             .message_type(gtk::MessageType::Question)
             .buttons(gtk::ButtonsType::YesNo)
             .text("Solicitud de permiso")
             .secondary_text(format!(
-                "Solicitud recibida en esta pestaña. Página principal: {origin}. Permiso solicitado: {permission}. ¿Quieres permitirlo?"
+                "Pestaña: {tab_origin}. Permiso solicitado: {permission}. WebKit no proporciona a esta solicitud un origen fiable del frame que la inició; si la página contiene contenido incrustado, la petición podría proceder de ese contenido. Permite solo si confías en la página y esperabas esta función."
             ))
             .modal(true)
             .build();
+        dialog.set_default_response(gtk::ResponseType::No);
 
         if let Some(parent) = view.root().and_then(|root| root.downcast::<gtk::Window>().ok()) {
             dialog.set_transient_for(Some(&parent));
