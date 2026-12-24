@@ -4,6 +4,12 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 
 | Area | Test | Expected result |
 |---|---|---|
+| Isolated widget spike | Open the standalone GTK/Libadwaita tab prototype with native placeholder pages | TabView and TabBar initialize inside the existing GTK application shell |
+| TabBar binding | Create the TabBar and bind it to the TabView | Tabs reflect page creation, selection, and closure without a custom duplicate tab list |
+| Close-page contract | Request a tab close through the tab widget | Application handler explicitly calls close_page_finish and stops default propagation |
+| Last-tab policy | Close the only page in the isolated spike | Application creates a fresh native start page and leaves a valid selected page |
+| Page title handling | Set a page title containing markup-like characters | Tab displays it as plain text; no markup or HTML interpretation occurs |
+| Selected-page notification | Switch between native placeholder pages | Selected page identity and title update exactly once per selection change |
 | Tab container dependency | Install/run on Debian 13 with the selected GTK theme | Tab widgets load using the packaged system libadwaita; no missing runtime library |
 | Tab creation | Open a new tab from the toolbar and keyboard shortcut | A new native start page appears and becomes selected |
 | Tab switching | Open two pages, switch repeatedly | Each tab restores its own URI, title, loading and back/forward state |
