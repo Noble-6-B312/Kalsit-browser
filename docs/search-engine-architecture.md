@@ -60,7 +60,7 @@ The provider choice must not affect:
 
 DuckDuckGo can be the initial default. The architecture must support adding other providers such as Google, Bing, Brave Search, or a user-defined HTTPS template, subject to their current endpoint behavior and terms. Listing a provider does not imply endorsement or a partnership.
 
-Do not add a long preset catalog before the settings model exists. Start with a small, maintained set and a custom-provider option.
+Keep the built-in catalogue small and maintained. Custom-provider support should be added as a separate feature with its own validation and persistence tests.
 
 ## Remaining implementation sequence
 
