@@ -374,6 +374,7 @@ fn main() -> gtk::glib::ExitCode {
         {
             let weak_tabs = Rc::downgrade(&tabs);
             let active = Rc::clone(&active_id);
+            let controls_for_home = controls.clone();
             home.connect_clicked(move |_| {
                 if let Some(tabs) = weak_tabs.upgrade() {
                     let selected = tabs.borrow().get(&active.get())
@@ -381,7 +382,7 @@ fn main() -> gtk::glib::ExitCode {
                     if let Some((view, stack)) = selected {
                         if view.is_loading() { view.stop_loading(); }
                         stack.set_visible_child_name("start");
-                        refresh_active(active.get(), &Rc::downgrade(&tabs), &active, &controls);
+                        refresh_active(active.get(), &Rc::downgrade(&tabs), &active, &controls_for_home);
                     }
                 }
             });
