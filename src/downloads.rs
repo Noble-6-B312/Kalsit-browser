@@ -273,13 +273,24 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         name.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
         let cancel = gtk::Button::with_label("Cancelar");
         cancel.add_css_class("flat");
+        let open_file = gtk::Button::with_label("Abrir…");
+        open_file.add_css_class("flat");
+        open_file.set_sensitive(false);
         let show_folder = gtk::Button::with_label("Mostrar carpeta");
         show_folder.add_css_class("flat");
         show_folder.set_sensitive(false);
         details.append(&name);
+        details.append(&open_file);
         details.append(&show_folder);
         details.append(&cancel);
 
+        let completed_file: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
+        let file_for_button = Rc::clone(&completed_file);
+        open_file.connect_clicked(move |_| {
+            if let Some(path) = file_for_button.borrow().clone() {
+                confirm_and_open_file(path);
+            }
+        });
         let completed_directory: Rc<RefCell<Option<PathBuf>>> =
             Rc::new(RefCell::new(None));
         let directory_for_button = Rc::clone(&completed_directory);
@@ -392,6 +403,8 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         let progress_for_finish = progress.downgrade();
         let cancel_for_finish = cancel.downgrade();
         let show_folder_for_finish = show_folder.downgrade();
+        let open_file_for_finish = open_file.downgrade();
+        let file_for_finish = Rc::clone(&completed_file);
         let directory_for_finish = Rc::clone(&completed_directory);
         let row_for_finish = row.downgrade();
         let list_for_finish = weak_list.clone();
@@ -403,6 +416,12 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                 let destination = download.destination()
                     .and_then(|value| gtk::gio::File::for_uri(value.as_str()).path());
                 if let Some(path) = destination.as_ref() {
+                    if path.is_file() {
+                        *file_for_finish.borrow_mut() = Some(path.clone());
+                        if let Some(button) = open_file_for_finish.upgrade() {
+                            button.set_sensitive(is_manually_openable(path));
+                        }
+                    }
                     if let Some(directory) = path.parent() {
                         *directory_for_finish.borrow_mut() = Some(directory.to_path_buf());
                         if let Some(button) = show_folder_for_finish.upgrade() {
