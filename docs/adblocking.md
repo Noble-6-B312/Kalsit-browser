@@ -220,3 +220,44 @@ Reference:
 - Brave's WebKit conversion wrapper, including `RuleTypes::NetworkOnly` and the 150,000-rule ceiling: https://fossies.org/linux/brave-core/components/brave_shields/core/common/adblock/rs/src/engine.rs
 - adblock-rust content-blocking conversion implementation: https://github.com/brave/adblock-rust/blob/master/src/content_blocking.rs
 
+## Safe filter updates: versioned identifiers and recovery
+
+A critical detail of the WebKit store API affects update design: saving a filter with an identifier that has been used before replaces the previously saved filter for that same identifier. Therefore, never compile an update over the identifier currently used by the active filter if the previous working version must remain recoverable.
+
+Use immutable, versioned identifiers for compiled generations, for example `filters-<generation-id>`. The exact generation identifier should be derived from stable input metadata (such as the normalized rule-set digest and converter/build version), not from the wall clock alone.
+
+Recommended update lifecycle:
+
+1. Keep the currently active compiled filter under its own immutable identifier.
+2. Parse and convert the complete candidate rule set without touching the active filter.
+3. Validate conversion output, rule count, required final exceptions, and JSON serialization.
+4. Save/compile the candidate under a new identifier that has never been used for another generation.
+5. Load the candidate back from the store. A successful save alone is not enough; verify that loading succeeds.
+6. Attach the candidate to the intended content manager and verify the active transition using the actual WebKitGTK runtime. Do not assume that attaching a new filter and removing the old one is an atomic transaction.
+7. Persist the selected generation in a small browser-owned active-generation manifest using a crash-safe write pattern (write temporary file, flush/sync as supported, then rename). Keep the previous generation recorded as a recovery candidate until the new generation has survived restart validation.
+8. Only after the new generation is selected and recoverable may old inactive generations be garbage-collected. Retain at least the current generation and one known-good previous generation.
+
+Startup recovery:
+
+- Read and validate the active-generation manifest.
+- Load the selected compiled filter. If it is missing or cannot be loaded, try the recorded previous known-good generation.
+- If neither can be loaded, start browsing with content blocking disabled and show a clear status; never prevent the browser from launching.
+- Do not silently activate an arbitrary leftover generation merely because it exists in the store.
+- Clean orphaned generations only after the active and recovery generations have been identified and loaded successfully.
+
+Failure handling:
+
+- Parse, conversion, rule-limit, serialization, save, load, attach, or manifest-write failure must leave the previous generation selected.
+- A crash between candidate compilation and activation may leave an orphaned candidate; startup recovery must ignore it unless the manifest selects it.
+- A crash during manifest replacement must leave either the old or new complete manifest, not a partially written one. Confirm the exact filesystem durability behavior on Debian before claiming power-loss guarantees.
+- Do not remove the old filter from a manager until the candidate is demonstrably usable. If WebKit does not provide a safe attach/replace sequence for the desired lifecycle, prefer a controlled reload/recreation of affected WebViews over pretending the operation is atomic.
+
+The WebKit store is an implementation-managed compiled-filter store, not a general transactional database. Keep Rhovian's small manifest as the source of truth for generation selection; do not inspect or modify WebKit's private on-disk compiled files directly.
+
+References:
+- WebKitGTK 6.0 `UserContentFilterStore.save`: reusing an identifier replaces the previously saved filter: https://fossies.org/linux/webkitgtk/Documentation/webkitgtk-6.0/method.UserContentFilterStore.save.html
+- WebKitGTK 6.0 store API: identifiers can be listed, loaded, and removed through the store: https://fossies.org/linux/webkitgtk/Documentation/webkitgtk-6.0/class.UserContentFilterStore.html
+- Rust binding API family: https://docs.rs/webkit6/0.6.1/webkit6/struct.UserContentFilterStore.html
+
+This is a design proposal, not an implementation. The exact manager transition, restart recovery, and filesystem durability behavior still require a local Debian 13 test.
+
