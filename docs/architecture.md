@@ -28,9 +28,15 @@ Do not build substantial browser features on top of the engine until the prototy
 
 If the engine has isolated integration problems, fix those in the browser. If it has structural compatibility gaps that prevent the target sites from working, reassess the engine before investing in a large UI or storage layer. Do not add a second engine as a workaround.
 
+## Start page and navigation
+
+The start page is a native GTK view inside a `GtkStack`, not a remote website or a generated HTML document. It makes no network request on startup. The existing toolbar address entry is reused for both the start page and normal browsing; there is no second search field to keep synchronized. The Home button returns to the start page and clears the address entry. Selecting a history item switches to the WebKit view and loads that address.
+
+The start page is intentionally minimal: product name and a short instruction. Quick links, news feeds, weather, and other remote content are excluded until there is a demonstrated need and a clear privacy decision.
+
 ## Navigation history
 
-The first Recent list is intentionally session-only and bounded to 30 committed page addresses. It is a convenience list for reopening recently visited pages, not the browser's chronological back/forward stack; WebKit remains authoritative for back/forward navigation. Users can clear the list immediately from its popover. No URLs are written to disk at this stage. Persistent history requires a later privacy decision, retention controls, and a clear-history action before storage is introduced.
+The first session history list is bounded to 30 committed page addresses. It is a convenience list for reopening recently visited pages, not the browser's chronological back/forward stack; WebKit remains authoritative for back/forward navigation. Users can clear the list immediately from its popover. No URLs are written to disk at this stage. Persistent history requires a later privacy decision, retention controls, and a clear-history action before storage is introduced.
 
 ## Content blocking
 
