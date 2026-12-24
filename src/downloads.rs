@@ -62,18 +62,6 @@ fn remember_download(
     save_history(&records);
 }
 
-fn is_manually_openable(path: &Path) -> bool {
-    let extension = path.extension().and_then(|value| value.to_str())
-        .unwrap_or_default().to_ascii_lowercase();
-    matches!(extension.as_str(),
-        "pdf" | "txt" | "md" | "csv" | "rtf" | "odt" | "doc" | "docx"
-        | "xls" | "xlsx" | "ods" | "ppt" | "pptx" | "odp"
-        | "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp"
-        | "mp3" | "ogg" | "wav" | "flac" | "mp4" | "m4v" | "webm"
-        | "mkv" | "avi" | "zip" | "7z" | "tar" | "gz" | "bz2" | "xz"
-    )
-}
-
 fn show_open_error(error: gtk::glib::Error) {
     let dialog = gtk::MessageDialog::builder()
         .message_type(gtk::MessageType::Error)
@@ -87,7 +75,7 @@ fn show_open_error(error: gtk::glib::Error) {
 }
 
 fn confirm_and_open_file(path: PathBuf) {
-    if !path.is_file() || !is_manually_openable(&path) { return; }
+    if !path.is_file() { return; }
     let filename = path.file_name().and_then(|value| value.to_str()).unwrap_or("archivo descargado").to_string();
     let dialog = gtk::MessageDialog::builder()
         .message_type(gtk::MessageType::Warning)
@@ -122,7 +110,7 @@ fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
     open.add_css_class("flat");
     let filename = record.filename.clone();
     let open_filename = filename.clone();
-    open.set_sensitive(is_manually_openable(Path::new(&filename)));
+    open.set_sensitive(downloads_directory().is_some_and(|directory| directory.join(&filename).is_file()));
     open.connect_clicked(move |_| {
         let Some(directory) = downloads_directory() else { return };
         confirm_and_open_file(directory.join(&open_filename));
@@ -419,7 +407,7 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                     if path.is_file() {
                         *file_for_finish.borrow_mut() = Some(path.clone());
                         if let Some(button) = open_file_for_finish.upgrade() {
-                            button.set_sensitive(is_manually_openable(path));
+                            button.set_sensitive(true);
                         }
                     }
                     if let Some(directory) = path.parent() {
@@ -476,15 +464,6 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
 mod tests {
     use super::*;
 
-    #[test]
-    fn manual_open_allowlist_excludes_executable_and_active_content_types() {
-        assert!(is_manually_openable(Path::new("report.pdf")));
-        assert!(is_manually_openable(Path::new("archive.zip")));
-        assert!(!is_manually_openable(Path::new("installer.exe")));
-        assert!(!is_manually_openable(Path::new("setup.sh")));
-        assert!(!is_manually_openable(Path::new("page.html")));
-        assert!(!is_manually_openable(Path::new("image.svg")));
-    }
     #[test]
     fn download_history_serializes_only_filename_and_size() {
         let record = DownloadRecord {
