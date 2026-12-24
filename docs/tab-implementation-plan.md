@@ -1,10 +1,14 @@
 # Caldris tab implementation plan
 
-Status: two isolated widget spikes exist under `experiments/tab-widget-spike/` (Libadwaita) and `experiments/gtk-notebook-spike/` (GTK-only). A third isolated experiment now connects GTK notebook pages to real WebKit views with a shared session under `experiments/webkit-tabs-spike/`. Local build and KDE runtime validation remain pending. Production tab implementation has not started.
+Status: two isolated widget spikes exist under `experiments/tab-widget-spike/` (Libadwaita) and `experiments/gtk-notebook-spike/` (GTK-only). A third isolated experiment connects GTK notebook pages to real WebKit views with a shared session under `experiments/webkit-tabs-spike/`. The production window now creates an explicit `NetworkSession` and gives it to its current WebView; production still has only one WebView and no tab strip. Local build and KDE runtime validation remain pending.
 
 ## First-stage widget comparison
 
 The Libadwaita and GTK-only spikes remain separate so they can be compared on Debian 13 / KDE without selecting a production dependency before local testing. The first isolates the tab widget lifecycle; the second avoids an additional Libadwaita dependency. Neither has been accepted for production yet.
+
+## Production session groundwork
+
+`src/main.rs` now creates one explicit `NetworkSession` for the browser window and constructs its current WebView with that session. A signal closure retains the session for the WebView lifetime. This is a small production change that establishes the profile-level session boundary needed for ordinary tabs; it does not yet add tabs, persistence-path configuration, private browsing, or popup handling. The session currently uses WebKit's default data/cache locations, so XDG directory policy remains unresolved.
 
 ## WebKit integration spike
 
