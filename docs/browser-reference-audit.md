@@ -151,6 +151,14 @@ References:
 - WebKit WebView create signal binding metadata: https://docs.rs/crate/webkit6/0.6.1/source/Gir.toml
 
 
+### Additional lifecycle finding: zero-page state
+
+The `close-page` signal is a request that must be completed with `close_page_finish`; it is not itself a guarantee that a replacement page will be created. The widget can reach a zero-page state. Caldris must observe page-count changes and create a native start page after the final page is actually removed, rather than trying to append a replacement before the close has completed. Selection changes must be handled separately because closing a selected page may select an adjacent page automatically.
+
+This ordering must be verified in the isolated widget spike: close the final page, observe the page-count transition to zero, append the replacement page, and confirm it becomes selected. Also test closing a selected page when other pages remain, to ensure the adjacent page's selection notification is reflected correctly.
+
+Debian Trixie package metadata currently lists `libadwaita-1-dev` as `1.7.6-1~deb13u1`. The package depends on GTK development headers and provides native development files; it is therefore a build-time system dependency in addition to the Rust crate. Check the exact target architecture and installed GTK version on the actual Debian 13 machine before adopting it.
+
 ## Current conclusion
 
 Epiphany is the primary architecture reference because it shares GTK and WebKitGTK. Firefox is a security-model reference. WebKitGTK is the authoritative engine and security reference.
