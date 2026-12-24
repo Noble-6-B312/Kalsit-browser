@@ -38,6 +38,14 @@ The start page is intentionally minimal: product name and a short instruction. Q
 
 The first session history list is bounded to 30 committed page addresses. It is a convenience list for reopening recently visited pages, not the browser's chronological back/forward stack; WebKit remains authoritative for back/forward navigation. Users can clear the list immediately from its popover. No URLs are written to disk at this stage. Persistent history requires a later privacy decision, retention controls, and a clear-history action before storage is introduced.
 
+## Browser architecture references and tabs
+
+GNOME Web (Epiphany) is the primary architecture reference because it uses GTK and WebKitGTK. Firefox is a reference for security concepts such as site isolation and process boundaries; WebKitGTK remains the authority for engine behavior and security advisories. These projects are studied, not copied. No upstream implementation code, branding, or assets are imported. Any future code reuse requires a separate license and security review.
+
+Tabs are not implemented yet. Before implementation, settle the tab container, WebKit context ownership, independent per-tab UI state, popup/new-window behavior, close lifecycle, and renderer-failure recovery. A tab must own its WebKit view, while the window owns tab selection and shared browser controls. Background-tab events must never overwrite the active tab's address bar or status. Evaluate GTK's GtkStack plus a custom tab strip against Libadwaita's AdwTabView; do not add a dependency until its Debian 13 availability, Rust bindings, and packaging cost have been checked.
+
+See [browser reference and security audit](browser-reference-audit.md) for source links, license cautions, confirmed architecture notes, and the tab design checklist.
+
 ## Content blocking
 
 Brave's `adblock-rust` is the leading candidate for parsing and converting standard filter lists. WebKitGTK's native content-filter store compiles JSON rules for evaluation in its resource-loading path; the design also supports cosmetic CSS actions. The `webkit6 0.6.1` binding exposes save/load/attach and filter-removal APIs. This is the preferred integration experiment because it avoids a custom per-request callback in Rhovian.
