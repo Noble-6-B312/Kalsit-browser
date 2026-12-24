@@ -9,6 +9,8 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Redirects | Follow ordinary redirects | Final destination loads |
 | Load state | Start a page load, receive content, and finish | Status label moves through loading/receiving/ready states |
 | Load failure | Request an unreachable test host | Failure URI and error are shown; browser window remains usable |
+| Stop loading | Start a deliberately slow page, then press Stop | WebKit cancels the load, the status reads “Loading stopped”, and the window remains usable |
+| Stop control state | Observe Stop before, during, and after navigation | Stop is disabled when idle and enabled only while a load is active |
 | Redirect UI | Load a controlled redirect | Address bar follows the committed/final URI |
 | Address validation | Enter unsupported scheme and embedded credentials | Navigation is rejected and address field indicates an error |
 | JavaScript | Exercise a modern JS-heavy site | Core interactions work |
