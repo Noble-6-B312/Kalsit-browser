@@ -19,6 +19,7 @@ A lightweight, privacy-focused desktop web browser for Linux, built with Rust, G
 - **Historial** compartido entre pestañas, limitado a las últimas 30 direcciones confirmadas durante la sesión, con opción **Borrar historial**. / Shared **history** across tabs, limited to the last 30 committed session addresses, with a **Clear history** action.
 - Pestañas GTK: crear, seleccionar, cerrar, reordenar y reemplazar la última pestaña cerrada. / GTK tabs: create, select, close, reorder, and replace the final closed tab.
 - Una vista WebKit por pestaña; las pestañas normales comparten una sesión de red. / One WebKit view per tab; ordinary tabs share one network session.
+- Las solicitudes `target=_blank` y `window.open()` crean pestañas relacionadas, presentadas cuando WebKit emite `ready-to-show`; no abren ventanas GTK independientes. / `target=_blank` and `window.open()` requests create related tabs, presented when WebKit emits `ready-to-show`; they do not open separate GTK windows.
 - Las búsquedas se envían a DuckDuckGo; los términos se codifican como parámetros de consulta. / Searches are sent to DuckDuckGo; terms are encoded as query parameters.
 - Sin telemetría propia, cuentas obligatorias ni servicio de sincronización. / No browser-owned telemetry, mandatory account, or synchronization service.
 - Sin dependencia de Chromium/Blink. / No Chromium/Blink dependency.
