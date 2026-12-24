@@ -30,7 +30,7 @@ If the engine has isolated integration problems, fix those in the browser. If it
 
 ## Start page and navigation
 
-The start page is a native GTK view inside a `GtkStack`, not a remote website or a generated HTML document. It makes no network request on startup. The existing toolbar address entry is reused for both the start page and normal browsing; there is no second search field to keep synchronized. The Home button returns to the start page and clears the address entry. Selecting a history item switches to the WebKit view and loads that address.
+The start page is a native GTK view inside a `GtkStack`, not a remote website or a generated HTML document. It makes no network request on startup. The existing toolbar address entry is reused for both the start page and normal browsing; there is no second search field to keep synchronized. The Home button returns to the start page and clears the address entry. Back, Forward, and Reload are disabled while the native start page is visible; on a web page their enabled state follows WebKit's navigation history and current URI. Stop is enabled only while a web page is loading. Selecting a history item switches to the WebKit view and loads that address.
 
 The start page is intentionally minimal: product name and a short instruction. Quick links, news feeds, weather, and other remote content are excluded until there is a demonstrated need and a clear privacy decision.
 
