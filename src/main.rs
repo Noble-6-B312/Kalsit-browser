@@ -234,18 +234,22 @@ fn main() -> gtk::glib::ExitCode {
                     status_label.set_text("Cargando…");
                 }
                 LoadEvent::Redirected => {
-                    status_label.set_text("Redirigiendo…");
+                    if stack_for_load.visible_child_name().as_deref() == Some("web") {
+                        status_label.set_text("Redirigiendo…");
+                    }
                 }
                 LoadEvent::Committed => {
-                    status_label.set_text("Recibiendo página…");
-                    if let Some(uri) = view.uri() {
-                        history_for_signal.borrow_mut().record(uri.as_str());
-                        refresh_history_list(
-                            &history_list_for_signal,
-                            &history_for_signal,
-                            &web_view_for_history,
-                            &stack_for_history,
-                        );
+                    if stack_for_load.visible_child_name().as_deref() == Some("web") {
+                        status_label.set_text("Recibiendo página…");
+                        if let Some(uri) = view.uri() {
+                            history_for_signal.borrow_mut().record(uri.as_str());
+                            refresh_history_list(
+                                &history_list_for_signal,
+                                &history_for_signal,
+                                &web_view_for_history,
+                                &stack_for_history,
+                            );
+                        }
                     }
                 }
                 LoadEvent::Finished => {
