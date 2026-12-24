@@ -29,6 +29,8 @@ fn main() -> gtk::glib::ExitCode {
         let back_button = gtk::Button::with_label("←");
         let forward_button = gtk::Button::with_label("→");
         let reload_button = gtk::Button::with_label("↻");
+        let stop_button = gtk::Button::with_label("×");
+        stop_button.set_sensitive(false);
         let address_bar = gtk::Entry::new();
         address_bar.set_placeholder_text(Some("Enter a website address"));
         address_bar.set_hexpand(true);
@@ -36,6 +38,7 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&back_button);
         toolbar.append(&forward_button);
         toolbar.append(&reload_button);
+        toolbar.append(&stop_button);
         toolbar.append(&address_bar);
 
         let web_view = webkit6::WebView::new();
@@ -65,6 +68,16 @@ fn main() -> gtk::glib::ExitCode {
             reload_view.reload();
         });
 
+        let stop_view = web_view.clone();
+        let cancelled_by_user = Rc::new(Cell::new(false));
+        let cancelled_for_button = cancelled_by_user.clone();
+        stop_button.connect_clicked(move |_| {
+            if stop_view.is_loading() {
+                cancelled_for_button.set(true);
+                stop_view.stop_loading();
+            }
+        });
+
         let address_view = web_view.clone();
         address_bar.connect_activate(move |entry| {
             match navigation::normalize_address(entry.text().as_str()) {
@@ -83,13 +96,19 @@ fn main() -> gtk::glib::ExitCode {
         let address_entry = address_bar.clone();
         let back_control = back_button.clone();
         let forward_control = forward_button.clone();
+        let stop_control = stop_button.clone();
         let load_status = status_label.clone();
         let load_failed = Rc::new(Cell::new(false));
         let failed_for_signal = load_failed.clone();
+        let cancelled_for_signal = cancelled_by_user.clone();
 
         web_view.connect_load_failed(move |_, _, failing_uri, error| {
             failed_for_signal.set(true);
-            load_status.set_text(&format!("Could not load {failing_uri}: {error}"));
+            if cancelled_for_signal.replace(false) {
+                load_status.set_text("Loading stopped");
+            } else {
+                load_status.set_text(&format!("Could not load {failing_uri}: {error}"));
+            }
             false
         });
 
@@ -97,6 +116,7 @@ fn main() -> gtk::glib::ExitCode {
             match event {
                 LoadEvent::Started => {
                     load_failed.set(false);
+                    stop_control.set_sensitive(true);
                     status_label.set_text("Loading…");
                 }
                 LoadEvent::Redirected => {
@@ -106,6 +126,7 @@ fn main() -> gtk::glib::ExitCode {
                     status_label.set_text("Receiving page…");
                 }
                 LoadEvent::Finished => {
+                    stop_control.set_sensitive(false);
                     if !load_failed.get() {
                         status_label.set_text("Ready");
                     }
@@ -123,6 +144,7 @@ fn main() -> gtk::glib::ExitCode {
 
             back_control.set_sensitive(view.can_go_back());
             forward_control.set_sensitive(view.can_go_forward());
+            stop_control.set_sensitive(view.is_loading());
         });
 
         layout.append(&toolbar);
