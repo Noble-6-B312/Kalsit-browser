@@ -209,14 +209,18 @@ fn main() -> gtk::glib::ExitCode {
         let load_failed = Rc::new(Cell::new(false));
         let failed_for_signal = load_failed.clone();
         let cancelled_for_signal = cancelled_by_user.clone();
+        let stack_for_failure = content_stack.clone();
         let stack_for_load = content_stack.clone();
 
         web_view.connect_load_failed(move |_, _, failing_uri, error| {
             failed_for_signal.set(true);
-            if cancelled_for_signal.replace(false) {
-                load_status.set_text("Carga detenida");
-            } else {
-                load_status.set_text(&format!("No se pudo cargar {failing_uri}: {error}"));
+            let was_cancelled = cancelled_for_signal.replace(false);
+            if stack_for_failure.visible_child_name().as_deref() == Some("web") {
+                if was_cancelled {
+                    load_status.set_text("Carga detenida");
+                } else {
+                    load_status.set_text(&format!("No se pudo cargar {failing_uri}: {error}"));
+                }
             }
             false
         });
