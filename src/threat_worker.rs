@@ -34,7 +34,7 @@ pub enum RefreshWorkerResult {
 /// Install immutable, content-addressed snapshots, then atomically switch the
 /// sidecar pointer. A crash before the sidecar replacement leaves the previous
 /// cache usable; at worst it leaves an unreferenced snapshot file.
-fn refresh_versioned_snapshot(
+pub(crate) fn refresh_versioned_snapshot(
     snapshot_path: &Path,
     state_path: &Path,
 ) -> Result<UpdateReport, String> {
@@ -58,7 +58,7 @@ fn refresh_versioned_snapshot(
         Ok(metadata) if !metadata.file_type().is_file() => {
             return Err("El destino versionado existe y no es un archivo regular".to_string());
         }
-        Ok(_) => {
+        Ok(metadata) => {
             if metadata.len() > 32 * 1024 * 1024 {
                 return Err("El snapshot versionado existente supera el límite permitido".to_string());
             }
