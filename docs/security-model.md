@@ -84,6 +84,17 @@ La inspección de las fuentes primarias del proyecto aporta más detalle, pero t
 
 La página del dataset también declara CC0 para los datos, mientras que el repositorio GitHub contiene un `LICENSE` MIT y la copia de Hugging Face declara MIT. Estas señales siguen siendo confusas si se mira el repositorio o el mirror de forma aislada. Para evitar mezclar alcances, cualquier evaluación de Caldris debe fijar como fuente el endpoint oficial `/v1/feed/primary.json` y conservar copia de la declaración CC0 específica de la API. No usar el mirror Hugging Face ni inferir la licencia del dataset a partir del archivo MIT del código.
 
+**Implementación inicial del almacenamiento verificado (prototipo):**
+- `src/threat_store.rs` recibe bytes y un SHA-256 esperado suministrado por el llamador; no realiza conexiones de red ni interpreta por sí mismo el índice de metadatos del proveedor.
+- Comprueba que el hash tenga 64 dígitos hexadecimales y compara el SHA-256 calculado antes de parsear o escribir.
+- Reutiliza el parser estricto de Primary; solo después de validar el feed crea un archivo temporal exclusivo en el mismo directorio.
+- En Unix restringe el archivo temporal a `0600`, sincroniza su contenido y usa `rename` para sustituir el snapshot; después intenta sincronizar el directorio.
+- Rechaza destinos existentes que no sean archivos regulares y conserva el snapshot anterior ante errores de checksum, formato o escritura previos al reemplazo.
+- El directorio padre debe existir y ser un directorio privado propiedad de Caldris; este módulo no cambia permisos de directorios arbitrarios.
+- Se añadieron pruebas unitarias para instalación válida, checksum incorrecto, feed Community y checksum malformado. Están escritas, no ejecutadas.
+
+Esto no descarga datos, no autentica criptográficamente al proveedor y no activa bloqueo de navegación. La integridad del hash sigue dependiendo de la confianza en los metadatos obtenidos por el futuro cliente HTTPS. Además, si la sincronización del directorio falla después del `rename`, el archivo nuevo ya puede estar instalado aunque la función reporte un error de durabilidad; el llamador deberá volver a inspeccionar el snapshot en ese caso.
+
 **Decisión técnica provisional:** Primary queda aprobado como candidato de licencia para una prueba aislada, condicionado a fijar y archivar la versión exacta del feed y su metadato. Community queda excluido. No realizar consultas de reputación por cada visita: descargar el feed y comparar localmente. El endpoint de feeds documenta JSON con `list`, `count`, `updated_at`, `domains[]`, ETag/Last-Modified, gzip y SHA-256 publicados en `/v1/feeds`. El endpoint delta conserva eliminaciones durante 30 días; una sincronización más antigua devuelve HTTP 410 y requiere descarga completa. Para la primera prueba, preferir snapshot completo antes de implementar deltas.
 
 **Observación de una respuesta real de metadatos (20 de diciembre de 2026):** Primary declaraba 245.875 entradas y el JSON ocupaba 5.616.237 bytes; el SHA-256 publicado era `02accc76ee370b2c5fae9e24fe6d1552b2f5688ee5fc7999504f8233861e56cd`. Esto es una muestra fechada, no un valor permanente ni una verificación independiente: el siguiente paso de implementación deberá descargar los bytes y recalcular el hash localmente. La consulta de `/v1/health` observada el 23 de diciembre informó estado `ok`, sincronización reciente y ninguna lista obsoleta; ese estado también es temporal.
