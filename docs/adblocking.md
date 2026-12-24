@@ -194,3 +194,29 @@ A site-level allowlist should disable the browser's content filter for that orig
 ## Current status
 
 Research and documentation only. No blocker code, Cargo dependency, downloaded list, or WebKit filter has been added. No build or runtime test has been performed. GitHub Actions remains off-limits while the user's quota is exhausted.
+
+## Rule-count ceiling and production precedent
+
+A review of Brave's own WebKit content-blocking integration found a concrete implementation detail: Brave defines `MAX_CB_LIST_SIZE` as 150,000, with a source comment tying that value to WebKit's `ContentExtensionParser.cpp` `maxRuleCount`. Brave truncates an oversized converted set before serialization and explicitly preserves the final first-party-document exception rule.
+
+This is useful evidence of a practical WebKit ceiling, but Rhovian must treat it carefully:
+
+- Do not assume 150,000 is a timeless public API guarantee. It is a limit observed in the referenced WebKit parser and Brave integration; the Debian 13 runtime remains authoritative.
+- Do not silently truncate a filter list. Truncation can remove exceptions or change effective behavior even if the JSON still compiles.
+- Before accepting a generated set, check its rule count against a conservative configured ceiling and report the result to the user.
+- If the set exceeds the ceiling, keep the previous working filter and explain that the new set was not activated. Do not publish partial protection as if the complete list were enabled.
+- Preserve the converter's final first-party document exception when measuring or inspecting output; do not identify it only by assuming it is always the last item without verifying the converter version and output.
+
+Brave's inspected integration also passes `RuleTypes::NetworkOnly` to `FilterSet::add_filter_list`. This is a production precedent for keeping network conversion distinct from cosmetic filtering; it is not evidence that Brave's WebKit integration converts or applies the complete cosmetic rule set through the same path.
+
+For Rhovian, keep the initial spike split into two independently measured cases:
+
+1. **Network-only fixture:** one third-party block, one exception, and one first-party document navigation case.
+2. **Cosmetic fixture:** one simple supported selector, tested separately for main documents and nested frames.
+
+Only combine the paths after both compile and behave correctly on the target WebKitGTK runtime. Report network and cosmetic coverage separately; never combine their counts into a misleading single "supported rules" number.
+
+Reference:
+- Brave's WebKit conversion wrapper, including `RuleTypes::NetworkOnly` and the 150,000-rule ceiling: https://fossies.org/linux/brave-core/components/brave_shields/core/common/adblock/rs/src/engine.rs
+- adblock-rust content-blocking conversion implementation: https://github.com/brave/adblock-rust/blob/master/src/content_blocking.rs
+
