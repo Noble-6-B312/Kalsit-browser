@@ -214,3 +214,12 @@ La API actual documenta `/v1/feeds` como un objeto `lists.primary.files.json` co
 - La caché se marca como reciente hasta 24 horas; después se marca obsoleta, pero sigue disponible para comprobación local. Si el reloj retrocede y la descarga aparece en el futuro, el estado queda como `ClockSkew`, no como reciente.
 - Este estado no es una firma criptográfica independiente. Un atacante que pueda modificar ambos archivos en el perfil también puede falsificar sus metadatos; la protección depende de los permisos del perfil y de la descarga HTTPS verificada.
 - La persistencia está implementada como funciones aisladas, pero todavía no está conectada al arranque del navegador ni al ciclo automático de actualización. Las pruebas están escritas, no ejecutadas.
+
+#### Trabajadores de caché y actualización (prototipo)
+
+- `src/threat_worker.rs` expone operaciones asíncronas mediante canales estándar de Rust: carga/verificación de caché y actualización HTTPS.
+- El trabajo de disco, parsing y red se ejecuta en hilos dedicados; el módulo no recibe ni manipula objetos GTK.
+- La interfaz podrá consultar los receptores desde el bucle principal sin bloquearlo. La integración del sondeo, indicadores visuales y política de inicio todavía no está hecha.
+- Los fallos al crear un hilo se devuelven como errores; los resultados del trabajo se envían por canal y el receptor puede cerrarse sin provocar un panic.
+- La actualización instala el snapshot antes de escribir el sidecar. Si la escritura del estado falla después de instalar el nuevo snapshot, el par puede quedar inconsistente y la siguiente carga lo rechazará de forma cerrada. La recuperación transaccional de ambos archivos queda como trabajo pendiente antes de activar actualizaciones automáticas.
+- No hay temporizador, actualización automática en segundo plano ni bloqueo de navegación conectado todavía.
