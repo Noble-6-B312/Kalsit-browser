@@ -18,6 +18,8 @@ struct TabRecord {
     page: gtk::Box,
     stack: gtk::Stack,
     web_view: webkit6::WebView,
+    load_failure: Option<String>,
+    process_failure: Option<String>,
     _session: webkit6::NetworkSession,
 }
 
@@ -82,6 +84,10 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     home.set_sensitive(showing_web);
     let status_text = if !showing_web {
         "Página de inicio".to_string()
+    } else if let Some(reason) = &tab.process_failure {
+        format!("El proceso web terminó ({reason}). Recarga para intentar recuperar esta pestaña.")
+    } else if let Some(error) = &tab.load_failure {
+        format!("Error de navegación: {error}")
     } else if tab.web_view.is_loading() {
         "Cargando…".to_string()
     } else {
@@ -194,7 +200,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
 
     tabs.borrow_mut().insert(id, TabRecord {
         page: page.clone(), stack: stack.clone(), web_view: web_view.clone(),
-        _session: session.clone(),
+        load_failure: None, process_failure: None, _session: session.clone(),
     });
     notebook.append_page(&page, Some(&tab_label));
     notebook.set_tab_reorderable(&page, true);
@@ -211,6 +217,12 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let active_for_history = Rc::clone(active_id);
     web_view.connect_load_changed(move |view, event| {
         if event == LoadEvent::Started {
+            if let Some(tabs) = weak_tabs.upgrade() {
+                if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
+                    tab.load_failure = None;
+                    tab.process_failure = None;
+                }
+            }
             if let Some(stack) = stack_for_load.upgrade() { stack.set_visible_child_name("web"); }
         }
         if event == LoadEvent::Committed {
@@ -223,6 +235,31 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         }
         refresh_active(id, &weak_tabs, &active, &controls_for_load);
         let _ = (&tabs_for_history, &active_for_history);
+    });
+
+    let weak_tabs_for_error = Rc::downgrade(tabs);
+    let active_for_error = Rc::clone(active_id);
+    let controls_for_error = controls.clone();
+    web_view.connect_load_failed(move |_, _, failing_uri, error| {
+        if let Some(tabs) = weak_tabs_for_error.upgrade() {
+            if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
+                tab.load_failure = Some(format!("{} ({failing_uri})", error.message()));
+            }
+            refresh_active(id, &Rc::downgrade(&tabs), &active_for_error, &controls_for_error);
+        }
+        false
+    });
+
+    let weak_tabs_for_process = Rc::downgrade(tabs);
+    let active_for_process = Rc::clone(active_id);
+    let controls_for_process = controls.clone();
+    web_view.connect_web_process_terminated(move |_, reason| {
+        if let Some(tabs) = weak_tabs_for_process.upgrade() {
+            if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
+                tab.process_failure = Some(format!("{reason:?}"));
+            }
+            refresh_active(id, &Rc::downgrade(&tabs), &active_for_process, &controls_for_process);
+        }
     });
 
     let title_ref = title.downgrade();
