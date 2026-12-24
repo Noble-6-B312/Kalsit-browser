@@ -30,8 +30,10 @@ impl BrowserSettings {
     }
 
     pub fn load_from_path(path: &Path) -> Result<Self, String> {
-        if !path.exists() {
-            return Ok(Self::default());
+        match path.try_exists() {
+            Ok(true) => {}
+            Ok(false) => return Ok(Self::default()),
+            Err(error) => return Err(error.to_string()),
         }
 
         let key_file = glib::KeyFile::new();
