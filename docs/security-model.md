@@ -220,7 +220,7 @@ La API actual documenta `/v1/feeds` como un objeto `lists.primary.files.json` co
 - `src/threat_worker.rs` expone operaciones asíncronas mediante canales estándar de Rust: carga/verificación de caché y actualización HTTPS.
 - El trabajo de disco, parsing y red se ejecuta en hilos dedicados; el módulo no recibe ni manipula objetos GTK.
 - La interfaz podrá consultar los receptores desde el bucle principal sin bloquearlo. La integración del sondeo, indicadores visuales y política de inicio todavía no está hecha.
-- Los fallos al crear un hilo se devuelven como errores; los resultados del trabajo se envían por canal y el receptor puede cerrarse sin provocar un panic.
+- Los fallos al crear un hilo se devuelven como errores; los resultados del trabajo se envían por canal y el receptor puede cerrarse sin provocar un panic. Si una actualización falla, el resultado conserva también la última caché verificada disponible para que la interfaz no tenga que descartarla.
 - La actualización descarga primero a un archivo temporal y luego conserva snapshots inmutables con nombre derivado de SHA-256. El sidecar versionado apunta al snapshot activo y se sustituye atómicamente solo después de verificar y sincronizar el nuevo archivo.
 - Un fallo antes de cambiar el sidecar deja la versión anterior referenciada y usable; puede quedar un snapshot huérfano, que no se usa. Un bloqueo exclusivo evita dos actualizaciones simultáneas sobre el mismo perfil.
 - El esquema de estado v2 guarda el nombre del snapshot; el cargador mantiene compatibilidad con estados v1 que usan el archivo fijo anterior.
