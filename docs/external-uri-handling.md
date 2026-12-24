@@ -70,7 +70,7 @@ External application launches should be reviewed individually and presented to t
 6. [ ] Validate manually with a second application on Debian/KDE, including a loopback sign-in callback and delivery to an already-running instance.
 7. Only then consider user-configurable custom protocol integrations, based on a concrete use case.
 
-Implementation notes: `src/navigation.rs` exposes `parse_external_uri`, which accepts only absolute HTTP(S) URLs and rejects credentials or unsupported schemes. `src/main.rs` enables `HANDLES_OPEN`, validates each received GFile URI, and routes accepted URLs through a shared `BrowserController`. An empty start tab is reused; otherwise an additional tab is created. The controller presents the existing window. The desktop entry is present in source, but installation, default-handler selection, and runtime behavior have not yet been verified.
+Implementation notes: `src/navigation.rs` exposes `parse_external_uri`, which accepts only absolute HTTP(S) URLs and rejects credentials or unsupported schemes. `src/main.rs` enables `HANDLES_OPEN`, validates the complete incoming GFile URI batch before activating the application, and returns without opening a window when every URI is invalid or unsupported. Accepted URLs are routed through a shared `BrowserController`. The first accepted URL reuses an empty start tab; subsequent accepted URLs open additional tabs. The controller presents the existing window. The desktop entry is present in source and a local install target is documented, but installation, default-handler selection, and runtime behavior have not yet been verified.
 
 
 ## Local installation (Debian/Linux)
