@@ -74,7 +74,7 @@ Existe `experiments/webkit-tabs-spike/`, aislado del Cargo principal. Usa una se
 
 El spike ahora usa referencias débiles para los controles compartidos en callbacks de WebView y registra terminaciones del proceso web por pestaña. No hace recarga automática.
 
-La sesión usa directorios predeterminados de WebKit solo para este experimento. No es todavía la política de almacenamiento de producción: las rutas XDG y la separación de perfiles siguen pendientes. Tampoco incluye búsqueda, historial, descargas, ventanas emergentes, modo privado, restauración de sesión ni política de permisos.
+La sesión usa directorios predeterminados de WebKit solo para este experimento. No es todavía la política de almacenamiento de producción: las rutas XDG y la separación de perfiles siguen pendientes. Tampoco incluye búsqueda, historial, descargas, ventanas emergentes, modo privado, restauración de sesión ni política de permisos. El manejo de ventanas emergentes se estudia por separado en `experiments/webkit-popup-spike/`.
 
 ## Errores de carga y recuperación
 
@@ -95,7 +95,11 @@ WebKit diferencia `NEW_WINDOW_ACTION` dentro de `decide-policy` y la señal `Web
 
 Además, WebKit indica que la nueva vista no debe mostrarse al usuario hasta que emita `ready-to-show`. En la binding Rust `webkit6 0.6.1` existen `connect_create`, `WebViewBuilder::related_view` y `connect_ready_to_show`.
 
-Por eso no se añade todavía una implementación parcial: hay que coordinar la creación y propiedad de la página GTK, la inserción/selección de pestaña y la presentación diferida hasta `ready-to-show`. El controlador debe devolver una WebView realmente adjunta a una pestaña, no crear una vista huérfana ni mostrarla prematuramente. También debe decidir qué hacer con las propiedades de ventana solicitadas por la página. Este comportamiento queda pendiente de un spike dedicado.
+Existe ahora `experiments/webkit-popup-spike/`, aislado del Cargo principal. Conecta `create`, construye la nueva vista con `related_view(source_view)`, adjunta su página al `GtkNotebook` oculta y la hace visible/seleccionada solo al recibir `ready-to-show`. El callback devuelve la nueva WebView como `Option<gtk::Widget>`.
+
+El spike mantiene el propietario de la página en el notebook y usa referencias débiles en el callback de presentación. No crea una ventana GTK separada. La relación `related-view` es construct-only y WebKit la usa para mantener la relación de proceso web y NetworkSession con la vista de origen.
+
+Sigue siendo una prueba de ciclo de vida, no una política completa de ventanas: no gestiona `window.close()`, diálogos modales, dimensiones/posición solicitadas, permisos, descargas ni límites contra creación abusiva de ventanas. No integrarlo en producción hasta compilarlo y probar cierres, múltiples solicitudes y navegación real.
 
 ## Fuentes primarias consultadas
 
