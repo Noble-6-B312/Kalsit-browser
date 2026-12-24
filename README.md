@@ -36,9 +36,11 @@ cargo check
 cargo run
 ```
 
-El prototipo actual abre `https://example.com`. La barra acepta direcciones web; si no incluyen un esquema URI, se abrirán usando HTTPS. Las búsquedas mediante un motor de búsqueda todavía no están implementadas.
+El prototipo actual abre `https://example.com`. La barra normaliza dominios simples a HTTPS, acepta direcciones HTTP/HTTPS explícitas y `about:blank`, y rechaza esquemas no admitidos o credenciales incrustadas. Las búsquedas mediante un motor de búsqueda todavía no están implementadas.
 
-The current prototype starts at `https://example.com`. The address bar accepts a website address; entries without a URI scheme are opened using HTTPS. Search-engine queries are not implemented yet.
+The current prototype starts at `https://example.com`. The address bar normalizes bare hostnames to HTTPS, accepts explicit HTTP/HTTPS addresses and `about:blank`, and rejects unsupported schemes or embedded credentials. Search-engine queries are not implemented yet. Esta lógica tiene pruebas unitarias escritas, pero todavía no se ha ejecutado una compilación ni las pruebas en Debian 13.
+
+This logic has unit tests written, but neither a build nor the tests have yet been run on Debian 13.
 
 ## Principios de desarrollo / Development principles
 
