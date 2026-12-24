@@ -4,7 +4,7 @@
 //! of this module. The caller must supply the SHA-256 value obtained from the
 //! provider's feed metadata over an authenticated connection.
 
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -41,12 +41,17 @@ pub fn install_verified_snapshot(
     if !parent.is_dir() {
         return Err("El directorio de destino no existe".to_string());
     }
-    if destination.exists() && !destination.is_file() {
-        return Err("El destino existe y no es un archivo regular".to_string());
+    match fs::symlink_metadata(destination) {
+        Ok(metadata) if !metadata.file_type().is_file() => {
+            return Err("El destino existe y no es un archivo regular".to_string());
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(format!("No se pudo inspeccionar el destino: {error}")),
     }
 
-    let temporary = create_temporary_path(parent, destination.file_name())?;
-    let result = write_and_replace(bytes, &temporary, destination, parent);
+    let (temporary, file) = create_temporary_file(parent, destination.file_name())?;
+    let result = write_and_replace(bytes, file, &temporary, destination, parent);
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
     }
@@ -76,7 +81,7 @@ fn hex_nibble(value: u8) -> Option<u8> {
     }
 }
 
-fn create_temporary_path(parent: &Path, filename: Option<&std::ffi::OsStr>) -> Result<PathBuf, String> {
+fn create_temporary_file(parent: &Path, filename: Option<&std::ffi::OsStr>) -> Result<(PathBuf, File), String> {
     let base = filename.unwrap_or_else(|| std::ffi::OsStr::new("threat-list"));
     for _ in 0..32 {
         let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
@@ -84,10 +89,7 @@ fn create_temporary_path(parent: &Path, filename: Option<&std::ffi::OsStr>) -> R
         name.push(format!(".{}.{}.tmp", std::process::id(), sequence));
         let path = parent.join(name);
         match OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(file) => {
-                drop(file);
-                return Ok(path);
-            }
+            Ok(file) => return Ok((path, file)),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(format!("No se pudo crear el archivo temporal: {error}")),
         }
@@ -97,17 +99,13 @@ fn create_temporary_path(parent: &Path, filename: Option<&std::ffi::OsStr>) -> R
 
 fn write_and_replace(
     bytes: &[u8],
+    mut file: File,
     temporary: &Path,
     destination: &Path,
     parent: &Path,
 ) -> Result<(), String> {
-    // Reopen the exclusively-created temporary file without truncating any
-    // pre-existing path; create_new above reserved this exact name.
-    let mut options = OpenOptions::new();
-    options.write(true);
-    let mut file = options.open(temporary)
-        .map_err(|error| format!("No se pudo abrir el archivo temporal: {error}"))?;
-
+    // Keep the handle returned by create_new: never reopen a path that could
+    // have been replaced between reservation and writing.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
