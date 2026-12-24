@@ -1,3 +1,5 @@
+mod navigation;
+
 use webkit6::{gtk, prelude::*};
 use webkit6::gtk::prelude::*;
 
@@ -56,20 +58,17 @@ fn main() -> gtk::glib::ExitCode {
 
         let address_view = web_view.clone();
         address_bar.connect_activate(move |entry| {
-            let address = entry.text();
-            let address = address.trim();
-
-            if address.is_empty() {
-                return;
+            match navigation::normalize_address(entry.text().as_str()) {
+                Ok(uri) => {
+                    entry.remove_css_class("error");
+                    entry.set_tooltip_text(None);
+                    address_view.load_uri(uri.as_str());
+                }
+                Err(error) => {
+                    entry.add_css_class("error");
+                    entry.set_tooltip_text(Some(&error.to_string()));
+                }
             }
-
-            let uri = if address.contains("://") || address.starts_with("about:") {
-                address.to_owned()
-            } else {
-                format!("https://{address}")
-            };
-
-            address_view.load_uri(&uri);
         });
 
         let address_entry = address_bar.clone();
