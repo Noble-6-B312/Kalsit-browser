@@ -15,7 +15,7 @@ Examples include:
 
 ### 1. Desktop-to-browser web navigation
 
-\`data/dev.rhovian.Browser.desktop\` advertises Caldris for the standard \`http\` and \`https\` URI types. The entry uses the application ID as its desktop filename and passes incoming URI arguments through \`%U\`. It must not claim ownership of every URI scheme.
+`data/dev.rhovian.Browser.desktop` advertises Caldris for the standard `http` and `https` URI types. The entry uses the application ID as its desktop filename and passes incoming URI arguments through `%U`. It must not claim ownership of every URI scheme.
 
 The application uses the GApplication open-URI/open-files lifecycle with the appropriate application flag. The URI handler:
 1. Receives the URI as an external request, not as trusted address-bar text.
@@ -37,7 +37,7 @@ A game-specific URI scheme is normally registered by the game or its launcher. C
 
 ### 3. Web page to native application
 
-A website attempting to launch a native application is a separate WebKit policy/permission decision. It must not be conflated with desktop applications asking Caldris to open a web URL, nor with \`target=_blank\` / \`window.open()\`.
+A website attempting to launch a native application is a separate WebKit policy/permission decision. It must not be conflated with desktop applications asking Caldris to open a web URL, nor with `target=_blank` / `window.open()`.
 
 External application launches should be reviewed individually and presented to the user where appropriate. Do not silently execute arbitrary schemes.
 
@@ -58,27 +58,27 @@ External application launches should be reviewed individually and presented to t
 - Do not write full authentication URLs or callback query strings to application logs or diagnostic output.
 - The current recent-pages list is a user-visible, in-memory feature and stores committed page addresses as received, including query strings. It is not a diagnostic log; a separate history privacy policy remains future work.
 - Do not claim ownership of custom schemes used by games, launchers, password managers, or other desktop applications.
-- Keep external URI delivery independent of WebKit's \`is_user_gesture()\` popup filter. An operating-system request is not a WebKit popup and must not be rejected by that filter.
+- Keep external URI delivery independent of WebKit's `is_user_gesture()` popup filter. An operating-system request is not a WebKit popup and must not be rejected by that filter.
 
 ## Implementation sequence
 
-1. [x] Add a desktop entry with only the standard \`http\` and \`https\` MIME declarations.
-2. [x] Configure the GTK application with \`HANDLES_OPEN\` and receive URI-open requests through \`connect_open\`.
+1. [x] Add a desktop entry with only the standard `http` and `https` MIME declarations.
+2. [x] Configure the GTK application with `HANDLES_OPEN` and receive URI-open requests through `connect_open`.
 3. [x] Add a shared browser controller so activation and external-open events use the same window, tabs, session, and history.
 4. [x] Add focused validator tests for accepted HTTP/HTTPS URLs, malformed URLs, credentials, and unsupported schemes. Tests are written but not yet executed.
 5. [ ] Install the desktop entry through Debian packaging or a documented local installation path, then refresh the desktop MIME database.
 6. [ ] Validate manually with a second application on Debian/KDE, including a loopback sign-in callback and delivery to an already-running instance.
 7. Only then consider user-configurable custom protocol integrations, based on a concrete use case.
 
-Implementation notes: \`src/navigation.rs\` exposes \`parse_external_uri\`, which accepts only absolute HTTP(S) URLs and rejects credentials or unsupported schemes. \`src/main.rs\` enables \`HANDLES_OPEN\`, validates each received GFile URI, and routes accepted URLs through a shared \`BrowserController\`. An empty start tab is reused; otherwise an additional tab is created. The controller presents the existing window. The desktop entry is present in source, but installation, default-handler selection, and runtime behavior have not yet been verified.
+Implementation notes: `src/navigation.rs` exposes `parse_external_uri`, which accepts only absolute HTTP(S) URLs and rejects credentials or unsupported schemes. `src/main.rs` enables `HANDLES_OPEN`, validates each received GFile URI, and routes accepted URLs through a shared `BrowserController`. An empty start tab is reused; otherwise an additional tab is created. The controller presents the existing window. The desktop entry is present in source, but installation, default-handler selection, and runtime behavior have not yet been verified.
 
 ## Reference behavior checked
 
 The design follows documented desktop/browser behavior rather than application-specific integrations:
 
 - Firefox documents that links opened from other applications are sent to the system's default browser, including on KDE Plasma. Caldris should participate through the desktop's normal default-application mechanism, not detect Discord or individual games.
-- GLib documents that a unique \`GApplication\` routes activation/open requests to the primary instance over the session bus; the \`open\` signal is intended for incoming files/URIs when the application advertises the corresponding handling flag.
-- The desktop entry declares only the URI schemes the application supports. GNOME's integration guidance documents the \`x-scheme-handler/<scheme>\` MIME declarations and URI command-line field.
+- GLib documents that a unique `GApplication` routes activation/open requests to the primary instance over the session bus; the `open` signal is intended for incoming files/URIs when the application advertises the corresponding handling flag.
+- The desktop entry declares only the URI schemes the application supports. GNOME's integration guidance documents the `x-scheme-handler/<scheme>` MIME declarations and URI command-line field.
 - GTK/GIO's default-application APIs resolve handlers by URI scheme; Caldris should not try to become a handler for schemes owned by other applications.
 
 References:
