@@ -1,7 +1,10 @@
+mod history;
 mod navigation;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+
+use history::VisitHistory;
 
 use webkit6::{gtk, prelude::*};
 use webkit6::gtk::prelude::*;
@@ -9,6 +12,31 @@ use webkit6::LoadEvent;
 
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_PAGE: &str = "https://example.com";
+
+fn refresh_history_list(
+    container: &gtk::Box,
+    history: &Rc<RefCell<VisitHistory>>,
+    web_view: &webkit6::WebView,
+) {
+    while let Some(child) = container.first_child() {
+        container.remove(&child);
+    }
+
+    let entries = history.borrow().entries().to_vec();
+    if entries.is_empty() {
+        container.append(&gtk::Label::new(Some("No recent pages")));
+        return;
+    }
+
+    for uri in entries {
+        let item = gtk::Button::with_label(&uri);
+        item.set_halign(gtk::Align::Fill);
+        item.set_hexpand(true);
+        let target_view = web_view.clone();
+        item.connect_clicked(move |_| target_view.load_uri(&uri));
+        container.append(&item);
+    }
+}
 
 fn main() -> gtk::glib::ExitCode {
     let app = gtk::Application::builder()
@@ -31,6 +59,16 @@ fn main() -> gtk::glib::ExitCode {
         let reload_button = gtk::Button::with_label("↻");
         let stop_button = gtk::Button::with_label("×");
         stop_button.set_sensitive(false);
+        let history_button = gtk::MenuButton::new();
+        history_button.set_label("Recent");
+        let history_popover = gtk::Popover::new();
+        let history_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        history_list.set_margin_top(8);
+        history_list.set_margin_bottom(8);
+        history_list.set_margin_start(8);
+        history_list.set_margin_end(8);
+        history_popover.set_child(Some(&history_list));
+        history_button.set_popover(Some(&history_popover));
         let address_bar = gtk::Entry::new();
         address_bar.set_placeholder_text(Some("Enter a website address"));
         address_bar.set_hexpand(true);
@@ -39,10 +77,12 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&forward_button);
         toolbar.append(&reload_button);
         toolbar.append(&stop_button);
+        toolbar.append(&history_button);
         toolbar.append(&address_bar);
 
         let web_view = webkit6::WebView::new();
         web_view.set_vexpand(true);
+        let visit_history = Rc::new(RefCell::new(VisitHistory::new(30)));
 
         let status_label = gtk::Label::new(Some("Ready"));
         status_label.set_xalign(0.0);
@@ -97,6 +137,9 @@ fn main() -> gtk::glib::ExitCode {
         let back_control = back_button.clone();
         let forward_control = forward_button.clone();
         let stop_control = stop_button.clone();
+        let history_for_signal = visit_history.clone();
+        let history_list_for_signal = history_list.clone();
+        let web_view_for_history = web_view.clone();
         let load_status = status_label.clone();
         let load_failed = Rc::new(Cell::new(false));
         let failed_for_signal = load_failed.clone();
@@ -124,6 +167,14 @@ fn main() -> gtk::glib::ExitCode {
                 }
                 LoadEvent::Committed => {
                     status_label.set_text("Receiving page…");
+                    if let Some(uri) = view.uri() {
+                        history_for_signal.borrow_mut().record(uri.as_str());
+                        refresh_history_list(
+                            &history_list_for_signal,
+                            &history_for_signal,
+                            &web_view_for_history,
+                        );
+                    }
                 }
                 LoadEvent::Finished => {
                     stop_control.set_sensitive(false);
