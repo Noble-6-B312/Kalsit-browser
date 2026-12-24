@@ -24,6 +24,8 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 |---|---|---|
 | Conversion | Convert a small known ABP list with adblock-rust | JSON is valid; converted rule count and successful source-line count are recorded |
 | Conversion coverage | Include unsupported scriptlet, redirect, CSP, and removeparam rules | Unsupported behavior is documented; it is not reported as active |
+| Rule-count ceiling | Generate a rule set near and above the conservative WebKit ceiling observed in Brave's integration | Oversized sets are rejected without silent truncation; the previous working filter remains active |
+| Coverage reporting | Measure network and cosmetic conversion fixtures independently | Counts and unsupported behavior are reported separately; no combined misleading coverage percentage |
 | WebKit bridge | Import converted JSON into WebKit's filter store | Filter compiles and can be attached to a WebView |
 | Rule ordering | Combine block, exception, first-party document, and cosmetic rules in a single fixture | Converter order is preserved; allow rules and `ignore-previous-rules` behave as intended |
 | Resource vocabulary | Exercise each resource type emitted by the converter on the Debian 13 WebKitGTK runtime | Every emitted type is accepted and matches the intended resource; unknown types are not silently assumed supported |
