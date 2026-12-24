@@ -1,6 +1,6 @@
 # Caldris tab implementation plan
 
-Status: isolated widget spike source added under `experiments/tab-widget-spike/`; local build and KDE runtime validation are still pending. Production tab implementation is not started.
+Status: two isolated widget spike sources added under `experiments/tab-widget-spike/` (Libadwaita) and `experiments/gtk-notebook-spike/` (GTK-only); local build and KDE runtime validation are still pending. Production tab implementation is not started.
 
 ## Scope of the first spike
 
@@ -24,7 +24,7 @@ A static API pass also corrected the close-signal return type to use Libadwaita'
 
 This isolates the tab widget lifecycle from WebKit's asynchronous navigation signals. It lets us verify Libadwaita initialization, GTK integration, selection, page titles, close requests, last-tab behavior, and KDE appearance without mixing in browser-specific state or security decisions.
 
-Only after this widget spike is accepted should a second spike put one WebKitWebView in each tab page.
+Only after one of the widget approaches is accepted should a second spike put one WebKitWebView in each tab page.
 
 ## Production ownership model
 
