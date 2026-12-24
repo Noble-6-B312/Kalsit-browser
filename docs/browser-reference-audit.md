@@ -125,6 +125,32 @@ Do not add the dependency until the spike confirms:
 
 No dependency or application code has been changed by this API evaluation.
 
+## Follow-up: exact tab APIs and integration constraints
+
+The current Rust binding documentation was checked for the concrete widget methods and signals:
+
+- `adw::TabView::new()` creates the tab container.
+- `adw::TabView::append(&child)` adds a page and returns its `TabPage`.
+- `adw::TabView::connect_selected_page_notify(...)` reports selection changes. The window controller should use this signal to refresh shared controls from the selected page only.
+- `adw::TabView::connect_close_page(...)` receives a page-close request. The handler must call `close_page_finish(page, confirm)`; returning event-stop prevents the default handler from independently deciding the result.
+- `adw::TabBar::new()` creates the visible tab strip; `set_view(Some(&tab_view))` binds it to the tab container.
+- `TabPage::set_title(...)` updates the label shown by the tab bar. The title must be treated as untrusted page content and passed as plain text, never interpolated into markup or HTML.
+- `TabView` allows the page count to reach zero. Caldris must explicitly implement its last-tab policy; it must not assume the widget automatically creates a replacement page.
+- The crate documentation identifies `TabView` as intended for dynamic tabbed applications including web browsers.
+
+WebKitGTK Rust documentation confirms that `WebView::new()` creates a view with the default WebKit `WebContext`. This supports a first spike using the default context for normal tabs, but we must still confirm the data-store and process behavior on the Debian runtime. The spike must not create a separate context for every ordinary tab. Private browsing remains a separate future design requiring an explicitly ephemeral context/data store.
+
+The `WebView::create` signal is nullable at the C API level and its Rust binding marks the signal return nullable. Popup/new-window handling must be inspected carefully before adding support; no WebView should be created and then orphaned. Until a deliberate policy is implemented, the spike should not silently claim to support target=_blank or script-created windows.
+
+References:
+- TabView Rust API: https://docs.rs/libadwaita/0.9.2/libadwaita/struct.TabView.html
+- TabBar Rust API: https://docs.rs/libadwaita/0.9.2/libadwaita/struct.TabBar.html
+- TabPage Rust API: https://docs.rs/libadwaita/0.9.2/libadwaita/struct.TabPage.html
+- TabView selected-page signal implementation: https://world.pages.gitlab.gnome.org/Rust/libadwaita-rs/stable/latest/docs/src/libadwaita/auto/tab_view.rs.html
+- WebView Rust API: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebView.html
+- WebKit WebView create signal binding metadata: https://docs.rs/crate/webkit6/0.6.1/source/Gir.toml
+
+
 ## Current conclusion
 
 Epiphany is the primary architecture reference because it shares GTK and WebKitGTK. Firefox is a security-model reference. WebKitGTK is the authoritative engine and security reference.
