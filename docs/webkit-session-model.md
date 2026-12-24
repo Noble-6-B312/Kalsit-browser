@@ -76,12 +76,31 @@ El spike ahora usa referencias débiles para los controles compartidos en callba
 
 La sesión usa directorios predeterminados de WebKit solo para este experimento. No es todavía la política de almacenamiento de producción: las rutas XDG y la separación de perfiles siguen pendientes. Tampoco incluye búsqueda, historial, descargas, ventanas emergentes, modo privado, restauración de sesión ni política de permisos.
 
+## Errores de carga y recuperación
+
+La señal `WebView::load-failed` se emite cuando falla una operación de carga. En `webkit6 0.6.1`, el callback Rust recibe la vista, el evento de carga, la URI fallida y un `glib::Error`, y devuelve `bool`.
+
+Política del spike:
+- Guardar el mensaje y la URI fallida en el estado de la pestaña afectada.
+- Actualizar el estado compartido solo si esa pestaña sigue seleccionada.
+- Devolver `false` desde el callback para no suprimir el manejador predeterminado de WebKit; así se conserva su página de error estándar.
+- Mantener el error visible en la barra de estado hasta que comience una nueva navegación o una recarga explícita.
+- No convertir el texto de error o la URI en HTML. Se muestran como texto GTK normal.
+
+Esto cubre errores ordinarios de carga, no terminaciones del proceso web, que siguen siendo un estado separado.
+
 ## Política para nuevas ventanas y enlaces
 
-No ignorar silenciosamente solicitudes `target=_blank` o de nueva ventana. Antes de habilitarlas, definir y probar una política que cree una pestaña adjunta al controlador y devuelva la WebView esperada por WebKit. No crear una WebView huérfana.
+WebKit diferencia `NEW_WINDOW_ACTION` dentro de `decide-policy` y la señal `WebView::create`. La señal `create` solicita una nueva WebView; si se atiende, el handler debe devolver esa vista. La vista nueva debe construirse como relacionada con la WebView de origen mediante la propiedad construct-only `related-view`, para conservar la relación de proceso/sesión que WebKit espera.
+
+Además, WebKit indica que la nueva vista no debe mostrarse al usuario hasta que emita `ready-to-show`. En la binding Rust `webkit6 0.6.1` existen `connect_create`, `WebViewBuilder::related_view` y `connect_ready_to_show`.
+
+Por eso no se añade todavía una implementación parcial: hay que coordinar la creación y propiedad de la página GTK, la inserción/selección de pestaña y la presentación diferida hasta `ready-to-show`. El controlador debe devolver una WebView realmente adjunta a una pestaña, no crear una vista huérfana ni mostrarla prematuramente. También debe decidir qué hacer con las propiedades de ventana solicitadas por la página. Este comportamiento queda pendiente de un spike dedicado.
 
 ## Fuentes primarias consultadas
 
 - Guía oficial de migración WebKitGTK 6.0: https://github.com/WebKit/WebKit/blob/main/Source/WebKit/gtk/migrating-to-webkitgtk-6.0.md
 - Binding Rust WebView: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebView.html
 - Binding Rust NetworkSession: https://docs.rs/webkit6/0.6.1/webkit6/struct.NetworkSession.html
+- Binding Rust WebView signals: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebView.html
+- WebKitGTK WebView create/ready-to-show: https://api.pygobject.gnome.org/WebKit-6.0/class-WebView.html
