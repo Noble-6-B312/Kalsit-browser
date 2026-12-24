@@ -36,7 +36,7 @@ cargo check
 cargo run
 ```
 
-El prototipo actual abre `https://example.com`. La barra normaliza dominios simples a HTTPS, acepta direcciones HTTP/HTTPS explícitas y `about:blank`, y rechaza esquemas no admitidos o credenciales incrustadas. Las búsquedas mediante un motor de búsqueda todavía no están implementadas.
+El prototipo actual abre `https://example.com`. La barra normaliza dominios simples a HTTPS, acepta direcciones HTTP/HTTPS explícitas y `about:blank`, y rechaza esquemas no admitidos o credenciales incrustadas. La lista «Recent» se mantiene solo en memoria, no se guarda entre sesiones y no sustituye al historial atrás/adelante gestionado por WebKit. Las búsquedas mediante un motor de búsqueda todavía no están implementadas.
 
 The current prototype starts at `https://example.com`. The address bar normalizes bare hostnames to HTTPS, accepts explicit HTTP/HTTPS addresses and `about:blank`, and rejects unsupported schemes or embedded credentials. Search-engine queries are not implemented yet. Esta lógica tiene pruebas unitarias escritas, pero todavía no se ha ejecutado una compilación ni las pruebas en Debian 13.
 
