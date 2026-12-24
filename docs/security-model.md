@@ -239,3 +239,15 @@ La API actual documenta `/v1/feeds` como un objeto `lists.primary.files.json` co
 - Las pruebas de política cubren caché ausente, umbral de seis horas, caché obsoleta y desfase del reloj. Están escritas, no ejecutadas.
 
 El servicio ejecuta carga, disco y red en un único hilo de trabajo; no toca objetos GTK. La interfaz aún debe iniciar la operación y consumir su receptor sin bloquear el bucle principal antes de que la protección pueda considerarse activa.
+
+
+#### Clasificación local de navegación (motor de decisión)
+
+- `src/threat_guard.rs` añade una capa pura que clasifica una URI frente a un `ThreatList` previamente verificado.
+- Solo evalúa HTTP y HTTPS. Esquemas internos/externos, URLs malformadas y URLs con credenciales se marcan como omitidas, nunca como seguras.
+- La coincidencia es por hostname exacto; no se extiende automáticamente a subdominios ni a dominios parecidos por sufijo.
+- La función no realiza red, disco ni operaciones GTK y no decide por sí misma qué diálogo mostrar.
+- Una ausencia de caché o una caché obsoleta debe ser tratada por el llamador como estado no concluyente; no equivale a una navegación limpia.
+- Se añadieron pruebas para HTTP/HTTPS, puertos, subdominios, sufijos engañosos, IDN, esquemas no web, credenciales y URLs malformadas. Están escritas, no ejecutadas.
+
+Esta capa todavía no está conectada a `decide-policy` de WebKit ni muestra advertencias. La integración visual debe identificar correctamente las navegaciones del documento principal, evitar bloquear subrecursos/iframes y ofrecer una excepción explícita de una sola navegación sin crear una lista de confianza permanente.
