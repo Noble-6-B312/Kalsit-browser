@@ -2,13 +2,14 @@
 
 A lightweight, privacy-focused desktop web browser for Linux, built with Rust, GTK 4 and WebKitGTK 6.0.
 
-> **Status:** early technical prototype. This repository does not yet contain a feature-complete browser. The first milestone is to verify that the Rust + GTK 4 + WebKitGTK stack builds and runs correctly on Debian 13 (Wayland).
+> **Status:** early technical prototype. The repository contains a minimal GTK window, a WebKit view, and basic navigation controls. It has not yet been compiled or tested on a desktop session.
 
 ## Current scope
 
 - Linux desktop, initially Debian 13.
 - Native GTK 4 interface.
 - WebKitGTK 6.0 as the initial engine candidate.
+- Basic address entry, back, forward, and reload controls.
 - No browser-owned telemetry, mandatory account, or synchronization service.
 - No Chromium/Blink dependency.
 
@@ -29,7 +30,7 @@ cargo check
 cargo run
 ```
 
-The current proof of concept opens a single WebKit view at `https://example.com`. It is deliberately not presented as a usable daily browser yet.
+The current prototype starts at `https://example.com`. The address bar accepts a website address; entries without a URI scheme are opened using HTTPS. Search-engine queries are not implemented yet.
 
 ## Development principles
 
@@ -43,9 +44,9 @@ The current proof of concept opens a single WebKit view at `https://example.com`
 ## Planned milestones
 
 1. Verify the native build and launch on Debian 13 / Wayland.
-2. Test real-world compatibility, media playback, and basic stability.
-3. Add navigation controls and address handling.
-4. Add tabs and persistent browser data.
+2. Verify address entry, navigation history, redirects, and load-state behavior.
+3. Test real-world compatibility, media playback, permissions, and basic stability.
+4. Add tabs and persistent browser data only after the single-view foundation is sound.
 5. Design and test privacy protections.
 6. Measure performance and memory use before optimizing.
 7. Package reproducible Debian `.deb` builds.
