@@ -165,7 +165,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
               active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
               history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box,
               related_source: Option<&webkit6::WebView>, defer_presentation: bool)
-              -> webkit6::WebView {
+              -> (webkit6::WebView, gtk::glib::WeakRef<gtk::Box>) {
     let id = next_id.get();
     next_id.set(id.saturating_add(1));
 
@@ -353,29 +353,25 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
             Some(history), &history_list, Some(source_view), true,
         );
 
-        let weak_page = {
-            let tabs = tabs.borrow();
-            tabs.values().find(|tab| tab.web_view == popup).map(|tab| tab.page.downgrade())
-        };
+        let weak_page = popup.1;
+        let popup_view = popup.0;
         let weak_notebook = notebook.downgrade();
-        if let Some(weak_page) = weak_page {
-            popup.connect_ready_to_show(move |_| {
-                let (Some(page), Some(notebook)) =
-                    (weak_page.upgrade(), weak_notebook.upgrade())
-                else {
-                    return;
-                };
-                page.set_visible(true);
-                if let Some(index) = notebook.page_num(&page) {
-                    notebook.set_current_page(Some(index));
-                }
-            });
-        }
-        Some(popup.clone().upcast())
+        popup_view.connect_ready_to_show(move |_| {
+            let (Some(page), Some(notebook)) =
+                (weak_page.upgrade(), weak_notebook.upgrade())
+            else {
+                return;
+            };
+            page.set_visible(true);
+            if let Some(index) = notebook.page_num(&page) {
+                notebook.set_current_page(Some(index));
+            }
+        });
+        Some(popup_view.upcast())
     });
 
     refresh_active(id, &Rc::downgrade(tabs), active_id, controls);
-    web_view
+    (web_view, page.downgrade())
 }
 
 fn main() -> gtk::glib::ExitCode {
