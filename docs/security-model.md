@@ -80,9 +80,11 @@ La inspección de las fuentes primarias del proyecto aporta más detalle, pero t
 - El repositorio publica `meta.json` en la rama `dist` con hashes SHA-256 de archivos. Esto ayuda a comprobar integridad respecto de esos metadatos, pero si lista y metadatos proceden del mismo repositorio/cuenta, no constituye una firma independiente ni autentica por sí solo al editor.
 - La documentación indica que los dominios se normalizan, deduplican y en ciertos procesos se convierten a dominios registrables; también excluye raíces de proveedores de hosting de determinadas listas de raíz. Caldris no debe asumir que todos los formatos tienen la misma semántica.
 
-**Decisión de licencia:** no redistribuir todavía. La página oficial, el archivo MIT del repositorio y la ficha de Hugging Face no presentan una señal única e inequívoca para el dataset concreto que consumiríamos. Solicitar confirmación escrita al mantenedor de que el archivo `list.json` de la rama `main` está cubierto por CC0 1.0, que la declaración cubre todos los datos incluidos y que no se incorporan registros de terceros con restricciones incompatibles. Guardar la respuesta y la versión/hash del feed como parte de la diligencia del proyecto.
+**Aclaración de licencia encontrada en la documentación oficial de la API:** la página `api.destroy.tools` separa expresamente los datos propios de PhishDestroy (listas `primary`, `primary_active` y `primary_content`) bajo CC0 1.0, con permiso declarado para filtrar, combinar y redistribuir incluso comercialmente; la lista `community` está sujeta a los términos de cada fuente upstream; el código de ejemplo y herramientas es MIT. Esto resuelve la ambigüedad para las listas propias concretas, pero no concede derechos sobre Community.
 
-**Decisión técnica provisional:** si se resuelve la licencia, evaluar únicamente el feed Primary curado, no Community, API ni servicios de consulta por visita. Empezar con un snapshot separado del código de Caldris. No copiar una lista viva al repositorio del navegador.
+La página del dataset también declara CC0 para los datos, mientras que el repositorio GitHub contiene un `LICENSE` MIT y la copia de Hugging Face declara MIT. Estas señales siguen siendo confusas si se mira el repositorio o el mirror de forma aislada. Para evitar mezclar alcances, cualquier evaluación de Caldris debe fijar como fuente el endpoint oficial `/v1/feed/primary.json` y conservar copia de la declaración CC0 específica de la API. No usar el mirror Hugging Face ni inferir la licencia del dataset a partir del archivo MIT del código.
+
+**Decisión técnica provisional:** Primary queda aprobado como candidato de licencia para una prueba aislada, condicionado a fijar y archivar la versión exacta del feed y su metadato. Community queda excluido. No realizar consultas de reputación por cada visita: descargar el feed y comparar localmente. El endpoint de feeds documenta JSON con `list`, `count`, `updated_at`, `domains[]`, ETag/Last-Modified, gzip y SHA-256 publicados en `/v1/feeds`. El endpoint delta conserva eliminaciones durante 30 días; una sincronización más antigua devuelve HTTP 410 y requiere descarga completa. Para la primera prueba, preferir snapshot completo antes de implementar deltas.
 
 Antes de cualquier bloqueo:
 1. Validar cada hostname estrictamente (longitud, etiquetas DNS, puntos, caracteres, IDNA y rechazo de IPs/URLs malformadas).
@@ -93,7 +95,7 @@ Antes de cualquier bloqueo:
 6. No instalar un feed vacío si el proveedor devuelve error, HTML, JSON inválido o una caída inesperada del número de entradas.
 7. Mostrar fecha de actualización y estado de antigüedad. La protección no debe presentarse como activa si la lista está vencida o nunca se descargó.
 
-PhishDestroy sigue siendo un candidato técnico para una prueba aislada, no una fuente aprobada ni una garantía de detección. No se integra al código de producción hasta resolver licencia, procedencia y comportamiento ante falsos positivos.
+PhishDestroy Primary queda como fuente candidata autorizada para una prueba técnica aislada según la declaración CC0 específica de su API; todavía no es una protección aprobada para producción ni una garantía de detección. Antes de integrar se deben verificar un snapshot real, sus metadatos/checksum, el comportamiento de actualización y los falsos positivos. Community continúa excluido.
 
 Phishing.Database también publica listas, pero la licencia del repositorio/código no demuestra por sí sola los derechos de todos los datos agregados. No se selecciona como fuente en esta etapa.
 
@@ -136,6 +138,7 @@ Cuando se implemente persistencia:
 
 - Firefox, protección contra phishing y malware y datos transmitidos: https://support.mozilla.org/en-US/kb/how-does-phishing-and-malware-protection-work
 - PhishTank, información para desarrolladores y descargas de bases: https://www.phishtank.org/developer_info.php
+- PhishDestroy, documentación oficial de API, feeds, deltas y licencia diferenciada Primary/Community/código: https://api.destroy.tools/
 - PhishDestroy, descripción y licencia declarada del dataset: https://phishdestroy.io/dataset
 - PhishDestroy, repositorio Destroylist y feeds: https://github.com/phishdestroy/destroylist
 - PhishDestroy, archivo LICENSE MIT del repositorio: https://github.com/phishdestroy/destroylist/blob/main/LICENSE
