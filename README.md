@@ -4,16 +4,19 @@ Navegador web de escritorio ligero y centrado en la privacidad para Linux, desar
 
 A lightweight, privacy-focused desktop web browser for Linux, built with Rust, GTK 4 and WebKitGTK 6.0.
 
-> **Estado / Status:** prototipo técnico inicial / early technical prototype. El repositorio contiene una ventana GTK mínima, una vista WebKit y controles básicos de navegación. Todavía no se ha compilado ni probado en una sesión de escritorio.
+> **Estado / Status:** prototipo técnico inicial / early technical prototype. La aplicación tiene una ventana GTK, una vista WebKit, navegación básica y una página de inicio nativa. Todavía no se ha compilado ni probado en una sesión de escritorio.
 >
-> The repository contains a minimal GTK window, a WebKit view, and basic navigation controls. It has not yet been compiled or tested on a desktop session.
+> The application has a GTK window, a WebKit view, basic navigation, and a native start page. It has not yet been compiled or tested on a desktop session.
 
 ## Alcance actual / Current scope
 
 - Escritorio Linux; inicialmente Debian 13. / Linux desktop; initially Debian 13.
 - Interfaz nativa GTK 4. / Native GTK 4 interface.
 - WebKitGTK 6.0 como motor inicial candidato. / WebKitGTK 6.0 as the initial engine candidate.
-- Campo de dirección que distingue entre sitios y búsquedas, navegación atrás/adelante, recarga, detener carga y lista «Recent» con las últimas 30 direcciones de la sesión y opción para borrarlas. / Address bar that distinguishes websites from searches, back/forward navigation, reload, stop loading, and a “Recent” list of the last 30 session addresses with a clear action.
+- Página de inicio local, sin solicitudes de red al abrir la aplicación. / Local start page with no network request on application launch.
+- Barra de dirección reutilizada para búsquedas y navegación desde cualquier página. / One address bar reused for search and navigation from any page.
+- Navegación atrás/adelante, inicio, recarga y detener carga. / Back/forward navigation, home, reload, and stop loading.
+- **Historial** de las últimas 30 direcciones confirmadas durante la sesión, con opción **Borrar historial**. / **History** of the last 30 committed session addresses, with a **Clear history** action.
 - Las búsquedas se envían a DuckDuckGo; los términos se codifican como parámetros de consulta. / Searches are sent to DuckDuckGo; terms are encoded as query parameters.
 - Sin telemetría propia, cuentas obligatorias ni servicio de sincronización. / No browser-owned telemetry, mandatory account, or synchronization service.
 - Sin dependencia de Chromium/Blink. / No Chromium/Blink dependency.
@@ -37,13 +40,13 @@ cargo check
 cargo run
 ```
 
-El prototipo actual abre `https://example.com`. En la barra, dominios con punto, localhost y direcciones IP se interpretan como destinos HTTPS si no llevan esquema; HTTP/HTTPS explícitos y `about:blank` se aceptan. Las palabras y frases se buscan con DuckDuckGo. Los esquemas no admitidos y las credenciales incrustadas se rechazan. La lista «Recent» se mantiene solo en memoria, no se guarda entre sesiones y no sustituye al historial atrás/adelante gestionado por WebKit.
+La aplicación abre una página de inicio local y no carga un sitio externo hasta que se introduce una dirección o búsqueda. En la barra, dominios con punto, localhost y direcciones IP se interpretan como destinos HTTPS si no llevan esquema; HTTP/HTTPS explícitos y `about:blank` se aceptan. Las palabras y frases se buscan con DuckDuckGo. Los esquemas no admitidos y las credenciales incrustadas se rechazan. El Historial se mantiene solo en memoria, no se guarda entre sesiones y no sustituye al historial atrás/adelante gestionado por WebKit.
 
-The current prototype starts at `https://example.com`. In the address bar, dotted domains, localhost, and IP addresses without a scheme are treated as HTTPS destinations; explicit HTTP/HTTPS and `about:blank` are accepted. Words and phrases are searched with DuckDuckGo. Unsupported schemes and embedded credentials are rejected. The “Recent” list is session-only and does not replace WebKit's back/forward navigation history.
+The application opens a local start page and does not load an external site until an address or search is entered. In the address bar, dotted domains, localhost, and IP addresses without a scheme are treated as HTTPS destinations; explicit HTTP/HTTPS and `about:blank` are accepted. Words and phrases are searched with DuckDuckGo. Unsupported schemes and embedded credentials are rejected. History is session-only and does not replace WebKit's back/forward navigation history.
 
-La lista «Recent» permite borrar las direcciones de la sesión; no hay historial persistente. La lógica de historial, resolución y codificación de búsquedas tiene pruebas unitarias escritas, pero todavía no se ha ejecutado una compilación ni las pruebas en Debian 13.
+La lógica de historial, resolución y codificación de búsquedas tiene pruebas unitarias escritas, pero todavía no se ha ejecutado una compilación ni las pruebas en Debian 13.
 
-The “Recent” list can be cleared for the current session; no persistent history exists. The history, address-resolution, and search-encoding logic has unit tests, but neither a build nor the tests have yet been run on Debian 13.
+The history, address-resolution, and search-encoding logic has unit tests, but neither a build nor the tests have yet been run on Debian 13.
 
 ## Principios de desarrollo / Development principles
 
