@@ -58,6 +58,18 @@ Fuentes de API para la versión fijada:
 - `WebsiteData::name / size / types`: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebsiteData.html
 - Limitación de limpieza por intervalo: https://api.pygobject.gnome.org/WebKit-6.0/class-WebsiteDataManager.html
 
+## Navegación y apertura de aplicaciones externas
+
+La señal `decide-policy` se aplica a las decisiones de navegación y creación de ventanas de cada `WebView`. Las redirecciones HTTP/HTTPS continúan bajo el control normal de WebKit; no se abren aplicaciones externas por una redirección web.
+
+Los esquemas `about:blank`, `data:`, `blob:` y `javascript:` se dejan a WebKit como esquemas internos del contenido web. Los enlaces `mailto:`, `tel:`, `sms:`, `discord:` y `steam:` se consideran candidatos para el manejador de escritorio, pero solo se entregan al sistema si la navegación procede de un gesto del usuario y este confirma en un diálogo. El diálogo muestra el tipo de aplicación solicitado, no la URI completa, que podría contener datos privados. El lanzamiento usa la API asíncrona de GIO y los errores se muestran al usuario.
+
+Los esquemas externos no incluidos en esa lista se bloquean; tampoco se permite que una página active un manejador externo mediante una navegación sin gesto del usuario. La lista es intencionalmente pequeña: añadir otros esquemas requiere revisar su uso y su manejador esperado. La disponibilidad de una aplicación asociada depende de la configuración del escritorio; Caldris no instala ni elige manejadores por el usuario.
+
+Las ventanas emergentes HTTP/HTTPS siguen la política existente: solo se crean para acciones con gesto del usuario y se presentan cuando WebKit emite `ready-to-show`. Los enlaces externos que abren aplicaciones no crean una pestaña vacía.
+
+Los enlaces HTTP/HTTPS recibidos desde el escritorio (por ejemplo, un callback de inicio de sesión web) siguen entrando mediante `GApplication::open` y se validan antes de navegar. Los callbacks basados en esquemas personalizados no se registran como protocolos de Caldris: se entregan al manejador del sistema únicamente desde una acción web confirmada por el usuario.
+
 ## Solicitudes de permisos web
 
 Cada nueva `WebView` conecta la señal `permission-request` de WebKit. Las solicitudes reconocidas muestran un diálogo Sí/No y no se conceden silenciosamente. La política actual es de decisión por solicitud: todavía no hay una base persistente de permisos por sitio ni una pantalla para revisar permisos concedidos.
