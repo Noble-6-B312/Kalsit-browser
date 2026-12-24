@@ -3,6 +3,7 @@ pub mod threat_metadata;
 pub mod threat_store;
 pub mod threat_state;
 pub mod threat_update;
+pub mod threat_worker;
 mod downloads;
 mod history;
 mod navigation;
