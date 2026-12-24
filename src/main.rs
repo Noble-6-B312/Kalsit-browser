@@ -12,30 +12,37 @@ use webkit6::gtk::prelude::*;
 use webkit6::LoadEvent;
 
 const APP_ID: &str = "dev.rhovian.Browser";
-const START_PAGE: &str = "https://example.com";
 
 fn refresh_history_list(
     container: &gtk::Box,
     history: &Rc<RefCell<VisitHistory>>,
     web_view: &webkit6::WebView,
+    content_stack: &gtk::Stack,
 ) {
     while let Some(child) = container.first_child() {
         container.remove(&child);
     }
 
     let entries = history.borrow().entries().to_vec();
-    let clear_button = gtk::Button::with_label("Clear recent");
+    let clear_button = gtk::Button::with_label("Borrar historial");
     clear_button.set_sensitive(!entries.is_empty());
     let history_to_clear = history.clone();
     let list_to_refresh = container.clone();
     let view_to_refresh = web_view.clone();
+    let stack_to_refresh = content_stack.clone();
     clear_button.connect_clicked(move |_| {
         history_to_clear.borrow_mut().clear();
-        refresh_history_list(&list_to_refresh, &history_to_clear, &view_to_refresh);
+        refresh_history_list(
+            &list_to_refresh,
+            &history_to_clear,
+            &view_to_refresh,
+            &stack_to_refresh,
+        );
     });
     container.append(&clear_button);
+
     if entries.is_empty() {
-        container.append(&gtk::Label::new(Some("No recent pages")));
+        container.append(&gtk::Label::new(Some("No hay páginas recientes")));
         return;
     }
 
@@ -44,7 +51,11 @@ fn refresh_history_list(
         item.set_halign(gtk::Align::Fill);
         item.set_hexpand(true);
         let target_view = web_view.clone();
-        item.connect_clicked(move |_| target_view.load_uri(&uri));
+        let target_stack = content_stack.clone();
+        item.connect_clicked(move |_| {
+            target_stack.set_visible_child_name("web");
+            target_view.load_uri(&uri);
+        });
         container.append(&item);
     }
 }
@@ -65,13 +76,15 @@ fn main() -> gtk::glib::ExitCode {
         let layout = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
 
+        let home_button = gtk::Button::with_label("⌂");
+        home_button.set_tooltip_text(Some("Inicio"));
         let back_button = gtk::Button::with_label("←");
         let forward_button = gtk::Button::with_label("→");
         let reload_button = gtk::Button::with_label("↻");
         let stop_button = gtk::Button::with_label("×");
         stop_button.set_sensitive(false);
         let history_button = gtk::MenuButton::new();
-        history_button.set_label("Recent");
+        history_button.set_label("Historial");
         let history_popover = gtk::Popover::new();
         let history_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
         history_list.set_margin_top(8);
@@ -81,9 +94,10 @@ fn main() -> gtk::glib::ExitCode {
         history_popover.set_child(Some(&history_list));
         history_button.set_popover(Some(&history_popover));
         let address_bar = gtk::Entry::new();
-        address_bar.set_placeholder_text(Some("Search or enter a website address"));
+        address_bar.set_placeholder_text(Some("Buscar o escribir una dirección"));
         address_bar.set_hexpand(true);
 
+        toolbar.append(&home_button);
         toolbar.append(&back_button);
         toolbar.append(&forward_button);
         toolbar.append(&reload_button);
@@ -92,13 +106,45 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&address_bar);
 
         let web_view = webkit6::WebView::new();
-        web_view.set_vexpand(true);
         let visit_history = Rc::new(RefCell::new(VisitHistory::new(30)));
 
-        let status_label = gtk::Label::new(Some("Ready"));
+        let start_page = gtk::Box::new(gtk::Orientation::Vertical, 12);
+        start_page.set_halign(gtk::Align::Center);
+        start_page.set_valign(gtk::Align::Center);
+        start_page.set_hexpand(true);
+        start_page.set_vexpand(true);
+        let start_title = gtk::Label::new(Some("Rhovian"));
+        start_title.add_css_class("title-1");
+        let start_message = gtk::Label::new(Some(
+            "Tu espacio para explorar la web.\nBusca o escribe una dirección en la barra superior.",
+        ));
+        start_message.set_justify(gtk::Justification::Center);
+        start_page.append(&start_title);
+        start_page.append(&start_message);
+
+        let content_stack = gtk::Stack::new();
+        content_stack.set_vexpand(true);
+        content_stack.add_named(&start_page, Some("start"));
+        content_stack.add_named(&web_view, Some("web"));
+        content_stack.set_visible_child_name("start");
+
+        let status_label = gtk::Label::new(Some("Página de inicio"));
         status_label.set_xalign(0.0);
         status_label.set_margin_start(8);
         status_label.set_margin_end(8);
+
+        let home_stack = content_stack.clone();
+        let home_address = address_bar.clone();
+        let home_status = status_label.clone();
+        let home_view = web_view.clone();
+        home_button.connect_clicked(move |_| {
+            if home_view.is_loading() {
+                home_view.stop_loading();
+            }
+            home_stack.set_visible_child_name("start");
+            home_address.set_text("");
+            home_status.set_text("Página de inicio");
+        });
 
         let back_view = web_view.clone();
         back_button.connect_clicked(move |_| {
@@ -116,7 +162,9 @@ fn main() -> gtk::glib::ExitCode {
 
         let reload_view = web_view.clone();
         reload_button.connect_clicked(move |_| {
-            reload_view.reload();
+            if !reload_view.uri().is_none() {
+                reload_view.reload();
+            }
         });
 
         let stop_view = web_view.clone();
@@ -130,11 +178,13 @@ fn main() -> gtk::glib::ExitCode {
         });
 
         let address_view = web_view.clone();
+        let navigation_stack = content_stack.clone();
         address_bar.connect_activate(move |entry| {
             match navigation::resolve_input(entry.text().as_str()) {
                 Ok(NavigationTarget::Url(uri)) | Ok(NavigationTarget::Search(uri)) => {
                     entry.remove_css_class("error");
                     entry.set_tooltip_text(None);
+                    navigation_stack.set_visible_child_name("web");
                     address_view.load_uri(uri.as_str());
                 }
                 Err(error) => {
@@ -151,17 +201,19 @@ fn main() -> gtk::glib::ExitCode {
         let history_for_signal = visit_history.clone();
         let history_list_for_signal = history_list.clone();
         let web_view_for_history = web_view.clone();
+        let stack_for_history = content_stack.clone();
         let load_status = status_label.clone();
         let load_failed = Rc::new(Cell::new(false));
         let failed_for_signal = load_failed.clone();
         let cancelled_for_signal = cancelled_by_user.clone();
+        let stack_for_load = content_stack.clone();
 
         web_view.connect_load_failed(move |_, _, failing_uri, error| {
             failed_for_signal.set(true);
             if cancelled_for_signal.replace(false) {
-                load_status.set_text("Loading stopped");
+                load_status.set_text("Carga detenida");
             } else {
-                load_status.set_text(&format!("Could not load {failing_uri}: {error}"));
+                load_status.set_text(&format!("No se pudo cargar {failing_uri}: {error}"));
             }
             false
         });
@@ -170,27 +222,29 @@ fn main() -> gtk::glib::ExitCode {
             match event {
                 LoadEvent::Started => {
                     load_failed.set(false);
+                    stack_for_load.set_visible_child_name("web");
                     stop_control.set_sensitive(true);
-                    status_label.set_text("Loading…");
+                    status_label.set_text("Cargando…");
                 }
                 LoadEvent::Redirected => {
-                    status_label.set_text("Redirected…");
+                    status_label.set_text("Redirigiendo…");
                 }
                 LoadEvent::Committed => {
-                    status_label.set_text("Receiving page…");
+                    status_label.set_text("Recibiendo página…");
                     if let Some(uri) = view.uri() {
                         history_for_signal.borrow_mut().record(uri.as_str());
                         refresh_history_list(
                             &history_list_for_signal,
                             &history_for_signal,
                             &web_view_for_history,
+                            &stack_for_history,
                         );
                     }
                 }
                 LoadEvent::Finished => {
                     stop_control.set_sensitive(false);
                     if !load_failed.get() {
-                        status_label.set_text("Ready");
+                        status_label.set_text("Listo");
                     }
                 }
                 _ => {}
@@ -210,11 +264,9 @@ fn main() -> gtk::glib::ExitCode {
         });
 
         layout.append(&toolbar);
-        layout.append(&web_view);
+        layout.append(&content_stack);
         layout.append(&status_label);
         window.set_child(Some(&layout));
-
-        web_view.load_uri(START_PAGE);
         window.present();
     });
 
