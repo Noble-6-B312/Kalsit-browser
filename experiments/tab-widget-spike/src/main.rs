@@ -97,7 +97,7 @@ fn main() {
             let view = view.clone();
             view.connect_close_page(move |view, page| {
                 view.close_page_finish(page, true);
-                glib::Propagation::Stop
+                adw::glib::Propagation::Stop
             });
         }
 
