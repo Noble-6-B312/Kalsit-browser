@@ -4,9 +4,9 @@ Navegador web de escritorio ligero y centrado en la privacidad para Linux, desar
 
 A lightweight, privacy-focused desktop web browser for Linux, built with Rust, GTK 4 and WebKitGTK 6.0.
 
-> **Estado / Status:** prototipo técnico inicial / early technical prototype. La aplicación tiene una ventana GTK, una vista WebKit, navegación básica y una página de inicio nativa. Todavía no se ha compilado ni probado en una sesión de escritorio.
+> **Estado / Status:** prototipo funcional en desarrollo / working prototype in development. La aplicación tiene navegación básica, historial en memoria, pestañas GTK con una vista WebKit por pestaña y una sesión normal compartida. El código aún no se ha compilado ni probado en una sesión de escritorio.
 >
-> The application has a GTK window, a WebKit view, basic navigation, and a native start page. It has not yet been compiled or tested on a desktop session.
+> The application has basic navigation, in-memory history, GTK tabs with one WebKit view per tab, and a shared normal session. The code has not yet been compiled or tested in a desktop session.
 
 ## Alcance actual / Current scope
 
@@ -16,7 +16,9 @@ A lightweight, privacy-focused desktop web browser for Linux, built with Rust, G
 - Página de inicio local, sin solicitudes de red al abrir la aplicación. / Local start page with no network request on application launch.
 - Barra de dirección reutilizada para búsquedas y navegación desde cualquier página. / One address bar reused for search and navigation from any page.
 - Navegación atrás/adelante, inicio, recarga y detener carga. / Back/forward navigation, home, reload, and stop loading.
-- **Historial** de las últimas 30 direcciones confirmadas durante la sesión, con opción **Borrar historial**. / **History** of the last 30 committed session addresses, with a **Clear history** action.
+- **Historial** compartido entre pestañas, limitado a las últimas 30 direcciones confirmadas durante la sesión, con opción **Borrar historial**. / Shared **history** across tabs, limited to the last 30 committed session addresses, with a **Clear history** action.
+- Pestañas GTK: crear, seleccionar, cerrar, reordenar y reemplazar la última pestaña cerrada. / GTK tabs: create, select, close, reorder, and replace the final closed tab.
+- Una vista WebKit por pestaña; las pestañas normales comparten una sesión de red. / One WebKit view per tab; ordinary tabs share one network session.
 - Las búsquedas se envían a DuckDuckGo; los términos se codifican como parámetros de consulta. / Searches are sent to DuckDuckGo; terms are encoded as query parameters.
 - Sin telemetría propia, cuentas obligatorias ni servicio de sincronización. / No browser-owned telemetry, mandatory account, or synchronization service.
 - Sin dependencia de Chromium/Blink. / No Chromium/Blink dependency.
@@ -62,8 +64,7 @@ The history, address-resolution, and search-encoding logic has unit tests, but n
 1. Verificar la compilación nativa y el inicio en Debian 13 / Wayland. / Verify the native build and launch on Debian 13 / Wayland.
 2. Verificar direcciones, búsquedas, historial de navegación, redirecciones y estado de carga. / Verify address entry, searches, navigation history, redirects, and load-state behavior.
 3. Probar compatibilidad real, reproducción multimedia, permisos y estabilidad básica. / Test real-world compatibility, media playback, permissions, and basic stability.
-4. Comparar los prototipos aislados GTK puro y GTK/Libadwaita (`experiments/gtk-notebook-spike/` y `experiments/tab-widget-spike/`) antes de elegir e integrar pestañas con WebKit. / Compare the isolated GTK-only and GTK/Libadwaita tab spikes (`experiments/gtk-notebook-spike/` and `experiments/tab-widget-spike/`) before choosing and integrating tabs with WebKit.
-5. Integrar WebKit en cada pestaña y verificar el aislamiento de eventos. / Integrate WebKit into each tab and verify event isolation.
+4. Validar localmente las pestañas, el cierre/reordenamiento y las cargas simultáneas en KDE/Wayland. / Validate tabs, close/reorder behavior, and concurrent loads locally on KDE/Wayland.
 6. Añadir persistencia solo cuando la navegación y las pestañas sean sólidas. / Add persistence only after navigation and tabs are stable.
 7. Diseñar y probar las protecciones de privacidad. / Design and test privacy protections.
 8. Medir rendimiento y memoria antes de optimizar. / Measure performance and memory use before optimizing.
