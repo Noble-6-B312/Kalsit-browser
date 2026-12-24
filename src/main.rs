@@ -1,6 +1,7 @@
 mod downloads;
 mod history;
 mod navigation;
+mod profile;
 mod settings;
 
 use std::cell::{Cell, RefCell};
@@ -600,7 +601,21 @@ fn main() -> gtk::glib::ExitCode {
                 browser.window.present();
                 return;
             }
-        let session = webkit6::NetworkSession::new(None, None);
+        let session = match profile::create_persistent_session() {
+            Ok(session) => session,
+            Err(error) => {
+                let dialog = gtk::MessageDialog::builder()
+                    .message_type(gtk::MessageType::Error)
+                    .buttons(gtk::ButtonsType::Close)
+                    .text("No se pudo preparar el perfil del navegador")
+                    .secondary_text(error)
+                    .modal(true)
+                    .build();
+                dialog.connect_response(|dialog, _| dialog.close());
+                dialog.present();
+                return;
+            }
+        };
         let settings_result = settings::BrowserSettings::load();
         let settings_error = settings_result.as_ref().err().cloned();
         let settings = Rc::new(RefCell::new(settings_result.unwrap_or_default()));
