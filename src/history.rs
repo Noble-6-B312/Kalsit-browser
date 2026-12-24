@@ -32,6 +32,8 @@ impl VisitHistory {
             return;
         }
 
+        let _ = url.set_username("");
+        let _ = url.set_password(None);
         url.set_query(None);
         url.set_fragment(None);
         let safe_uri = url.to_string();
@@ -81,9 +83,9 @@ mod tests {
     }
 
     #[test]
-    fn history_omits_query_parameters_and_fragments() {
+    fn history_omits_credentials_query_parameters_and_fragments() {
         let mut history = VisitHistory::new(5);
-        history.record("https://example.com/search?q=private+term&token=secret#results");
+        history.record("https://user:secret@example.com/search?q=private+term&token=secret#results");
 
         assert_eq!(history.entries(), &["https://example.com/search"]);
     }
