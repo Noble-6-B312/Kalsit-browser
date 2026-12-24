@@ -140,14 +140,15 @@ fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>
 
 fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
              session: &webkit6::NetworkSession, active_id: &Rc<Cell<u32>>,
-             next_id: &Rc<Cell<u32>>, controls: &Controls, history_list: &gtk::Box) {
+             next_id: &Rc<Cell<u32>>, controls: &Controls,
+             history: &Rc<RefCell<VisitHistory>>, history_list: &gtk::Box) {
     let removed_id = tabs.borrow().iter()
         .find_map(|(id, tab)| (tab.page == *page).then_some(*id));
     if let Some(index) = notebook.page_num(page) { notebook.remove_page(Some(index)); }
     if let Some(id) = removed_id { tabs.borrow_mut().remove(&id); }
 
     if notebook.n_pages() == 0 {
-        append_tab(notebook, tabs, session, active_id, next_id, controls, None, history_list);
+        append_tab(notebook, tabs, session, active_id, next_id, controls, Some(history), history_list);
     } else if let Some(index) = notebook.current_page() {
         if let Some(current) = notebook.nth_page(Some(index)) {
             let selected = tabs.borrow().iter()
@@ -282,12 +283,15 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let next_for_close = Rc::clone(next_id);
     let controls_for_close = controls.clone();
     let history_list_for_close = history_list.downgrade();
+    let history_for_close = history.cloned();
     close.connect_clicked(move |_| {
         if let (Some(notebook), Some(page), Some(tabs)) =
             (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
-            if let Some(history_list) = history_list_for_close.upgrade() {
+            if let (Some(history_list), Some(history)) =
+                (history_list_for_close.upgrade(), history_for_close.as_ref()) {
                 close_tab(&notebook, &page, &tabs, &session_for_close,
-                          &active_for_close, &next_for_close, &controls_for_close, &history_list);
+                          &active_for_close, &next_for_close, &controls_for_close,
+                          history, &history_list);
             }
         }
     });
@@ -363,8 +367,12 @@ fn main() -> gtk::glib::ExitCode {
             let next = Rc::clone(&next_id);
             let controls = controls.clone();
             let history = Rc::clone(&history);
+            let history_list = history_list.downgrade();
             new_tab.connect_clicked(move |_| {
-                append_tab(&notebook, &tabs, &session, &active, &next, &controls, Some(&history), &history_list);
+                if let Some(history_list) = history_list.upgrade() {
+                    append_tab(&notebook, &tabs, &session, &active, &next, &controls,
+                               Some(&history), &history_list);
+                }
             });
         }
 
