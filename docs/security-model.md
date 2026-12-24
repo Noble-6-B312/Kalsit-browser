@@ -46,9 +46,26 @@ Diseño preferido para una primera versión:
 7. Definir caducidad y comportamiento cuando la lista esté obsoleta o no pueda actualizarse. No bloquear toda la navegación por un fallo del servidor de listas.
 8. No añadir telemetría, identificadores ni consultas remotas por cada navegación.
 
-No se ha seleccionado aún una fuente de listas. Antes de elegirla hay que revisar términos de uso, redistribución, cobertura, falsos positivos, mantenimiento, formatos, firmas y riesgo de abandono. No declarar a Caldris protegido contra phishing hasta integrar y probar esta capa.
+#### Revisión de fuentes consultadas (24 de diciembre de 2026)
 
-Una posible fase posterior podría evaluar consultas de hash-prefix o un proxy de privacidad, pero solo como opción informada y desactivable, con documentación precisa de los metadatos transmitidos. No es requisito para el primer prototipo.
+| Fuente | Lo que ofrece | Condiciones y límites encontrados | Decisión |
+|---|---|---|---|
+| PhishTank | Base descargable de URLs de phishing verificadas por la comunidad; varios formatos y actualización horaria. Las descargas automatizadas requieren una clave de aplicación. | La página actual remite a los términos de Cisco; el texto antiguo de OpenDNS aparece expresamente como archivado. No asumir que su antigua licencia CC BY-SA o permiso de uso comercial siga siendo la autorización vigente para redistribuir datos dentro de Caldris. | Candidato para solicitar aclaración escrita sobre integración y redistribución; no integrar todavía. |
+| OpenPhish Community | Feed de texto gratuito con actualización cada 12 horas. | Los términos oficiales limitan el servicio a uso personal/investigación y prohíben uso para desarrollo de productos, operaciones de seguridad y distribución a terceros sin consentimiento previo por escrito. | No apto para incluirlo en una versión distribuida de Caldris sin permiso escrito. |
+| URLhaus / abuse.ch | Datos de URLs usadas para distribuir malware; API, exportaciones y feeds. No es una lista general de phishing. | Los términos vigentes exigen autenticación; el acceso gratuito se limita a fines no lucrativos y hay condiciones comerciales separadas para URLhaus. Los términos también restringen modificar o crear derivados de la plataforma/IP sin consentimiento. | No asumir permiso para empaquetar o redistribuir el dataset. Consultar a abuse.ch/Spamhaus antes de cualquier integración. |
+| Google Safe Browsing v5 | Listas locales de prefijos SHA-256 y consultas de hash para confirmar coincidencias; modos Local List, Real-Time y No-Storage Real-Time. | El uso de Local List no es completamente offline: ante coincidencias locales, el cliente envía prefijos de hash al servicio. El modo OHTTP puede ocultar la IP de Google, pero implica un relay externo. La API está restringida a uso no comercial y exige avisos/atribución específicos. | Buena referencia técnica, pero no adoptar sin resolver primero el alcance de licencia, los avisos requeridos y la política de red. |
+
+La documentación de PhishTank indica que sus bases descargables contienen entradas verificadas y activas, se actualizan cada hora y requieren una clave para descargas automáticas. Su página de términos actual remite al acuerdo de Cisco y etiqueta los términos antiguos como archivados; por tanto, el permiso de uso de los datos no se debe inferir del texto histórico.
+
+OpenPhish no debe confundirse con otros sitios que usan nombres parecidos. La evaluación anterior se refiere a `openphish.com` y sus términos oficiales, que restringen expresamente el uso y la redistribución.
+
+URLhaus se centra en URLs de distribución de malware, no cubre por sí solo todo el phishing. Sus términos actuales diferencian acceso no lucrativo y comercial; no se ha encontrado una autorización clara para empaquetar el conjunto de datos dentro de un navegador redistribuido.
+
+Safe Browsing v5 mejora la privacidad respecto de enviar URLs completas: `hashes.search` transmite prefijos de hashes en lugar de las URLs originales. Aun así, una coincidencia local puede provocar una consulta remota, por lo que no cumple el requisito de comprobación exclusivamente local. El modo OHTTP añade un relay que debe evaluarse como dependencia externa, no como anonimato absoluto.
+
+**Resultado de esta revisión: no hay todavía una fuente aprobada para distribuir con Caldris.** No se añadirá ningún feed, clave API ni consulta remota hasta confirmar por escrito los derechos de uso/redistribución y documentar exactamente los datos transmitidos. Es preferible mantener la protección antiphishing pendiente a introducir una fuente con licencia ambigua o condiciones incompatibles.
+
+Una posible fase posterior podría evaluar un proveedor con licencia explícita para integración en navegadores redistribuidos, o una lista de dominio público/CC0 con procedencia y mantenimiento verificables. También puede evaluarse un importador de listas locales elegidas por el usuario, claramente etiquetadas como listas personales y sin afirmar que constituyen protección completa.
 
 ### 4. Permisos web
 
@@ -85,8 +102,16 @@ Cuando se implemente persistencia:
 
 ## Referencias
 
-- Firefox, protección contra phishing y malware: https://support.mozilla.org/en-US/kb/how-does-phishing-and-malware-protection-work
-- Firefox, datos enviados para protección: https://support.mozilla.org/en-US/kb/how-does-phishing-and-malware-protection-work
+- Firefox, protección contra phishing y malware y datos transmitidos: https://support.mozilla.org/en-US/kb/how-does-phishing-and-malware-protection-work
+- PhishTank, información para desarrolladores y descargas de bases: https://www.phishtank.org/developer_info.php
+- PhishTank, términos actuales y archivo de términos anteriores: https://phishtank.net/terms.php
+- Cisco, términos generales actualmente enlazados por PhishTank: https://www.cisco.com/c/en/us/about/legal/cloud-and-software/end_user_license_agreement.html
+- OpenPhish, feed comunitario y frecuencia: https://www.openphish.com/phishing_feeds.html
+- OpenPhish, términos de uso: https://www.openphish.com/terms.html
+- URLhaus, descripción y términos para proveedores: https://urlhaus.abuse.ch/about
+- abuse.ch, términos de uso vigentes: https://abuse.ch/terms-of-use/
+- Google Safe Browsing v5, visión general, modos y privacidad: https://developers.google.com/safe-browsing/reference
+- Google Safe Browsing v5, Local List Mode: https://developers.google.com/safe-browsing/reference/Local.List.Mode
 - Brave, Safe Browsing y descargas: https://support.brave.app/hc/en-us/articles/15222663599629-Safe-Browsing-in-Brave
 - Brave, política de privacidad del navegador: https://brave.com/privacy/browser/
 - Chromium, sandbox: https://chromium.googlesource.com/chromium/src/+/main/docs/design/sandbox.md
