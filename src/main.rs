@@ -79,9 +79,16 @@ fn main() -> gtk::glib::ExitCode {
         let home_button = gtk::Button::with_label("⌂");
         home_button.set_tooltip_text(Some("Inicio"));
         let back_button = gtk::Button::with_label("←");
+        back_button.set_tooltip_text(Some("Atrás"));
+        back_button.set_sensitive(false);
         let forward_button = gtk::Button::with_label("→");
+        forward_button.set_tooltip_text(Some("Adelante"));
+        forward_button.set_sensitive(false);
         let reload_button = gtk::Button::with_label("↻");
+        reload_button.set_tooltip_text(Some("Recargar"));
+        reload_button.set_sensitive(false);
         let stop_button = gtk::Button::with_label("×");
+        stop_button.set_tooltip_text(Some("Detener"));
         stop_button.set_sensitive(false);
         let history_button = gtk::MenuButton::new();
         history_button.set_label("Historial");
@@ -139,6 +146,9 @@ fn main() -> gtk::glib::ExitCode {
         let home_address = address_bar.clone();
         let home_status = status_label.clone();
         let home_view = web_view.clone();
+        let back_button_for_home = back_button.clone();
+        let forward_button_for_home = forward_button.clone();
+        let reload_button_for_home = reload_button.clone();
         home_button.connect_clicked(move |_| {
             if home_view.is_loading() {
                 cancelled_for_home.set(true);
@@ -148,6 +158,9 @@ fn main() -> gtk::glib::ExitCode {
             home_address.set_text("");
             home_address.grab_focus();
             home_status.set_text("Página de inicio");
+            back_button_for_home.set_sensitive(false);
+            forward_button_for_home.set_sensitive(false);
+            reload_button_for_home.set_sensitive(false);
         });
 
         let back_view = web_view.clone();
@@ -200,6 +213,7 @@ fn main() -> gtk::glib::ExitCode {
         let address_entry = address_bar.clone();
         let back_control = back_button.clone();
         let forward_control = forward_button.clone();
+        let reload_control = reload_button.clone();
         let stop_control = stop_button.clone();
         let history_for_signal = visit_history.clone();
         let history_list_for_signal = history_list.clone();
@@ -273,9 +287,11 @@ fn main() -> gtk::glib::ExitCode {
                 }
             }
 
-            back_control.set_sensitive(view.can_go_back());
-            forward_control.set_sensitive(view.can_go_forward());
-            stop_control.set_sensitive(view.is_loading());
+            let showing_web = stack_for_load.visible_child_name().as_deref() == Some("web");
+            back_control.set_sensitive(showing_web && view.can_go_back());
+            forward_control.set_sensitive(showing_web && view.can_go_forward());
+            reload_control.set_sensitive(showing_web && view.uri().is_some());
+            stop_control.set_sensitive(showing_web && view.is_loading());
         });
 
         layout.append(&toolbar);
