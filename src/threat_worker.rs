@@ -26,7 +26,7 @@ pub enum RefreshWorkerResult {
 pub fn load_cache_async(
     snapshot_path: PathBuf,
     state_path: PathBuf,
-) -> Receiver<CacheWorkerResult> {
+) -> Result<Receiver<CacheWorkerResult>, String> {
     let (sender, receiver) = mpsc::channel();
     thread::Builder::new()
         .name("caldris-threat-cache".to_string())
@@ -36,8 +36,8 @@ pub fn load_cache_async(
                 .unwrap_or_else(CacheWorkerResult::Unavailable);
             let _ = sender.send(result);
         })
-        .expect("failed to start threat cache worker");
-    receiver
+        .map_err(|error| format!("No se pudo iniciar el trabajador de caché: {error}"))?;
+    Ok(receiver)
 }
 
 /// Download, verify, install and persist a new Primary snapshot on a worker.
@@ -48,7 +48,7 @@ pub fn load_cache_async(
 pub fn refresh_async(
     snapshot_path: PathBuf,
     state_path: PathBuf,
-) -> Receiver<RefreshWorkerResult> {
+) -> Result<Receiver<RefreshWorkerResult>, String> {
     let (sender, receiver) = mpsc::channel();
     thread::Builder::new()
         .name("caldris-threat-update".to_string())
@@ -62,6 +62,6 @@ pub fn refresh_async(
                 .unwrap_or_else(RefreshWorkerResult::Failed);
             let _ = sender.send(result);
         })
-        .expect("failed to start threat update worker");
-    receiver
+        .map_err(|error| format!("No se pudo iniciar el trabajador de actualización: {error}"))?;
+    Ok(receiver)
 }
