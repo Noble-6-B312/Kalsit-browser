@@ -7,6 +7,10 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Startup | Launch on Debian 13 / KDE / Wayland | Window opens without crash |
 | Navigation | Load HTTP and HTTPS pages | Page loads; certificate errors remain visible |
 | Redirects | Follow ordinary redirects | Final destination loads |
+| Load state | Start a page load, receive content, and finish | Status label moves through loading/receiving/ready states |
+| Load failure | Request an unreachable test host | Failure URI and error are shown; browser window remains usable |
+| Redirect UI | Load a controlled redirect | Address bar follows the committed/final URI |
+| Address validation | Enter unsupported scheme and embedded credentials | Navigation is rejected and address field indicates an error |
 | JavaScript | Exercise a modern JS-heavy site | Core interactions work |
 | Authentication | Sign in to a test account on a supported site | Login and session flow complete |
 | Media | Play HTML5 audio and video | Playback and controls work |
