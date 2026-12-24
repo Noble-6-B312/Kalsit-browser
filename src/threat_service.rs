@@ -74,18 +74,25 @@ pub fn start_threat_service_async(
 
             match refresh_versioned_snapshot(&snapshot_path, &state_path) {
                 Ok(report) => {
-                    let cache = load_cached_snapshot(&snapshot_path, &state_path).ok();
+                    let (cache, verified_cache_error) =
+                        match load_cached_snapshot(&snapshot_path, &state_path) {
+                            Ok(cache) => (Some(cache), None),
+                            Err(error) => (None, Some(error)),
+                        };
                     let update = if cache.is_some() {
                         ThreatUpdateStatus::Updated(report)
                     } else {
-                        ThreatUpdateStatus::Failed(
-                            "La actualización terminó, pero no se pudo volver a verificar la caché instalada".to_string()
-                        )
+                        ThreatUpdateStatus::Failed(format!(
+                            "La actualización terminó, pero no se pudo volver a verificar la caché instalada: {}",
+                            verified_cache_error.as_deref().unwrap_or("error desconocido"),
+                        ))
                     };
                     let _ = sender.send(ThreatServiceResult {
                         cache,
                         update,
-                        cache_error,
+                        // An old cache-load error is no longer relevant after a
+                        // successful update and successful verification.
+                        cache_error: verified_cache_error,
                     });
                 }
                 Err(error) => {
