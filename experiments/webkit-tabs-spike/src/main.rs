@@ -46,18 +46,25 @@ impl WeakControls {
         reload: &gtk::Button,
         stop: &gtk::Button,
     ) -> Self {
-        let weak = |widget: &dyn gtk::glib::object::IsA<gtk::glib::Object>| {
-            let reference = gtk::glib::WeakRef::new();
-            reference.set(Some(widget));
-            reference
-        };
+        let address_ref = gtk::glib::WeakRef::new();
+        address_ref.set(Some(address));
+        let status_ref = gtk::glib::WeakRef::new();
+        status_ref.set(Some(status));
+        let back_ref = gtk::glib::WeakRef::new();
+        back_ref.set(Some(back));
+        let forward_ref = gtk::glib::WeakRef::new();
+        forward_ref.set(Some(forward));
+        let reload_ref = gtk::glib::WeakRef::new();
+        reload_ref.set(Some(reload));
+        let stop_ref = gtk::glib::WeakRef::new();
+        stop_ref.set(Some(stop));
         Self {
-            address: weak(address).downcast().expect("Entry weak reference type"),
-            status: weak(status).downcast().expect("Label weak reference type"),
-            back: weak(back).downcast().expect("Button weak reference type"),
-            forward: weak(forward).downcast().expect("Button weak reference type"),
-            reload: weak(reload).downcast().expect("Button weak reference type"),
-            stop: weak(stop).downcast().expect("Button weak reference type"),
+            address: address_ref,
+            status: status_ref,
+            back: back_ref,
+            forward: forward_ref,
+            reload: reload_ref,
+            stop: stop_ref,
         }
     }
 }
