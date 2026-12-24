@@ -429,16 +429,19 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                         }
                     }
                 }
-                if let Some(name) = name_for_finish.upgrade() {
-                    let filename = destination.as_ref()
-                        .and_then(|path| path.file_name())
-                        .and_then(|name| name.to_str())
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| "Descarga".to_string());
-                    let bytes = download.received_data_length();
-                    remember_download(&history_for_finish, filename.clone(), bytes);
-                    name.set_text(&format!("{filename} — Completada"));
-
+                if let Some(path) = destination.as_ref().filter(|path| path.is_file()) {
+                    if let Some(filename) = path.file_name().and_then(|name| name.to_str()) {
+                        remember_download(
+                            &history_for_finish,
+                            filename.to_string(),
+                            download.received_data_length(),
+                        );
+                        if let Some(name) = name_for_finish.upgrade() {
+                            name.set_text(&format!("{filename} — Completada"));
+                        }
+                    }
+                } else if let Some(name) = name_for_finish.upgrade() {
+                    name.set_text("Descarga completada, pero no se pudo localizar el archivo");
                 }
                 if let Some(progress) = progress_for_finish.upgrade() {
                     progress.set_fraction(1.0);
