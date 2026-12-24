@@ -1,6 +1,6 @@
 # WebKitGTK 6.0: modelo de sesiones para pestañas
 
-Estado: modelo de arquitectura documentado y primer spike de integración escrito con las bindings Rust `webkit6 0.6.1`. El código todavía no está compilado ni probado en ejecución.
+Estado: modelo de arquitectura documentado y spike de integración escrito con las bindings Rust `webkit6 0.6.1`. El código todavía no está compilado ni probado en ejecución.
 
 ## Cambio de API que condiciona el diseño
 
@@ -12,8 +12,6 @@ WebKitGTK 6.0 trasladó la gestión de red desde las APIs antiguas de `WebContex
 - Varias `WebView` pueden compartir el mismo objeto `NetworkSession`.
 - La sesión se asigna a la vista durante su construcción; en las bindings Rust actuales se expone el constructor builder de `WebView` y su propiedad `network_session`.
 - La señal `download-started` se escucha en `NetworkSession`, no en `WebContext`.
-
-No se debe aplicar a WebKitGTK 6.0 un diseño basado en constructores o señales eliminados de versiones anteriores.
 
 ## Política propuesta para Caldris
 
@@ -53,37 +51,34 @@ Caldris debe tratar cada WebView como identidad de pestaña y dejar que WebKit a
 
 Cada señal de una WebView debe actualizar primero el estado de su propia pestaña. Solo después puede reflejarse en la barra compartida si esa pestaña sigue seleccionada.
 
-La selección activa es la única fuente para:
-- Dirección visible.
-- Título de la pestaña.
-- Atrás / adelante.
-- Recargar / detener.
-- Estado de carga y errores.
+La selección activa es la única fuente para dirección, título, atrás/adelante, recargar/detener y estado de carga/error. Los eventos de pestañas en segundo plano pueden actualizar su propio estado, pero nunca sobrescribir los controles compartidos.
 
-Los eventos de pestañas en segundo plano pueden actualizar su propio título, URI o estado, pero nunca deben sobrescribir la barra de dirección, botones o estado de la pestaña activa.
+Los callbacks no deben formar ciclos de referencias fuertes entre ventana, controles, notebook, páginas y WebViews. En particular, una señal de una WebView no debe capturar referencias fuertes a controles que viven dentro de la misma ventana. Usar referencias débiles y comprobar su disponibilidad antes de actualizar la interfaz.
 
-Los callbacks deben quedar invalidados o desconectados al destruir la pestaña. La mera comprobación de que una WebView sigue viva no basta: también hay que verificar que su página continúa asociada al controlador y que sigue seleccionada antes de tocar controles compartidos.
+## Terminación inesperada del proceso web
+
+WebKit emite `WebView::web-process-terminated` cuando el proceso web asociado termina anormalmente y entrega una razón. La binding Rust `webkit6 0.6.1` expone `connect_web_process_terminated` y el enum no exhaustivo `WebProcessTerminationReason`.
+
+Política para el prototipo:
+- Registrar la terminación en el estado de la pestaña afectada.
+- Si está seleccionada, mostrar el motivo y ofrecer recarga manual.
+- No recargar automáticamente: la página puede contener formularios o estado no recuperable.
+- No cerrar la pestaña ni borrar su URI.
+- Limpiar el aviso cuando el usuario inicie una navegación o recarga.
+
+La recuperación automática, restauración de formularios y límites de reintentos requieren diseño y pruebas separados. No forman parte del spike.
 
 ## Spike de integración WebKit
 
-Existe ahora `experiments/webkit-tabs-spike/`, aislado del Cargo principal. Su código:
+Existe `experiments/webkit-tabs-spike/`, aislado del Cargo principal. Usa una sesión persistente explícita compartida por sus WebViews, una WebView por pestaña y una página inicial HTML local. Incluye navegación HTTP/HTTPS básica, controles sincronizados desde la pestaña activa, cierre/reordenamiento y reemplazo de la última pestaña.
 
-- Crea una `NetworkSession::new(None, None)` persistente por ventana de prueba.
-- Construye cada WebView con esa misma sesión.
-- Crea una WebView independiente por pestaña.
-- Usa una página inicial HTML local para evitar solicitudes de red automáticas.
-- Mantiene la relación pestaña/WebView en un registro propio.
-- Sincroniza dirección y controles desde la vista seleccionada.
-- Ignora para la barra compartida los eventos de carga de pestañas inactivas.
-- Incluye atrás, adelante, recargar, detener, nueva pestaña, cierre y reemplazo de la última pestaña.
+El spike ahora usa referencias débiles para los controles compartidos en callbacks de WebView y registra terminaciones del proceso web por pestaña. No hace recarga automática.
 
-La sesión usa directorios predeterminados de WebKit solo para este experimento. No es todavía la política de almacenamiento de producción: las rutas XDG y la separación de perfiles siguen pendientes. La barra de dirección del spike acepta direcciones HTTP/HTTPS, no búsquedas.
-
-El spike es revisión estática, no una prueba de compilación ni de ejecución. Aún deben validarse cambios rápidos de pestaña durante carga, cierre mientras navega, reordenamiento, restauración del estado visible y comportamiento en KDE.
+La sesión usa directorios predeterminados de WebKit solo para este experimento. No es todavía la política de almacenamiento de producción: las rutas XDG y la separación de perfiles siguen pendientes. Tampoco incluye búsqueda, historial, descargas, ventanas emergentes, modo privado, restauración de sesión ni política de permisos.
 
 ## Política para nuevas ventanas y enlaces
 
-La integración no debe ignorar silenciosamente solicitudes `target=_blank` o de nueva ventana. Antes de habilitarlas, definir y probar una política que cree una pestaña adjunta al controlador y devuelva la WebView esperada por WebKit. No crear una WebView huérfana ni cargar una vista que nunca se inserta en la interfaz.
+No ignorar silenciosamente solicitudes `target=_blank` o de nueva ventana. Antes de habilitarlas, definir y probar una política que cree una pestaña adjunta al controlador y devuelva la WebView esperada por WebKit. No crear una WebView huérfana.
 
 ## Fuentes primarias consultadas
 
