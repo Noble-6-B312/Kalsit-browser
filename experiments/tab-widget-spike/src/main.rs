@@ -72,6 +72,9 @@ fn main() {
 
         let next_number = Rc::new(Cell::new(1_u32));
         make_page(&view, 1);
+        if let Some(page) = view.selected_page() {
+            title.set_text(&format!("Pestaña seleccionada: {}", page.title()));
+        }
 
         {
             let view = view.clone();
