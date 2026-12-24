@@ -4,7 +4,7 @@ use webkit6::gtk::prelude::*;
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_PAGE: &str = "https://example.com";
 
-fn main() {
+fn main() -> gtk::glib::ExitCode {
     let app = gtk::Application::builder()
         .application_id(APP_ID)
         .build();
