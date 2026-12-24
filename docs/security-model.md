@@ -221,5 +221,8 @@ La API actual documenta `/v1/feeds` como un objeto `lists.primary.files.json` co
 - El trabajo de disco, parsing y red se ejecuta en hilos dedicados; el módulo no recibe ni manipula objetos GTK.
 - La interfaz podrá consultar los receptores desde el bucle principal sin bloquearlo. La integración del sondeo, indicadores visuales y política de inicio todavía no está hecha.
 - Los fallos al crear un hilo se devuelven como errores; los resultados del trabajo se envían por canal y el receptor puede cerrarse sin provocar un panic.
-- La actualización instala el snapshot antes de escribir el sidecar. Si la escritura del estado falla después de instalar el nuevo snapshot, el par puede quedar inconsistente y la siguiente carga lo rechazará de forma cerrada. La recuperación transaccional de ambos archivos queda como trabajo pendiente antes de activar actualizaciones automáticas.
+- La actualización descarga primero a un archivo temporal y luego conserva snapshots inmutables con nombre derivado de SHA-256. El sidecar versionado apunta al snapshot activo y se sustituye atómicamente solo después de verificar y sincronizar el nuevo archivo.
+- Un fallo antes de cambiar el sidecar deja la versión anterior referenciada y usable; puede quedar un snapshot huérfano, que no se usa. Un bloqueo exclusivo evita dos actualizaciones simultáneas sobre el mismo perfil.
+- El esquema de estado v2 guarda el nombre del snapshot; el cargador mantiene compatibilidad con estados v1 que usan el archivo fijo anterior.
+- La limpieza de snapshots antiguos queda pospuesta: primero se prioriza conservar recuperación segura y evitar borrar una versión todavía referenciada.
 - No hay temporizador, actualización automática en segundo plano ni bloqueo de navegación conectado todavía.
