@@ -47,12 +47,17 @@ impl BrowserController {
             (tab.web_view.clone(), tab.stack.clone(), is_empty_start)
         });
 
-        let view = if reuse_start_tab {
-            if let Some((view, stack, true)) = current {
-                stack.set_visible_child_name("web");
-                view
-            } else {
-                let (view, _) = append_tab(
+        let reusable = if reuse_start_tab {
+            current.filter(|(_, _, is_empty_start)| *is_empty_start)
+        } else {
+            None
+        };
+
+        let view = if let Some((view, stack, _)) = reusable {
+            stack.set_visible_child_name("web");
+            view
+        } else {
+            let (view, _) = append_tab(
                 &self.notebook, &self.tabs, &self.session,
                 &self.active_id, &self.next_id, &self.controls,
                 Some(&self.history), &self.history_list, None, false,
