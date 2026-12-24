@@ -404,7 +404,8 @@ fn add_search_provider_option(
         }
 
         settings_for_click.borrow_mut().search_provider = provider_for_click.clone();
-        if let Err(error) = settings_for_click.borrow().save() {
+        let save_result = { settings_for_click.borrow().save() };
+        if let Err(error) = save_result {
             *settings_for_click.borrow_mut() = previous;
             status.set_text(&format!("No se pudo guardar el buscador: {error}"));
             return;
