@@ -145,9 +145,12 @@ La política actual permanece por solicitud: mostrar un diálogo para capacidade
 
 Hay dos señales distintas en WebKitGTK:
 - `permission-request`: petición real de una capacidad. El objeto genérico permite `allow`/`deny`, pero no proporciona un origen universal del frame iniciador.
+- Hay tipos especializados con información adicional. Por ejemplo, `XRPermissionRequest` expone `security_origin()`; en cambio, las APIs Rust consultadas de `GeolocationPermissionRequest` y `UserMediaPermissionRequest` no exponen ese dato. No extrapolar la capacidad de un subtipo a todos los demás.
 - `query-permission-state`: consulta de la Permissions API. En `webkit6 0.6.1`, `PermissionStateQuery::name()` y `security_origin()` identifican el permiso consultado y su origen de seguridad; `finish()` responde `Granted`, `Denied` o `Prompt`.
 
-La segunda señal no revela automáticamente el origen de una solicitud recibida por la primera. No usar el origen de la página principal como sustituto del frame solicitante. No crear concesiones persistentes hasta poder asociar cada tipo de solicitud a un origen confiable.
+La segunda señal no revela automáticamente el origen de una solicitud recibida por la primera. No presentar el origen de la página principal como si fuera el frame solicitante. No crear concesiones persistentes hasta poder asociar cada tipo de solicitud a un origen confiable.
+
+El diálogo actual muestra el origen de la pestaña como contexto, no como identidad probada del solicitante. Aclara que el frame iniciador podría ser contenido incrustado y usa **No** como respuesta predeterminada. Esto reduce la posibilidad de confundir el origen principal con el origen que pidió el permiso, pero no sustituye una atribución exacta por solicitud. Las concesiones siguen siendo temporales y no se guardan.
 
 Cuando se implemente persistencia:
 - Clave de decisión: origen serializado exacto + capacidad concreta, no solo dominio registrable.
