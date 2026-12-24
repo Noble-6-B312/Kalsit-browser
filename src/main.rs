@@ -162,7 +162,7 @@ fn attach_permission_policy(web_view: &webkit6::WebView) {
             .buttons(gtk::ButtonsType::YesNo)
             .text("Solicitud de permiso")
             .secondary_text(format!(
-                "{origin} solicita permiso para {permission}. ¿Quieres permitirlo?"
+                "Solicitud recibida en esta pestaña. Página principal: {origin}. Permiso solicitado: {permission}. ¿Quieres permitirlo?"
             ))
             .modal(true)
             .build();
