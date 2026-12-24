@@ -32,6 +32,10 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Cosmetic scope | Apply a cosmetic rule on the main page and a nested frame | Only the intended document/frame is modified |
 | Site bypass | Append a domain-scoped `ignore-previous-rules` rule for one fixture origin | Protection is bypassed only for that origin and does not disable other sites; if this cannot be proven, per-site bypass design is revised |
 | Atomic replacement | Compile a valid replacement while an old filter is active, then simulate compilation failure | Old filter remains active unless replacement compilation succeeds |
+| Manager filter removal | Add and remove a filter from a manager while a controlled page issues requests | Record behavior for in-flight requests, subsequent requests, and next navigation; no timing is assumed |
+| Multiple manager filters | Attach two deliberately conflicting test filters | Establish whether composition/order is defined; production continues to use one combined filter until proven |
+| Existing WebView update | Replace the filter on a manager already used by a live WebView | Determine whether current documents and future requests change; if ambiguous, require controlled reload/recreation |
+| Shared filter object | Reuse one loaded filter across two managers and WebViews | Both views behave consistently without sharing mutable browser state |
 | Versioned identifiers | Save a candidate using a fresh generation identifier while the active generation remains stored | Candidate compilation does not overwrite the active generation |
 | Candidate verification | Save and then load a candidate filter before activation | Candidate is activated only after load succeeds |
 | Crash recovery | Simulate restart with old manifest, new orphan candidate, and missing active generation | Startup selects only the manifest generation or known-good fallback; orphan is ignored |
