@@ -26,10 +26,45 @@ pub fn create_persistent_session() -> Result<NetworkSession, String> {
 }
 
 fn prepare_directory(path: &Path) -> Result<(), String> {
-    fs::create_dir_all(path).map_err(|error| {
-        format!("No se pudo preparar {}: {error}", path.display())
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => validate_profile_directory(path, &metadata)?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir_all(path).map_err(|error| {
+                format!("No se pudo preparar {}: {error}", path.display())
+            })?;
+        }
+        Err(error) => {
+            return Err(format!(
+                "No se pudo inspeccionar el directorio {}: {error}",
+                path.display()
+            ));
+        }
+    }
+
+    let metadata = fs::symlink_metadata(path).map_err(|error| {
+        format!("No se pudo verificar el directorio {}: {error}", path.display())
     })?;
+    validate_profile_directory(path, &metadata)?;
     set_private_directory_permissions(path)
+}
+
+fn validate_profile_directory(
+    path: &Path,
+    metadata: &fs::Metadata,
+) -> Result<(), String> {
+    if metadata.file_type().is_symlink() {
+        return Err(format!(
+            "Se rechazó un enlace simbólico en el directorio del perfil: {}",
+            path.display()
+        ));
+    }
+    if !metadata.is_dir() {
+        return Err(format!(
+            "La ruta del perfil existe, pero no es un directorio: {}",
+            path.display()
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(unix)]
@@ -63,4 +98,56 @@ pub fn threat_cache_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), 
         directory.join("primary.json"),
         directory.join("state.json"),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static TEST_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+    fn temporary_directory() -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "caldris-profile-test-{}-{}",
+            std::process::id(),
+            TEST_SEQUENCE.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&path).expect("temporary directory created");
+        path
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlink_profile_directory_without_changing_target_permissions() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+
+        let root = temporary_directory();
+        let target = root.join("target");
+        let link = root.join("profile");
+        fs::create_dir(&target).expect("target directory created");
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o755))
+            .expect("target permissions set");
+        symlink(&target, &link).expect("profile symlink created");
+
+        let result = prepare_directory(&link);
+
+        assert!(result.is_err());
+        assert_eq!(
+            fs::metadata(&target).expect("target metadata").permissions().mode() & 0o777,
+            0o755
+        );
+        fs::remove_dir_all(root).expect("temporary directory removed");
+    }
+
+    #[test]
+    fn rejects_file_instead_of_profile_directory() {
+        let root = temporary_directory();
+        let file = root.join("profile");
+        fs::write(&file, b"not a directory").expect("file created");
+
+        assert!(prepare_directory(&file).is_err());
+
+        fs::remove_dir_all(root).expect("temporary directory removed");
+    }
 }
