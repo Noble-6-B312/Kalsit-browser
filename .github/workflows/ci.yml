@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     container: debian:trixie
     steps:
+      - name: Check out source
+        uses: actions/checkout@v4
       - name: Install system dependencies
         run: |
           apt-get update
@@ -21,11 +23,12 @@ jobs:
             build-essential \
             ca-certificates \
             cargo \
-            clippy \
+            rust-clippy \
             git \
             libgtk-4-dev \
             libwebkitgtk-6.0-dev \
             pkg-config \
+            rustc \
             rustfmt
       - name: Check formatting
         run: cargo fmt --all -- --check
