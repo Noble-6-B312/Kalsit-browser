@@ -24,6 +24,16 @@ fn refresh_history_list(
     }
 
     let entries = history.borrow().entries().to_vec();
+    let clear_button = gtk::Button::with_label("Clear recent");
+    clear_button.set_sensitive(!entries.is_empty());
+    let history_to_clear = history.clone();
+    let list_to_refresh = container.clone();
+    let view_to_refresh = web_view.clone();
+    clear_button.connect_clicked(move |_| {
+        history_to_clear.borrow_mut().clear();
+        refresh_history_list(&list_to_refresh, &history_to_clear, &view_to_refresh);
+    });
+    container.append(&clear_button);
     if entries.is_empty() {
         container.append(&gtk::Label::new(Some("No recent pages")));
         return;
