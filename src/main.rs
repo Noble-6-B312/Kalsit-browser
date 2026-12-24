@@ -246,14 +246,18 @@ fn main() -> gtk::glib::ExitCode {
                 }
                 LoadEvent::Finished => {
                     stop_control.set_sensitive(false);
-                    if !load_failed.get() {
+                    if stack_for_load.visible_child_name().as_deref() == Some("web")
+                        && !load_failed.get()
+                    {
                         status_label.set_text("Listo");
                     }
                 }
                 _ => {}
             }
 
-            if matches!(event, LoadEvent::Redirected | LoadEvent::Committed | LoadEvent::Finished) {
+            if stack_for_load.visible_child_name().as_deref() == Some("web")
+                && matches!(event, LoadEvent::Redirected | LoadEvent::Committed | LoadEvent::Finished)
+            {
                 if let Some(uri) = view.uri() {
                     address_entry.set_text(uri.as_str());
                     address_entry.remove_css_class("error");
