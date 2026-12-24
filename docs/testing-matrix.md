@@ -25,6 +25,11 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Conversion | Convert a small known ABP list with adblock-rust | JSON is valid; converted rule count and successful source-line count are recorded |
 | Conversion coverage | Include unsupported scriptlet, redirect, CSP, and removeparam rules | Unsupported behavior is documented; it is not reported as active |
 | WebKit bridge | Import converted JSON into WebKit's filter store | Filter compiles and can be attached to a WebView |
+| Web-process extension | Load a minimal extension and receive a test request | Extension initializes in the web process and observes the request |
+| Request cancellation | Cancel one controlled third-party request in `send-request` | Only the matching request is cancelled; top-level page remains usable |
+| Request exceptions | Apply an exception rule to the same controlled request | Request is allowed when the exception should win |
+| Redirect context | Follow a controlled redirect chain | Redirect matching uses the new URL and previous response context correctly |
+| Request context | Test top-level, iframe, script, image, and fetch requests | Resource type and party context are classified correctly |
 | Network rules | Block a known third-party test resource | Resource is blocked without blocking the top-level page |
 | Exceptions | Add a matching allow/exception rule | Exception wins according to the filter semantics |
 | Cosmetic rules | Hide a known test element | Only the intended element is hidden |
