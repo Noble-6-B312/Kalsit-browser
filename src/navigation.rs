@@ -1,6 +1,48 @@
 use std::fmt;
 use url::Url;
 
+const QUERY_PLACEHOLDER: &str = "CALDRIS_QUERY_PLACEHOLDER_7F3A";
+
+/// A search provider whose template has one %s query-value placeholder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SearchProvider {
+    pub id: String,
+    pub name: String,
+    pub template: String,
+}
+
+impl SearchProvider {
+    pub fn new(id: impl Into<String>, name: impl Into<String>, template: impl Into<String>) -> Self {
+        Self { id: id.into(), name: name.into(), template: template.into() }
+    }
+
+    pub fn duckduckgo() -> Self {
+        Self::new("duckduckgo", "DuckDuckGo", "https://duckduckgo.com/?q=%s")
+    }
+
+    pub fn build_search_url(&self, query: &str) -> Result<Url, AddressError> {
+        if self.id.trim().is_empty() || self.name.trim().is_empty() || self.template.matches("%s").count() != 1 {
+            return Err(AddressError::InvalidSearchProvider);
+        }
+        let expanded = self.template.replace("%s", QUERY_PLACEHOLDER);
+        let mut url = Url::parse(&expanded).map_err(|_| AddressError::InvalidSearchProvider)?;
+        if url.scheme() != "https" || url.host_str().is_none() || !url.username().is_empty() || url.password().is_some() {
+            return Err(AddressError::InvalidSearchProvider);
+        }
+        let pairs: Vec<(String, String)> = url.query_pairs().map(|(key, value)| (key.into_owned(), value.into_owned())).collect();
+        if pairs.iter().filter(|(_, value)| value == QUERY_PLACEHOLDER).count() != 1 {
+            return Err(AddressError::InvalidSearchProvider);
+        }
+        url.set_query(None);
+        {
+            let mut query_pairs = url.query_pairs_mut();
+            for (key, value) in pairs {
+                query_pairs.append_pair(&key, if value == QUERY_PLACEHOLDER { query } else { &value });
+            }
+        }
+        Ok(url)
+    }
+}
 /// The destination selected from the address bar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NavigationTarget {
@@ -15,6 +57,7 @@ pub enum AddressError {
     Invalid,
     UnsupportedScheme,
     EmbeddedCredentials,
+    InvalidSearchProvider,
 }
 
 impl fmt::Display for AddressError {
@@ -28,39 +71,28 @@ impl fmt::Display for AddressError {
             Self::EmbeddedCredentials => {
                 f.write_str("Addresses containing embedded usernames or passwords are blocked.")
             }
+            Self::InvalidSearchProvider => f.write_str("The search provider configuration is not valid."),
         }
     }
 }
 
 impl std::error::Error for AddressError {}
 
-/// Resolve address-bar input to either a web address or a DuckDuckGo search.
-///
-/// Explicit schemes are never silently converted into searches: unsupported
-/// schemes remain errors. Bare dotted hosts, localhost, and IP addresses are
-/// treated as HTTPS addresses; ordinary words and phrases become searches.
+/// Resolve input using the initial DuckDuckGo provider.
 pub fn resolve_input(input: &str) -> Result<NavigationTarget, AddressError> {
+    resolve_input_with_provider(input, &SearchProvider::duckduckgo())
+}
+
+/// Classify address-bar input independently from search-provider selection.
+pub fn resolve_input_with_provider(input: &str, provider: &SearchProvider) -> Result<NavigationTarget, AddressError> {
     let input = input.trim();
-    if input.is_empty() {
-        return Err(AddressError::Empty);
-    }
-
-    if input == "about:blank" {
+    if input.is_empty() { return Err(AddressError::Empty); }
+    if input == "about:blank" || input.contains("://") {
         return normalize_address(input).map(NavigationTarget::Url);
     }
-
-    if input.contains("://") {
-        return normalize_address(input).map(NavigationTarget::Url);
-    }
-
-    // Whitespace makes this a search phrase, even when it contains punctuation
-    // such as a colon ("site: example.com", for instance).
     if input.chars().any(char::is_whitespace) {
-        return build_search_url(input).map(NavigationTarget::Search);
+        return provider.build_search_url(input).map(NavigationTarget::Search);
     }
-
-    // A colon followed by a non-numeric suffix is likely an explicit scheme
-    // (for example, javascript: or ftp:), not a hostname and port.
     if let Some((prefix, suffix)) = input.split_once(':') {
         let is_host_port = !prefix.is_empty()
             && suffix.chars().next().is_some_and(|ch| ch.is_ascii_digit())
@@ -69,29 +101,17 @@ pub fn resolve_input(input: &str) -> Result<NavigationTarget, AddressError> {
             return Err(AddressError::UnsupportedScheme);
         }
     }
-
     let candidate = format!("https://{input}");
     let parsed = Url::parse(&candidate).map_err(|_| AddressError::Invalid)?;
     let host = parsed.host_str().ok_or(AddressError::Invalid)?;
     let is_ip = host.parse::<std::net::IpAddr>().is_ok();
-    let looks_like_host = is_ip
-        || host.eq_ignore_ascii_case("localhost")
-        || host.contains('.');
-
+    let looks_like_host = is_ip || host.eq_ignore_ascii_case("localhost") || host.contains('.');
     if looks_like_host {
         normalize_address(&candidate).map(NavigationTarget::Url)
     } else {
-        build_search_url(input).map(NavigationTarget::Search)
+        provider.build_search_url(input).map(NavigationTarget::Search)
     }
 }
-
-/// Build a search URL using structured query encoding, never string concatenation.
-fn build_search_url(query: &str) -> Result<Url, AddressError> {
-    let mut url = Url::parse("https://duckduckgo.com/").map_err(|_| AddressError::Invalid)?;
-    url.query_pairs_mut().append_pair("q", query);
-    Ok(url)
-}
-
 /// Normalize a web address without performing a network request.
 ///
 /// Bare hostnames are treated as HTTPS. Only HTTP(S) and about:blank are
@@ -190,6 +210,30 @@ mod tests {
             url.query_pairs().find(|(key, _)| key == "q").unwrap().1,
             "site: example.com"
         );
+    }
+
+    #[test]
+    fn custom_provider_encodes_search_terms_and_preserves_other_parameters() {
+        let provider = SearchProvider::new("google", "Google", "https://www.google.com/search?q=%s&source=caldris");
+        let NavigationTarget::Search(url) = resolve_input_with_provider("cats & dogs + tea", &provider).unwrap() else { panic!("expected search"); };
+        let pairs: Vec<_> = url.query_pairs().collect();
+        assert!(pairs.contains(&("q".into(), "cats & dogs + tea".into())));
+        assert!(pairs.contains(&("source".into(), "caldris".into())));
+    }
+
+    #[test]
+    fn invalid_search_provider_templates_are_rejected() {
+        for template in ["http://search.example/?q=%s", "https://user:pass@search.example/?q=%s", "https://search.example/?q=%s&x=%s", "https://search.example/path/%s", "not a URL %s"] {
+            let provider = SearchProvider::new("custom", "Custom", template);
+            assert_eq!(provider.build_search_url("test"), Err(AddressError::InvalidSearchProvider));
+        }
+    }
+
+    #[test]
+    fn custom_provider_does_not_intercept_web_addresses() {
+        let provider = SearchProvider::new("custom", "Custom", "https://search.example/?q=%s");
+        let target = resolve_input_with_provider("https://example.com/path", &provider).unwrap();
+        assert!(matches!(target, NavigationTarget::Url(_)));
     }
 
     #[test]
