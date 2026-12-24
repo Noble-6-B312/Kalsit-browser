@@ -148,7 +148,7 @@ fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
     if let Some(id) = removed_id { tabs.borrow_mut().remove(&id); }
 
     if notebook.n_pages() == 0 {
-        append_tab(notebook, tabs, session, active_id, next_id, controls, Some(history), history_list);
+        append_tab(notebook, tabs, session, active_id, next_id, controls, Some(history), history_list, None, false);
     } else if let Some(index) = notebook.current_page() {
         if let Some(current) = notebook.nth_page(Some(index)) {
             let selected = tabs.borrow().iter()
@@ -163,11 +163,17 @@ fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
 
 fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkSession,
               active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
-              history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box) {
+              history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box,
+              related_source: Option<&webkit6::WebView>, defer_presentation: bool)
+              -> webkit6::WebView {
     let id = next_id.get();
     next_id.set(id.saturating_add(1));
 
-    let web_view = webkit6::WebView::builder().network_session(session).build();
+    let web_view = if let Some(source) = related_source {
+        webkit6::WebView::builder().related_view(source).build()
+    } else {
+        webkit6::WebView::builder().network_session(session).build()
+    };
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     let start = gtk::Box::new(gtk::Orientation::Vertical, 12);
@@ -205,8 +211,12 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     });
     notebook.append_page(&page, Some(&tab_label));
     notebook.set_tab_reorderable(&page, true);
-    if let Some(index) = notebook.page_num(&page) { notebook.set_current_page(Some(index)); }
-    active_id.set(id);
+    if defer_presentation {
+        page.set_visible(false);
+    } else {
+        if let Some(index) = notebook.page_num(&page) { notebook.set_current_page(Some(index)); }
+        active_id.set(id);
+    }
 
     let weak_tabs = Rc::downgrade(tabs);
     let active = Rc::clone(active_id);
@@ -318,7 +328,54 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         }
     });
 
+    // A page may request a related browsing context via target=_blank/window.open().
+    let weak_notebook_for_create = notebook.downgrade();
+    let weak_tabs_for_create = Rc::downgrade(tabs);
+    let session_for_create = session.clone();
+    let active_for_create = Rc::clone(active_id);
+    let next_for_create = Rc::clone(next_id);
+    let controls_for_create = controls.clone();
+    let history_for_create = history.cloned();
+    let history_list_for_create = history_list.downgrade();
+    web_view.connect_create(move |source_view, _navigation_action| {
+        let (Some(notebook), Some(tabs), Some(history), Some(history_list)) = (
+            weak_notebook_for_create.upgrade(),
+            weak_tabs_for_create.upgrade(),
+            history_for_create.as_ref(),
+            history_list_for_create.upgrade(),
+        ) else {
+            return None;
+        };
+
+        let popup = append_tab(
+            &notebook, &tabs, &session_for_create,
+            &active_for_create, &next_for_create, &controls_for_create,
+            Some(history), &history_list, Some(source_view), true,
+        );
+
+        let weak_page = {
+            let tabs = tabs.borrow();
+            tabs.values().find(|tab| tab.web_view == popup).map(|tab| tab.page.downgrade())
+        };
+        let weak_notebook = notebook.downgrade();
+        if let Some(weak_page) = weak_page {
+            popup.connect_ready_to_show(move |_| {
+                let (Some(page), Some(notebook)) =
+                    (weak_page.upgrade(), weak_notebook.upgrade())
+                else {
+                    return;
+                };
+                page.set_visible(true);
+                if let Some(index) = notebook.page_num(&page) {
+                    notebook.set_current_page(Some(index));
+                }
+            });
+        }
+        Some(popup.clone().upcast())
+    });
+
     refresh_active(id, &Rc::downgrade(tabs), active_id, controls);
+    web_view
 }
 
 fn main() -> gtk::glib::ExitCode {
@@ -394,7 +451,7 @@ fn main() -> gtk::glib::ExitCode {
             new_tab.connect_clicked(move |_| {
                 if let Some(history_list) = history_list.upgrade() {
                     append_tab(&notebook, &tabs, &session, &active, &next, &controls,
-                               Some(&history), &history_list);
+                               Some(&history), &history_list, None, false);
                 }
             });
         }
@@ -467,7 +524,8 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&new_tab);
 
         refresh_history_list(&history_list, &history, &Rc::downgrade(&tabs), &active_id);
-        append_tab(&notebook, &tabs, &session, &active_id, &next_id, &controls, Some(&history), &history_list);
+        append_tab(&notebook, &tabs, &session, &active_id, &next_id, &controls,
+                   Some(&history), &history_list, None, false);
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
         root.append(&toolbar);
