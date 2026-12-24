@@ -99,7 +99,9 @@ Existe ahora `experiments/webkit-popup-spike/`, aislado del Cargo principal. Con
 
 El spike mantiene el propietario de la página en el notebook y usa referencias débiles en el callback de presentación. No crea una ventana GTK separada. La relación `related-view` es construct-only y WebKit la usa para mantener la relación de proceso web y NetworkSession con la vista de origen.
 
-Sigue siendo una prueba de ciclo de vida, no una política completa de ventanas: no gestiona `window.close()`, diálogos modales, dimensiones/posición solicitadas, permisos, descargas ni límites contra creación abusiva de ventanas. No integrarlo en producción hasta compilarlo y probar cierres, múltiples solicitudes y navegación real.
+El spike también instala un botón de cierre por pestaña y escucha `WebView::close`, señal emitida cuando la página solicita cerrar la vista (por ejemplo, mediante `window.close()`). Ambos caminos eliminan la misma página del notebook. Si se cierra la última, se crea una pestaña normal nueva para mantener la ventana utilizable. Los callbacks conservan referencias débiles al notebook y a la página.
+
+Sigue siendo una prueba de ciclo de vida, no una política completa de ventanas: no gestiona diálogos modales, dimensiones/posición solicitadas, permisos, descargas ni límites contra creación abusiva de ventanas. No integrarlo en producción hasta compilarlo y probar cierres, múltiples solicitudes y navegación real.
 
 ## Fuentes primarias consultadas
 
