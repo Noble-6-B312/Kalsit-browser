@@ -30,7 +30,7 @@ If the engine has isolated integration problems, fix those in the browser. If it
 
 ## Navigation history
 
-The first Recent list is intentionally session-only and bounded to 30 committed page addresses. It is a convenience list for reopening recently visited pages, not the browser's chronological back/forward stack; WebKit remains authoritative for back/forward navigation. No URLs are written to disk at this stage. Persistent history requires a later privacy decision, retention controls, and a clear-history action before storage is introduced.
+The first Recent list is intentionally session-only and bounded to 30 committed page addresses. It is a convenience list for reopening recently visited pages, not the browser's chronological back/forward stack; WebKit remains authoritative for back/forward navigation. Users can clear the list immediately from its popover. No URLs are written to disk at this stage. Persistent history requires a later privacy decision, retention controls, and a clear-history action before storage is introduced.
 
 ## Content blocking
 
