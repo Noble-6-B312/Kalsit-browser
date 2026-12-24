@@ -981,19 +981,33 @@ fn main() -> gtk::glib::ExitCode {
                                         },
                                         None => "no disponible; no se puede evaluar".to_string(),
                                     };
-                                    let update_text = match result.update {
-                                        threat_service::ThreatUpdateStatus::NotNeeded => "sin actualización necesaria",
-                                        threat_service::ThreatUpdateStatus::Updated(_) => "actualizada",
-                                        threat_service::ThreatUpdateStatus::Failed(_) => "falló la actualización",
+                                    let (update_text, update_error) = match &result.update {
+                                        threat_service::ThreatUpdateStatus::NotNeeded => {
+                                            ("sin actualización necesaria", None)
+                                        }
+                                        threat_service::ThreatUpdateStatus::Updated(_) => {
+                                            ("actualizada", None)
+                                        }
+                                        threat_service::ThreatUpdateStatus::Failed(error) => {
+                                            ("falló la actualización", Some(error.as_str()))
+                                        }
                                     };
                                     threat_status.set_text(&format!(
                                         "Lista local: {freshness_text} · {update_text} · bloqueo aún no activado"
                                     ));
-                                    if let Some(error) = result.cache_error {
-                                        threat_status.set_tooltip_text(Some(&format!(
-                                            "No se pudo cargar la caché anterior: {error}"
-                                        )));
-                                    }
+                                    let diagnostic = match (result.cache_error.as_deref(), update_error) {
+                                        (Some(cache_error), Some(update_error)) => Some(format!(
+                                            "Error al cargar la caché anterior: {cache_error}\nError de actualización/verificación: {update_error}"
+                                        )),
+                                        (Some(cache_error), None) => Some(format!(
+                                            "Error al cargar la caché: {cache_error}"
+                                        )),
+                                        (None, Some(update_error)) => Some(format!(
+                                            "Error de actualización/verificación: {update_error}"
+                                        )),
+                                        (None, None) => None,
+                                    };
+                                    threat_status.set_tooltip_text(diagnostic.as_deref());
                                     gtk::glib::ControlFlow::Break
                                 }
                                 Err(std::sync::mpsc::TryRecvError::Empty) => {
