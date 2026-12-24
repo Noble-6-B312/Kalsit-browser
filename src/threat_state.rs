@@ -17,7 +17,7 @@ use sha2::{Digest, Sha256};
 use crate::threat_list::{ThreatList, parse_primary_feed};
 use crate::threat_update::UpdateReport;
 
-const STATE_VERSION: u32 = 1;
+const STATE_VERSION: u32 = 2;
 const MAX_STATE_BYTES: usize = 4096;
 const MAX_SNAPSHOT_BYTES: usize = 32 * 1024 * 1024;
 /// A snapshot older than this is retained but must be presented as stale.
@@ -29,6 +29,8 @@ static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 #[serde(deny_unknown_fields)]
 struct PersistedState {
     version: u32,
+    #[serde(default)]
+    snapshot_file: Option<String>,
     provider: String,
     count: usize,
     updated_at: String,
@@ -79,6 +81,10 @@ pub fn record_successful_update(
 
     let state = PersistedState {
         version: STATE_VERSION,
+        snapshot_file: Some(snapshot_path.file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| "El nombre del snapshot no es UTF-8".to_string())?
+            .to_string()),
         provider: "phishdestroy-primary".to_string(),
         count: report.count,
         updated_at: report.updated_at.clone(),
@@ -115,7 +121,19 @@ fn load_cached_snapshot_at(
         .map_err(|error| format!("El estado local de amenazas no es válido: {error}"))?;
     validate_state(&state)?;
 
-    let snapshot = read_regular_file(snapshot_path, MAX_SNAPSHOT_BYTES, "snapshot")?;
+    let resolved_snapshot_path = match state.version {
+        1 => snapshot_path.to_path_buf(),
+        2 => {
+            let filename = state.snapshot_file.as_deref()
+                .ok_or_else(|| "El estado no identifica el snapshot versionado".to_string())?;
+            validate_snapshot_filename(filename)?;
+            snapshot_path.parent()
+                .ok_or_else(|| "La ruta base del snapshot no tiene directorio padre".to_string())?
+                .join(filename)
+        }
+        _ => return Err("La versión del estado local de amenazas no es compatible".to_string()),
+    };
+    let snapshot = read_regular_file(&resolved_snapshot_path, MAX_SNAPSHOT_BYTES, "snapshot")?;
     if snapshot.len() != state.bytes {
         return Err("El tamaño del snapshot no coincide con el estado local".to_string());
     }
@@ -162,8 +180,13 @@ fn validate_pair_paths(snapshot_path: &Path, state_path: &Path) -> Result<(), St
 }
 
 fn validate_state(state: &PersistedState) -> Result<(), String> {
-    if state.version != STATE_VERSION {
+    if state.version != 1 && state.version != STATE_VERSION {
         return Err("La versión del estado local de amenazas no es compatible".to_string());
+    }
+    match (state.version, state.snapshot_file.as_deref()) {
+        (1, None) => {}
+        (2, Some(filename)) => validate_snapshot_filename(filename)?,
+        _ => return Err("La referencia al snapshot del estado no es válida".to_string()),
     }
     if state.provider != "phishdestroy-primary" {
         return Err("El proveedor del estado local no está autorizado".to_string());
@@ -176,6 +199,19 @@ fn validate_state(state: &PersistedState) -> Result<(), String> {
     }
     if state.sha256.len() != 64 || !state.sha256.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err("El checksum guardado no es válido".to_string());
+    }
+    Ok(())
+}
+
+fn validate_snapshot_filename(filename: &str) -> Result<(), String> {
+    let path = Path::new(filename);
+    if filename.is_empty()
+        || filename.len() > 128
+        || path.components().count() != 1
+        || path.file_name().and_then(|name| name.to_str()) != Some(filename)
+        || filename == "." || filename == ".."
+    {
+        return Err("El nombre del snapshot guardado no es válido".to_string());
     }
     Ok(())
 }
@@ -358,6 +394,21 @@ mod tests {
         let (snapshot, state) = install_fixture(&directory);
         fs::write(&snapshot, b"tampered").expect("snapshot changed");
         assert!(load_cached_snapshot_at(&snapshot, &state, u64::MAX / 2).is_err());
+        fs::remove_dir_all(directory).expect("directory removed");
+    }
+
+    #[test]
+    fn loads_legacy_version_one_state_using_the_original_snapshot_path() {
+        let directory = temporary_directory();
+        let (snapshot, state) = install_fixture(&directory);
+        let mut legacy: serde_json::Value =
+            serde_json::from_slice(&fs::read(&state).expect("state read")).expect("state parses");
+        legacy["version"] = serde_json::json!(1);
+        legacy.as_object_mut().expect("state object").remove("snapshot_file");
+        fs::write(&state, serde_json::to_vec(&legacy).expect("legacy state serializes"))
+            .expect("legacy state written");
+        let loaded = load_cached_snapshot(&snapshot, &state).expect("legacy cache loads");
+        assert_eq!(loaded.count, 2);
         fs::remove_dir_all(directory).expect("directory removed");
     }
 
