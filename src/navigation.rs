@@ -84,6 +84,54 @@ pub enum NavigationTarget {
     Search(Url),
 }
 
+/// A narrowly allowlisted request to hand a URI to a desktop application.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExternalProtocol {
+    Email,
+    Telephone,
+    Messaging,
+    Discord,
+    Steam,
+}
+
+impl ExternalProtocol {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Email => "correo electrónico",
+            Self::Telephone => "teléfono",
+            Self::Messaging => "mensajería",
+            Self::Discord => "Discord",
+            Self::Steam => "Steam",
+        }
+    }
+}
+
+/// Classify URI schemes that may be handed to a desktop application.
+///
+/// This does not launch anything. The caller must require a user gesture and
+/// explicit confirmation before invoking the system URI handler.
+pub fn external_protocol(uri: &str) -> Option<ExternalProtocol> {
+    if uri.len() > 8192 || uri.trim() != uri {
+        return None;
+    }
+    let parsed = Url::parse(uri).ok()?;
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return None;
+    }
+    if parsed.path().is_empty() && parsed.host_str().is_none() {
+        return None;
+    }
+
+    match parsed.scheme() {
+        "mailto" => Some(ExternalProtocol::Email),
+        "tel" => Some(ExternalProtocol::Telephone),
+        "sms" => Some(ExternalProtocol::Messaging),
+        "discord" => Some(ExternalProtocol::Discord),
+        "steam" => Some(ExternalProtocol::Steam),
+        _ => None,
+    }
+}
+
 /// Errors returned when an address-bar value cannot be navigated safely.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AddressError {
@@ -217,6 +265,34 @@ mod tests {
         AddressError, NavigationTarget, SearchProvider, normalize_address, resolve_input,
         resolve_input_with_provider, parse_external_uri,
     };
+
+    #[test]
+    fn external_protocols_are_narrowly_allowlisted() {
+        use super::{ExternalProtocol, external_protocol};
+
+        assert_eq!(external_protocol("mailto:user@example.com"), Some(ExternalProtocol::Email));
+        assert_eq!(external_protocol("tel:+15551234567"), Some(ExternalProtocol::Telephone));
+        assert_eq!(external_protocol("sms:+15551234567"), Some(ExternalProtocol::Messaging));
+        assert_eq!(external_protocol("discord://-/channels/123"), Some(ExternalProtocol::Discord));
+        assert_eq!(external_protocol("steam://openurl/https://example.com"), Some(ExternalProtocol::Steam));
+    }
+
+    #[test]
+    fn external_protocols_reject_unknown_or_malformed_uris() {
+        use super::external_protocol;
+
+        for uri in [
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "custom-app://launch",
+            "https://user:secret@example.com",
+            "mailto:",
+            " tel:+15551234567",
+        ] {
+            assert_eq!(external_protocol(uri), None, "accepted {uri:?}");
+        }
+        assert_eq!(external_protocol(&"x".repeat(8193)), None);
+    }
 
     #[test]
     fn external_uri_accepts_only_absolute_http_and_https_urls() {
