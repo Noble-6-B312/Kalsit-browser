@@ -374,10 +374,7 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                     let bytes = download.received_data_length();
                     remember_download(&history_for_finish, filename.clone(), bytes);
                     name.set_text(&format!("{filename} — Completada"));
-                    if let Some(list) = list_for_finish.upgrade() {
-                        let record = DownloadRecord { filename, bytes };
-                        append_history_row(&list, &record);
-                    }
+
                 }
                 if let Some(progress) = progress_for_finish.upgrade() {
                     progress.set_fraction(1.0);
