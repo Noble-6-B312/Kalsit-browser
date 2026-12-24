@@ -5,6 +5,10 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Area | Test | Expected result |
 |---|---|---|
 | Startup | Launch on Debian 13 / KDE / Wayland | Window opens without crash |
+| Start page | Launch the application without interacting | Native start page appears without a network request |
+| Start page navigation | Enter a URL or search in the toolbar from the start page | The same address entry navigates to the WebKit view |
+| Home | Navigate to a page, then press Home | Native start page returns and the address entry is cleared |
+| Home during load | Start a slow page and press Home | Loading is stopped and the start page remains visible |
 | Navigation | Load HTTP and HTTPS pages | Page loads; certificate errors remain visible |
 | Address resolution | Enter a dotted domain without a scheme | HTTPS destination is selected |
 | Address resolution | Enter localhost with a port or an IP address | A web destination is selected |
@@ -15,14 +19,15 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Redirects | Follow ordinary redirects | Final destination loads |
 | Load state | Start a page load, receive content, and finish | Status label moves through loading/receiving/ready states |
 | Load failure | Request an unreachable test host | Failure URI and error are shown; browser window remains usable |
-| Stop loading | Start a deliberately slow page, then press Stop | WebKit cancels the load, the status reads “Loading stopped”, and the window remains usable |
+| Stop loading | Start a deliberately slow page, then press Stop | WebKit cancels the load, the status reads “Carga detenida”, and the window remains usable |
 | Stop control state | Observe Stop before, during, and after navigation | Stop is disabled when idle and enabled only while a load is active |
 | Redirect UI | Load a controlled redirect | Address bar follows the committed/final URI |
-| Recent pages | Visit several pages and open Recent | Committed page addresses appear newest-first and can be reopened |
-| Recent-page deduplication | Revisit an address already in Recent | Address moves to the front without a duplicate entry |
-| Recent-page limit | Visit more than 30 distinct addresses | Only the newest 30 remain in the session list |
-| Recent-page lifetime | Close and reopen the application | The list starts empty; no browsing history is persisted yet |
-| Clear recent pages | Add several pages, then use Clear recent | The list becomes empty immediately and no addresses remain visible in the popover |
+| History label | Inspect the toolbar and history popover | User-facing labels are Spanish: “Historial”, “Borrar historial”, and “No hay páginas recientes” |
+| History pages | Visit several pages and open Historial | Committed page addresses appear newest-first and can be reopened |
+| History deduplication | Revisit an address already in Historial | Address moves to the front without a duplicate entry |
+| History limit | Visit more than 30 distinct addresses | Only the newest 30 remain in the session list |
+| History lifetime | Close and reopen the application | The list starts empty; no browsing history is persisted yet |
+| Clear history | Add several pages, then use Borrar historial | The list becomes empty immediately and no addresses remain visible in the popover |
 | JavaScript | Exercise a modern JS-heavy site | Core interactions work |
 | Authentication | Sign in to a test account on a supported site | Login and session flow complete |
 | Media | Play HTML5 audio and video | Playback and controls work |
