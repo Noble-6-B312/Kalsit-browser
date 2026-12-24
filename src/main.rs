@@ -385,7 +385,9 @@ fn main() -> gtk::glib::ExitCode {
     let app = gtk::Application::builder().application_id(APP_ID).build();
     app.connect_activate(|app| {
         let session = webkit6::NetworkSession::new(None, None);
-        let settings = settings::BrowserSettings::load_or_default();
+        let settings_result = settings::BrowserSettings::load();
+        let settings_error = settings_result.as_ref().err().cloned();
+        let settings = settings_result.unwrap_or_default();
         let tabs: Tabs = Rc::new(RefCell::new(HashMap::new()));
         let active_id = Rc::new(Cell::new(0_u32));
         let next_id = Rc::new(Cell::new(1_u32));
@@ -543,6 +545,9 @@ fn main() -> gtk::glib::ExitCode {
         refresh_history_list(&history_list, &history, &Rc::downgrade(&tabs), &active_id);
         append_tab(&notebook, &tabs, &session, &active_id, &next_id, &controls,
                    Some(&history), &history_list, None, false);
+        if let Some(error) = settings_error {
+            status.set_text(&format!("No se pudo leer la configuración; se usan valores iniciales: {error}"));
+        }
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
         root.append(&toolbar);
