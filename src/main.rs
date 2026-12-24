@@ -27,6 +27,43 @@ struct TabRecord {
 
 type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
 
+struct BrowserController {
+    window: gtk::ApplicationWindow,
+    notebook: gtk::Notebook,
+    tabs: Tabs,
+    session: webkit6::NetworkSession,
+    active_id: Rc<Cell<u32>>,
+    next_id: Rc<Cell<u32>>,
+    controls: Controls,
+    history: Rc<RefCell<VisitHistory>>,
+    history_list: gtk::Box,
+}
+
+impl BrowserController {
+    fn open_external_url(&self, uri: &url::Url) {
+        let current = self.tabs.borrow().get(&self.active_id.get()).map(|tab| {
+            let is_empty_start = tab.stack.visible_child_name().as_deref() == Some("start")
+                && tab.web_view.uri().is_none();
+            (tab.web_view.clone(), tab.stack.clone(), is_empty_start)
+        });
+
+        let view = if let Some((view, stack, true)) = current {
+            stack.set_visible_child_name("web");
+            view
+        } else {
+            let (view, _) = append_tab(
+                &self.notebook, &self.tabs, &self.session,
+                &self.active_id, &self.next_id, &self.controls,
+                Some(&self.history), &self.history_list, None, false,
+            );
+            view
+        };
+
+        view.load_uri(uri.as_str());
+        self.window.present();
+    }
+}
+
 #[derive(Clone)]
 struct Controls {
     address: gtk::glib::WeakRef<gtk::Entry>,
@@ -513,8 +550,37 @@ mod permission_tests {
 }
 
 fn main() -> gtk::glib::ExitCode {
-    let app = gtk::Application::builder().application_id(APP_ID).build();
-    app.connect_activate(|app| {
+    let app = gtk::Application::builder()
+        .application_id(APP_ID)
+        .flags(gtk::gio::ApplicationFlags::HANDLES_OPEN)
+        .build();
+    let controller: Rc<RefCell<Option<BrowserController>>> = Rc::new(RefCell::new(None));
+
+    {
+        let controller = Rc::clone(&controller);
+        app.connect_open(move |app, files, _hint| {
+            if controller.borrow().is_none() {
+                app.activate();
+            }
+            let Some(browser) = controller.borrow().as_ref() else {
+                return;
+            };
+            for file in files {
+                let uri = file.uri();
+                if let Ok(url) = navigation::parse_external_uri(uri.as_str()) {
+                    browser.open_external_url(&url);
+                }
+            }
+        });
+    }
+
+    {
+        let controller = Rc::clone(&controller);
+        app.connect_activate(move |app| {
+            if let Some(browser) = controller.borrow().as_ref() {
+                browser.window.present();
+                return;
+            }
         let session = webkit6::NetworkSession::new(None, None);
         let settings_result = settings::BrowserSettings::load();
         let settings_error = settings_result.as_ref().err().cloned();
@@ -710,6 +776,10 @@ fn main() -> gtk::glib::ExitCode {
             .application(app).title("Caldris").default_width(1100)
             .default_height(760).child(&root).build();
         window.present();
-    });
+        *controller.borrow_mut() = Some(BrowserController {
+            window, notebook, tabs, session, active_id, next_id, controls, history, history_list,
+        });
+        });
+    }
     app.run()
 }
