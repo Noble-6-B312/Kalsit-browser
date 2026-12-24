@@ -176,3 +176,15 @@ Cuando se implemente persistencia:
 - Rust `PermissionStateQuery`: https://docs.rs/webkit6/0.6.1/webkit6/struct.PermissionStateQuery.html
 - Rust `PermissionState`: https://docs.rs/webkit6/0.6.1/webkit6/enum.PermissionState.html
 - Rust `SecurityOrigin`: https://docs.rs/webkit6/0.6.1/webkit6/struct.SecurityOrigin.html
+
+
+#### Catálogo de metadatos del feed (prototipo)
+
+- `src/threat_metadata.rs` interpreta el catálogo `/v1/feeds` y extrae exclusivamente `lists.primary.files.json`.
+- La URL se fija exactamente a `https://api.destroy.tools/v1/feed/primary.json`; no se acepta que el catálogo redirija el cliente a otro host, esquema o lista.
+- Se validan límites de tamaño y cantidad, fecha UTC con formato esperado y SHA-256 hexadecimal de 64 caracteres.
+- El parser no realiza solicitudes HTTP ni instala datos. El tamaño y checksum anunciados deberán compararse con los bytes realmente descargados antes de llamar a `install_verified_snapshot`.
+- El checksum del catálogo sigue dependiendo de HTTPS y del propio proveedor; no es una firma digital independiente.
+- Se añadieron pruebas unitarias para metadatos válidos, URL no autorizada, límites y checksum malformado. Están escritas, no ejecutadas.
+
+La documentación vigente publica `/v1/feeds` como catálogo con conteo, fecha de compilación, URL, tamaño y SHA-256 por formato. También documenta ETag/Last-Modified para feeds y deltas, HTTP 410 cuando el cursor incremental supera la retención de 30 días y HTTP 429 con `Retry-After`. La primera implementación seguirá usando snapshot completo; los deltas se posponen para evitar complejidad de reconciliación hasta que la ruta completa esté probada.
