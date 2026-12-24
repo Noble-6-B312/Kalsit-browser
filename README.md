@@ -19,6 +19,7 @@ A lightweight, privacy-focused desktop web browser for Linux, built with Rust, G
 - **Historial** compartido entre pestañas, limitado a las últimas 30 direcciones confirmadas durante la sesión, con opción **Borrar historial**. / Shared **history** across tabs, limited to the last 30 committed session addresses, with a **Clear history** action.
 - Pestañas GTK: crear, seleccionar, cerrar, reordenar y reemplazar la última pestaña cerrada. / GTK tabs: create, select, close, reorder, and replace the final closed tab.
 - Una vista WebKit por pestaña; las pestañas normales comparten una sesión de red. / One WebKit view per tab; ordinary tabs share one network session.
+- Gestor inicial de descargas ligado a `NetworkSession`: lista, progreso estimado, cancelación, nombres saneados y selección de nombres que no sobrescriben archivos existentes. / Initial `NetworkSession`-owned download manager: list, estimated progress, cancellation, sanitized filenames, and non-overwriting destination selection.
 - Las solicitudes `target=_blank` y `window.open()` crean pestañas relacionadas, presentadas cuando WebKit emite `ready-to-show`; no abren ventanas GTK independientes. / `target=_blank` and `window.open()` requests create related tabs, presented when WebKit emits `ready-to-show`; they do not open separate GTK windows.
 - Las búsquedas se envían a DuckDuckGo; los términos se codifican como parámetros de consulta. / Searches are sent to DuckDuckGo; terms are encoded as query parameters.
 - Sin telemetría propia, cuentas obligatorias ni servicio de sincronización. / No browser-owned telemetry, mandatory account, or synchronization service.
@@ -65,7 +66,7 @@ The history, address-resolution, and search-encoding logic has unit tests, but n
 1. Verificar la compilación nativa y el inicio en Debian 13 / Wayland. / Verify the native build and launch on Debian 13 / Wayland.
 2. Verificar direcciones, búsquedas, historial de navegación, redirecciones y estado de carga. / Verify address entry, searches, navigation history, redirects, and load-state behavior.
 3. Probar compatibilidad real, reproducción multimedia, permisos y estabilidad básica. / Test real-world compatibility, media playback, permissions, and basic stability.
-4. Validar localmente las pestañas, el cierre/reordenamiento y las cargas simultáneas en KDE/Wayland. / Validate tabs, close/reorder behavior, and concurrent loads locally on KDE/Wayland.
+4. Validar localmente las pestañas, el cierre/reordenamiento, las cargas simultáneas y las descargas en KDE/Wayland. / Validate tabs, close/reorder behavior, concurrent loads, and downloads locally on KDE/Wayland.
 5. Añadir persistencia solo cuando la navegación y las pestañas sean sólidas. / Add persistence only after navigation and tabs are stable.
 6. Diseñar y probar las protecciones de privacidad. / Design and test privacy protections.
 7. Medir rendimiento y memoria antes de optimizar. / Measure performance and memory use before optimizing.
