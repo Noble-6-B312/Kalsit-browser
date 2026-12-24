@@ -8,7 +8,7 @@ The Libadwaita and GTK-only spikes remain separate so they can be compared on De
 
 ## Production session groundwork
 
-`src/main.rs` now creates one explicit `NetworkSession` for the browser window and constructs its current WebView with that session. A signal closure retains the session for the WebView lifetime. This is a small production change that establishes the profile-level session boundary needed for ordinary tabs; it does not yet add tabs, persistence-path configuration, private browsing, or popup handling. The session currently uses WebKit's default data/cache locations, so XDG directory policy remains unresolved.
+`src/main.rs` creates one explicit `NetworkSession` for the browser window and passes it to every ordinary WebView. The session is retained by the window-level owner and tab records. This establishes the profile-level boundary used by production tabs. Persistence-path configuration, private browsing, and popup creation remain unimplemented. The session currently uses WebKit's default data/cache locations, so XDG directory policy remains unresolved.
 
 ## Production tabs
 
@@ -19,10 +19,11 @@ Implemented in `src/main.rs`:
 - Replace the final closed tab with a fresh native start page.
 - Share one normal `NetworkSession` across ordinary tabs.
 - Keep per-tab load failures and web-process termination state.
+- Handle page-requested closure through `WebView::close` using the same tab-removal path as the close button.
 - Update shared controls only for the selected tab.
 - Keep the recent-pages list shared across tabs and bounded to 30 committed addresses.
 
-This is an initial source integration, not a runtime-validated browser feature. The tab strip's KDE appearance, keyboard navigation, rapid close/reorder behavior, multiple concurrent loads, and renderer recovery still require local tests. Popup requests, downloads, permissions, private browsing, persistent XDG paths, and session restore remain unimplemented.
+This is an initial source integration, not a runtime-validated browser feature. The tab strip's KDE appearance, keyboard navigation, rapid close/reorder behavior, multiple concurrent loads, and renderer recovery still require local tests. Popup creation (`target=_blank` / `window.open()`), downloads, permissions, private browsing, persistent XDG paths, and session restore remain unimplemented. Page-requested `window.close()` is handled for existing tabs.
 
 ## WebKit integration spike
 
