@@ -1,10 +1,10 @@
 # Caldris tab implementation plan
 
-Status: design approved for an isolated widget spike; production tab implementation is not started.
+Status: isolated widget spike source added under `experiments/tab-widget-spike/`; local build and KDE runtime validation are still pending. Production tab implementation is not started.
 
 ## Scope of the first spike
 
-The spike must answer whether Libadwaita's `AdwTabView` and `AdwTabBar` can be embedded in the existing GTK4 application on Debian 13 / KDE without forcing a GNOME application shell or global Adwaita styling.
+The spike source now exists as a standalone Cargo project under `experiments/tab-widget-spike/`. It must answer whether Libadwaita's `AdwTabView` and `AdwTabBar` can be embedded in the existing GTK4 application on Debian 13 / KDE without forcing a GNOME application shell or global Adwaita styling. It is intentionally excluded from the root Cargo manifest.
 
 The spike is deliberately small:
 - One GTK application window.
@@ -15,6 +15,8 @@ The spike is deliberately small:
 - A close-page handler explicitly confirms a normal close using `close_page_finish`.
 - Closing the last tab follows an explicit policy: after the close is completed and the page count reaches zero, create a fresh native start page. Do not assume AdwTabView creates one automatically or append a replacement before the closing operation completes.
 - No tab persistence, session restore, tab suspension, pinned tabs, drag-out windows, or private browsing in this spike.
+
+The current spike source implements native placeholder pages, new/close actions, selected-page title updates, explicit close confirmation, and a zero-page replacement policy driven by `n_pages` notification. These are source-level implementations only; they are not yet runtime-verified.
 
 ## Why the spike uses native pages first
 
