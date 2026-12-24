@@ -23,7 +23,7 @@ Implemented in `src/main.rs`:
 - Update shared controls only for the selected tab.
 - Keep the recent-pages list shared across tabs and bounded to 30 committed addresses.
 
-This is an initial source integration, not a runtime-validated browser feature. The tab strip's KDE appearance, keyboard navigation, rapid close/reorder behavior, multiple concurrent loads, and renderer recovery still require local tests. Related popup creation (`target=_blank` / `window.open()`) now creates hidden notebook tabs and presents them on `ready-to-show`. The tab factory returns the WebView together with a weak reference to its owning page, avoiding a second map lookup in the popup callback. Page-requested `window.close()` is handled through the common tab-removal path. This remains source-level integration: rapid close, nested popup bursts, and simultaneous creation still need runtime validation. Downloads, permissions, private browsing, persistent XDG paths, and session restore remain unimplemented.
+This is an initial source integration, not a runtime-validated browser feature. The tab strip's KDE appearance, keyboard navigation, rapid close/reorder behavior, multiple concurrent loads, and renderer recovery still require local tests. Related popup creation (`target=_blank` / `window.open()`) now creates hidden notebook tabs and presents them on `ready-to-show`. The tab factory returns the WebView together with a weak reference to its owning page, avoiding a second map lookup in the popup callback. Page-requested `window.close()` is handled through the common tab-removal path. This remains source-level integration: rapid close, nested popup bursts, and simultaneous creation still need runtime validation. An initial session-owned download manager is now integrated in `src/downloads.rs`: it retains active `Download` objects independently of tabs, chooses a sanitized non-overwriting filename in GLib's user Downloads directory, displays estimated progress, and supports explicit cancellation. Its UI and filesystem behavior remain source-level only and require local validation. Permissions, private browsing, persistent WebKit data/cache paths, and session restore remain unimplemented.
 
 ## WebKit integration spike
 
@@ -81,7 +81,7 @@ WebKitGTK 6.0 moved networking ownership to `WebKitNetworkSession`. Do not desig
 - Ordinary tabs share one explicitly owned persistent `NetworkSession` for the browser profile. Pass that same object to each `WebView` at construction; do not create one persistent session per tab.
 - Keep the session object alive at window/application scope for at least as long as its WebViews.
 - Use a separate `NetworkSession::new_ephemeral()` for private browsing when that feature is implemented. Never pass the normal session to private views.
-- Downloads are observed through the owning `NetworkSession`'s `download-started` signal, not the removed `WebContext::download-started` signal. `webkit6 0.6.1` exposes `connect_download_started`; each `Download` exposes destination selection, progress (`received-data` / estimated progress), failure, and completion signals. A future manager must retain each Download independently of its source tab, choose a collision-safe destination before transfer begins, and keep UI state at window/profile scope. The manager must not silently overwrite existing files.
+- Downloads are observed through the owning `NetworkSession`'s `download-started` signal, not the removed `WebContext::download-started` signal. `webkit6 0.6.1` exposes `connect_download_started`; each `Download` exposes destination selection, progress (`received-data` / estimated progress), failure, and completion signals. A future manager must retain each Download independently of its source tab, choose a collision-safe destination before transfer begins, and keep UI state at window/profile scope. The production manager now handles `download-started`, chooses a sanitized collision-free candidate in GLib's user Downloads directory, keeps `allow-overwrite` disabled, displays estimated progress, and supports cancellation. If GLib cannot resolve an existing Downloads directory, it cancels rather than writing to an unexpected location. The directory and race behavior still need runtime validation.
 - Decide persistent data/cache directory policy using XDG locations before implementation. Do not hardcode a personal path or silently fall back to an undocumented location.
 
 Private browsing remains out of scope for the first tab implementation. It must isolate cookies, website data, cache and other session-owned state; merely suppressing visit-history recording is insufficient.
@@ -110,7 +110,7 @@ If the tab strip imposes unwanted Adwaita styling on KDE Plasma, or if package a
 ## Explicitly deferred
 
 - Harden and validate popup lifecycle under real browsing, including rapid close and nested popup requests.
-- Downloads, permission prompts, and close confirmation with active work.
+- Permission prompts and close confirmation with active work.
 - Private browsing and isolated data stores.
 - Session restore.
 - Tab sleeping or memory optimization.
