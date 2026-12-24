@@ -105,7 +105,7 @@ Sigue siendo una prueba de ciclo de vida, no una política completa de ventanas:
 
 ## Production close requests
 
-The production tab path now listens to `WebView::close` as well as the GTK close button. Both use the same window-owned tab removal routine, including replacement of the final tab and preservation of the shared history/session owners. This handles closure requests from an already existing page; it does not yet create tabs for `target=_blank` or `window.open()`.
+The production tab path listens to `WebView::close` as well as the GTK close button. Both use the same window-owned tab removal routine, including replacement of the final tab and preservation of the shared history/session owners. Production also handles `WebView::create`: it creates a related view with `related_view(source_view)`, attaches its tab hidden, and presents it only on `ready-to-show`. Nested create requests install the same handler recursively. This does not create separate GTK windows.
 
 ## Fuentes primarias consultadas
 
