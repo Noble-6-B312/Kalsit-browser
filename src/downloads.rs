@@ -146,8 +146,16 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         download.connect_received_data(move |download, _received| {
             if let Some(progress) = progress_for_data.upgrade() {
                 let fraction = download.estimated_progress().clamp(0.0, 1.0);
-                progress.set_fraction(fraction);
-                progress.set_text(Some(&format!("{:.0}%", fraction * 100.0)));
+                if fraction >= 1.0 {
+                    progress.pulse();
+                    progress.set_text(Some(&format!(
+                        "{} bytes",
+                        download.received_data_length()
+                    )));
+                } else {
+                    progress.set_fraction(fraction);
+                    progress.set_text(Some(&format!("{:.0}%", fraction * 100.0)));
+                }
             }
             if let Some(name) = name_for_data.upgrade() {
                 let bytes = download.received_data_length();
@@ -176,9 +184,13 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
             if !failed.get() {
                 if let Some(name) = name_for_finish.upgrade() {
                     let filename = download.destination()
-                        .map(|value| value.to_string())
+                        .and_then(|value| {
+                            Path::new(value.as_str()).file_name()
+                                .and_then(|name| name.to_str())
+                                .map(str::to_owned)
+                        })
                         .unwrap_or_else(|| "Descarga".to_string());
-                    name.set_text(&filename);
+                    name.set_text(&format!("{filename} — Completada"));
                 }
                 if let Some(progress) = progress_for_finish.upgrade() {
                     progress.set_fraction(1.0);
