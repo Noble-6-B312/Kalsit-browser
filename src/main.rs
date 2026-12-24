@@ -1,4 +1,4 @@
-mod threat_list;
+pub mod threat_list;
 mod downloads;
 mod history;
 mod navigation;
