@@ -54,6 +54,25 @@ La lógica de historial, resolución, codificación de búsquedas y lectura/escr
 
 The history, address-resolution, search-encoding, and preference load/save logic has unit tests, but neither a build nor the tests have yet been run on Debian 13.
 
+## Instalación local / Local installation
+
+Para probar la integración con el escritorio, primero compila como usuario normal y después instala:
+
+```sh
+make release
+sudo make install
+```
+
+Para instalar solo en tu cuenta, sin privilegios administrativos:
+
+```sh
+make install PREFIX="$HOME/.local"
+```
+
+La entrada de escritorio se instala junto al ejecutable y anuncia únicamente enlaces HTTP/HTTPS. Después, selecciona Caldris como navegador predeterminado desde la configuración de aplicaciones de KDE. La instalación no cambia esa preferencia automáticamente.
+
+Para desinstalar, utiliza `sudo make uninstall` (o el mismo `PREFIX` usado en una instalación de usuario). Esto es una instalación local desde el código fuente, no un paquete Debian `.deb`.
+
 ## Principios de desarrollo / Development principles
 
 1. Evitar responsabilidades duplicadas. / Avoid duplicated responsibilities.
