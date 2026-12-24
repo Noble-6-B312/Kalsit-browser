@@ -87,9 +87,20 @@ Important implementation risks:
 
 Therefore, keep the native WebKit content-filter route as the simpler baseline and evaluate the extension route in a separate experiment. Do not add this crate to the main application or create the extension binary until the minimal prototype can demonstrate correct blocking and exceptions.
 
-## Web-process extension lifecycle warning
+## Web-process extension: API and binding audit
 
-The current WebKitGTK migration documentation contains an explicit maintenance warning: since WebKitGTK 2.40, the entire web-process API may be removed in the future. The current 6.0 API reference still documents the extension and its `send-request` signal, but current availability does not guarantee long-term API stability.
+The relevant Rust crate currently published on docs.rs is `webkit-web-process-extension6 0.6.0`, not 0.6.1. Its dependency family uses gtk4 0.11, glib 0.22, gio 0.22, and JavaScriptCore 0.6, which is broadly aligned with the repository's `webkit6 0.6.1` stack. Exact Cargo resolution and runtime compatibility remain untested.
+
+The C API declares the `send-request` signal's `redirected_response` parameter as nullable: it is `NULL` for a request that is not the result of a redirect. The generated Rust binding currently exposes `connect_send_request` with a non-optional `&URIResponse` and its trampoline passes the raw pointer directly to `from_glib_borrow` without a null check. That is a binding-level safety defect for the documented C contract: a null pointer must not be turned into a Rust reference.
+
+**Do not call the generated `connect_send_request` wrapper in Rhovian as it currently stands.** Before this route can be used, one of the following must happen:
+
+1. The upstream Rust binding is corrected to expose `Option<&URIResponse>` and the fix is released; or
+2. Rhovian implements and audits a minimal lower-level signal adapter that checks the raw pointer for null before constructing any Rust wrapper.
+
+The second option requires carefully reviewed unsafe FFI code and tests for both ordinary requests (null redirect response) and redirects (non-null response). Do not work around this by assuming every request is a redirect or by dereferencing the pointer unconditionally.
+
+There is a separate long-term maintenance concern: WebKitGTK's migration documentation warns that the web-process API may be removed in the future. Current API availability does not guarantee long-term API stability.
 
 Consequences for Rhovian:
 
@@ -100,7 +111,11 @@ Consequences for Rhovian:
 - Reassess the design whenever WebKitGTK publishes a migration/deprecation change affecting the web-process API.
 - If the API is removed or becomes unsupported, Rhovian must still launch and browse normally; only the experimental advanced-blocking path may be unavailable.
 
-Reference: https://github.com/WebKit/WebKit/blob/main/Source/WebKit/gtk/migrating-to-webkitgtk-6.0.md
+References:
+- C signal contract: https://webkitgtk.org/reference/webkitgtk-web-process-extension/stable/signal.WebPage.send-request.html
+- Generated Rust callback signature and trampoline: https://docs.rs/webkit-web-process-extension6/latest/src/webkit_web_process_extension6/auto/web_page.rs.html
+- Crate version and dependencies: https://docs.rs/crate/webkit-web-process-extension6/latest/source/Cargo.toml
+- WebKitGTK migration warning: https://github.com/WebKit/WebKit/blob/main/Source/WebKit/gtk/migrating-to-webkitgtk-6.0.md
 
 ## Proposed minimal integration spike
 
