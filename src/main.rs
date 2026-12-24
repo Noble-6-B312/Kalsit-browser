@@ -17,12 +17,80 @@ fn main() -> gtk::glib::ExitCode {
             .default_height(760)
             .build();
 
-        let web_view = webkit6::WebView::new();
-        web_view.load_uri(START_PAGE);
+        let layout = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
 
-        window.set_child(Some(&web_view));
+        let back_button = gtk::Button::with_label("←");
+        let forward_button = gtk::Button::with_label("→");
+        let reload_button = gtk::Button::with_label("↻");
+        let address_bar = gtk::Entry::new();
+        address_bar.set_placeholder_text(Some("Enter a website address"));
+        address_bar.set_hexpand(true);
+
+        toolbar.append(&back_button);
+        toolbar.append(&forward_button);
+        toolbar.append(&reload_button);
+        toolbar.append(&address_bar);
+
+        let web_view = webkit6::WebView::new();
+        web_view.set_vexpand(true);
+
+        let back_view = web_view.clone();
+        back_button.connect_clicked(move |_| {
+            if back_view.can_go_back() {
+                back_view.go_back();
+            }
+        });
+
+        let forward_view = web_view.clone();
+        forward_button.connect_clicked(move |_| {
+            if forward_view.can_go_forward() {
+                forward_view.go_forward();
+            }
+        });
+
+        let reload_view = web_view.clone();
+        reload_button.connect_clicked(move |_| {
+            reload_view.reload();
+        });
+
+        let address_view = web_view.clone();
+        address_bar.connect_activate(move |entry| {
+            let address = entry.text();
+            let address = address.trim();
+
+            if address.is_empty() {
+                return;
+            }
+
+            let uri = if address.contains("://") || address.starts_with("about:") {
+                address.to_owned()
+            } else {
+                format!("https://{address}")
+            };
+
+            address_view.load_uri(&uri);
+        });
+
+        let address_entry = address_bar.clone();
+        let back_control = back_button.clone();
+        let forward_control = forward_button.clone();
+        web_view.connect_load_changed(move |view, _| {
+            if let Some(uri) = view.uri() {
+                address_entry.set_text(uri.as_str());
+            }
+
+            back_control.set_sensitive(view.can_go_back());
+            forward_control.set_sensitive(view.can_go_forward());
+        });
+
+        layout.append(&toolbar);
+        layout.append(&web_view);
+        window.set_child(Some(&layout));
+
+        web_view.load_uri(START_PAGE);
         window.present();
     });
 
-    app.run();
+    app.run()
 }
