@@ -154,6 +154,30 @@ pub fn resolve_input_with_provider(
         provider.build_search_url(input).map(NavigationTarget::Search)
     }
 }
+/// Validate a URI delivered by the desktop environment.
+///
+/// Unlike address-bar input, external requests are never treated as search
+/// terms and are not allowed to use the browser's internal about:blank page.
+pub fn parse_external_uri(input: &str) -> Result<Url, AddressError> {
+    if input.is_empty() || input.trim() != input {
+        return Err(AddressError::Invalid);
+    }
+
+    let url = Url::parse(input).map_err(|_| AddressError::Invalid)?;
+    match url.scheme() {
+        "http" | "https" => {
+            if url.host_str().is_none() {
+                return Err(AddressError::Invalid);
+            }
+            if !url.username().is_empty() || url.password().is_some() {
+                return Err(AddressError::EmbeddedCredentials);
+            }
+            Ok(url)
+        }
+        _ => Err(AddressError::UnsupportedScheme),
+    }
+}
+
 /// Normalize a web address without performing a network request.
 ///
 /// Bare hostnames are treated as HTTPS. Only HTTP(S) and about:blank are
@@ -191,8 +215,38 @@ pub fn normalize_address(input: &str) -> Result<Url, AddressError> {
 mod tests {
     use super::{
         AddressError, NavigationTarget, SearchProvider, normalize_address, resolve_input,
-        resolve_input_with_provider,
+        resolve_input_with_provider, parse_external_uri,
     };
+
+    #[test]
+    fn external_uri_accepts_only_absolute_http_and_https_urls() {
+        assert_eq!(
+            parse_external_uri("https://example.com/path?code=secret").unwrap().as_str(),
+            "https://example.com/path?code=secret"
+        );
+        assert_eq!(
+            parse_external_uri("http://localhost:4312/callback").unwrap().scheme(),
+            "http"
+        );
+    }
+
+    #[test]
+    fn external_uri_rejects_custom_schemes_without_search_fallback() {
+        for uri in ["discord://-/channels/123", "steam://openurl/https://example.com", "file:///tmp/test"] {
+            assert_eq!(parse_external_uri(uri), Err(AddressError::UnsupportedScheme));
+        }
+    }
+
+    #[test]
+    fn external_uri_rejects_credentials_and_malformed_values() {
+        assert_eq!(
+            parse_external_uri("https://user:password@example.com"),
+            Err(AddressError::EmbeddedCredentials)
+        );
+        for uri in ["", " https://example.com", "https://example.com ", "https://", "not a URL"] {
+            assert!(parse_external_uri(uri).is_err(), "accepted {uri:?}");
+        }
+    }
 
     #[test]
     fn adds_https_to_bare_hostnames() {
