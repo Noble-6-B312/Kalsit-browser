@@ -8,7 +8,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
 use crate::threat_state::{
-    CacheFreshness, CachedThreatList, STALE_AFTER_SECONDS, load_cached_snapshot,
+    CacheFreshness, CachedThreatList, load_cached_snapshot,
 };
 use crate::threat_update::UpdateReport;
 use crate::threat_worker::refresh_versioned_snapshot;
@@ -105,6 +105,7 @@ pub fn start_threat_service_async(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::threat_state::STALE_AFTER_SECONDS;
 
     fn cache(age_seconds: u64, freshness: CacheFreshness) -> CachedThreatList {
         CachedThreatList {
