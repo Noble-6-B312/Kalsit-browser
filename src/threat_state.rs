@@ -70,6 +70,9 @@ pub fn record_successful_update(
     state_path: &Path,
     report: &UpdateReport,
 ) -> Result<(), String> {
+    if snapshot_path == state_path {
+        return Err("El snapshot y el estado deben usar rutas distintas".to_string());
+    }
     let bytes = read_regular_file(snapshot_path, MAX_SNAPSHOT_BYTES, "snapshot")?;
     let digest = format!("{:x}", Sha256::digest(&bytes));
     if digest != report.sha256.to_ascii_lowercase() {
@@ -117,6 +120,9 @@ fn load_cached_snapshot_at(
     state_path: &Path,
     now_unix: u64,
 ) -> Result<CachedThreatList, String> {
+    if snapshot_path == state_path {
+        return Err("El snapshot y el estado deben usar rutas distintas".to_string());
+    }
     let state_bytes = read_regular_file(state_path, MAX_STATE_BYTES, "estado de caché")?;
     let state: PersistedState = serde_json::from_slice(&state_bytes)
         .map_err(|error| format!("El estado local de amenazas no es válido: {error}"))?;
@@ -312,8 +318,11 @@ mod tests {
     fn saves_and_loads_a_fresh_verified_snapshot() {
         let directory = temporary_directory();
         let (snapshot, state) = install_fixture(&directory);
-        let loaded = load_cached_snapshot_at(&snapshot, &state, u64::MAX / 2)
-            .expect("snapshot loads");
+        let saved: PersistedState = serde_json::from_slice(&fs::read(&state).expect("state read"))
+            .expect("state parses");
+        let loaded = load_cached_snapshot_at(
+            &snapshot, &state, saved.downloaded_at_unix + STALE_AFTER_SECONDS - 1
+        ).expect("snapshot loads");
         assert_eq!(loaded.count, 2);
         assert_eq!(loaded.freshness, CacheFreshness::Fresh);
         fs::remove_dir_all(directory).expect("directory removed");
