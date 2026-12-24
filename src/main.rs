@@ -1,4 +1,5 @@
 use webkit6::{gtk, prelude::*};
+use webkit6::gtk::prelude::*;
 
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_PAGE: &str = "https://example.com";
