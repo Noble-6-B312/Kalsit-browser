@@ -68,7 +68,7 @@ fn is_manually_openable(path: &Path) -> bool {
     matches!(extension.as_str(),
         "pdf" | "txt" | "md" | "csv" | "rtf" | "odt" | "doc" | "docx"
         | "xls" | "xlsx" | "ods" | "ppt" | "pptx" | "odp"
-        | "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg"
+        | "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp"
         | "mp3" | "ogg" | "wav" | "flac" | "mp4" | "m4v" | "webm"
         | "mkv" | "avi" | "zip" | "7z" | "tar" | "gz" | "bz2" | "xz"
     )
@@ -473,6 +473,15 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn manual_open_allowlist_excludes_executable_and_active_content_types() {
+        assert!(is_manually_openable(Path::new("report.pdf")));
+        assert!(is_manually_openable(Path::new("archive.zip")));
+        assert!(!is_manually_openable(Path::new("installer.exe")));
+        assert!(!is_manually_openable(Path::new("setup.sh")));
+        assert!(!is_manually_openable(Path::new("page.html")));
+        assert!(!is_manually_openable(Path::new("image.svg")));
+    }
     #[test]
     fn download_history_serializes_only_filename_and_size() {
         let record = DownloadRecord {
