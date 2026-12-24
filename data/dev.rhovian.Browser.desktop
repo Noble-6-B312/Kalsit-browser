@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Caldris
+GenericName=Web Browser
+Comment=Navegador web ligero y centrado en la privacidad
+Comment[en]=A lightweight, privacy-focused web browser
+Exec=rhovian-browser %U
+TryExec=rhovian-browser
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;
+StartupNotify=true
