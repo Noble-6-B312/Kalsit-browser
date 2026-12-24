@@ -20,10 +20,18 @@ sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev
 
 ## Ejecutar
 
-Desde este directorio:
+Desde la raíz del repositorio:
 
 ```sh
-cargo run
+cargo run --manifest-path experiments/tab-widget-spike/Cargo.toml
 ```
 
-Este experimento todavía requiere validación local en Debian 13 / KDE Wayland. Su existencia no significa que Libadwaita haya sido aceptado como dependencia del navegador.
+## Validación manual pendiente
+
+- Crear varias pestañas y seleccionar cada una.
+- Cerrar una pestaña intermedia y la seleccionada.
+- Cerrar la última y confirmar que aparece una nueva página de inicio.
+- Repetir cierres rápidamente para detectar estados inconsistentes.
+- Comprobar foco de teclado, accesibilidad y apariencia con el tema GTK de KDE Plasma.
+
+Este código solo ha pasado una revisión estática de APIs. No se declara compilado ni probado en ejecución. La existencia del experimento no significa que Libadwaita haya sido aceptado como dependencia del navegador.
