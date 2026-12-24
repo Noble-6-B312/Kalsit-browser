@@ -1,30 +1,26 @@
 # Caldris tab implementation plan
 
-Status: two isolated widget spike sources added under `experiments/tab-widget-spike/` (Libadwaita) and `experiments/gtk-notebook-spike/` (GTK-only); local build and KDE runtime validation are still pending. Production tab implementation is not started.
+Status: two isolated widget spikes exist under `experiments/tab-widget-spike/` (Libadwaita) and `experiments/gtk-notebook-spike/` (GTK-only). A third isolated experiment now connects GTK notebook pages to real WebKit views with a shared session under `experiments/webkit-tabs-spike/`. Local build and KDE runtime validation remain pending. Production tab implementation has not started.
 
-## Scope of the first spike
+## First-stage widget comparison
 
-The spike source now exists as a standalone Cargo project under `experiments/tab-widget-spike/`. It must answer whether Libadwaita's `AdwTabView` and `AdwTabBar` can be embedded in the existing GTK4 application on Debian 13 / KDE without forcing a GNOME application shell or global Adwaita styling. It is intentionally excluded from the root Cargo manifest.
+The Libadwaita and GTK-only spikes remain separate so they can be compared on Debian 13 / KDE without selecting a production dependency before local testing. The first isolates the tab widget lifecycle; the second avoids an additional Libadwaita dependency. Neither has been accepted for production yet.
 
-The spike is deliberately small:
-- One GTK application window.
-- One `AdwTabView` and one `AdwTabBar` bound with `set_view`.
-- A toolbar with New tab and Close tab actions.
-- Each tab contains a simple native GTK page, not a WebKit view yet.
-- A selected-page observer updates a small label with the selected tab's title.
-- A close-page handler explicitly confirms a normal close using `close_page_finish`.
-- Closing the last tab follows an explicit policy: after the close is completed and the page count reaches zero, create a fresh native start page. Do not assume AdwTabView creates one automatically or append a replacement before the closing operation completes.
-- No tab persistence, session restore, tab suspension, pinned tabs, drag-out windows, or private browsing in this spike.
+## WebKit integration spike
 
-The current spike source implements native placeholder pages, new/close actions, selected-page title updates, explicit close confirmation, and a zero-page replacement policy driven by `n_pages` notification. These are source-level implementations only; they are not yet runtime-verified.
+The standalone Cargo project under `experiments/webkit-tabs-spike/` adds one real WebKitWebView per GtkNotebook page. It uses one explicitly created persistent `NetworkSession` shared by all views in the experiment.
 
-A static API pass also corrected the close-signal return type to use Libadwaita's re-exported `glib::Propagation`, avoiding an undeclared direct `glib` dependency. The spike initializes Libadwaita from GTK application's `startup` signal, as documented by the crate. This is source/API review, not a successful compilation.
+The spike currently includes:
+- One persistent session created once for the test window.
+- One WebView per tab, each constructed with that same session.
+- A local HTML start page, with no automatic external request.
+- Independent per-tab URI/title/loading/navigation state held by each WebView.
+- Shared address and navigation controls synchronized from the selected tab.
+- Background load events gated so they cannot update the active tab's shared controls.
+- New-tab, close-tab, reorder-tab and last-tab replacement behavior.
+- Basic HTTP/HTTPS navigation only; search resolution is intentionally absent.
 
-## Why the spike uses native pages first
-
-This isolates the tab widget lifecycle from WebKit's asynchronous navigation signals. It lets us verify Libadwaita initialization, GTK integration, selection, page titles, close requests, last-tab behavior, and KDE appearance without mixing in browser-specific state or security decisions.
-
-Only after one of the widget approaches is accepted should a second spike put one WebKitWebView in each tab page.
+It does not yet implement private browsing, downloads, permission prompts, popups, `target=_blank`, session restore, persistent XDG directory selection, or production-grade error/recovery UI. It is source-level work only and must not be described as compiled or runtime-tested.
 
 ## Production ownership model
 
@@ -94,11 +90,10 @@ If the tab strip imposes unwanted Adwaita styling on KDE Plasma, or if package a
 
 ## Explicitly deferred
 
-- WebKit per-tab view wiring.
+- Production tab widget selection and integration.
 - Popup and target=_blank behavior.
 - Downloads, permission prompts, and close confirmation with active work.
 - Private browsing and isolated data stores.
 - Session restore.
 - Tab sleeping or memory optimization.
 - Custom tab icons, branding, and visual polish.
-
