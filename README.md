@@ -65,10 +65,10 @@ The history, address-resolution, and search-encoding logic has unit tests, but n
 2. Verificar direcciones, búsquedas, historial de navegación, redirecciones y estado de carga. / Verify address entry, searches, navigation history, redirects, and load-state behavior.
 3. Probar compatibilidad real, reproducción multimedia, permisos y estabilidad básica. / Test real-world compatibility, media playback, permissions, and basic stability.
 4. Validar localmente las pestañas, el cierre/reordenamiento y las cargas simultáneas en KDE/Wayland. / Validate tabs, close/reorder behavior, and concurrent loads locally on KDE/Wayland.
-6. Añadir persistencia solo cuando la navegación y las pestañas sean sólidas. / Add persistence only after navigation and tabs are stable.
-7. Diseñar y probar las protecciones de privacidad. / Design and test privacy protections.
-8. Medir rendimiento y memoria antes de optimizar. / Measure performance and memory use before optimizing.
-9. Preparar paquetes Debian `.deb` reproducibles. / Package reproducible Debian `.deb` builds.
+5. Añadir persistencia solo cuando la navegación y las pestañas sean sólidas. / Add persistence only after navigation and tabs are stable.
+6. Diseñar y probar las protecciones de privacidad. / Design and test privacy protections.
+7. Medir rendimiento y memoria antes de optimizar. / Measure performance and memory use before optimizing.
+8. Preparar paquetes Debian `.deb` reproducibles. / Package reproducible Debian `.deb` builds.
 
 ## Licencia / License
 
