@@ -142,7 +142,7 @@ fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
     if let Some(id) = removed_id { tabs.borrow_mut().remove(&id); }
 
     if notebook.n_pages() == 0 {
-        append_tab(notebook, tabs, session, active_id, next_id, controls, None, &gtk::Box::new(gtk::Orientation::Vertical, 0));
+        append_tab(notebook, tabs, session, active_id, next_id, controls, None, history_list);
     } else if let Some(index) = notebook.current_page() {
         if let Some(current) = notebook.nth_page(Some(index)) {
             let selected = tabs.borrow().iter()
@@ -157,7 +157,7 @@ fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
 
 fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkSession,
               active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
-              history: Option<&Rc<RefCell<VisitHistory>>>) {
+              history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box) {
     let id = next_id.get();
     next_id.set(id.saturating_add(1));
 
@@ -245,11 +245,14 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let active_for_close = Rc::clone(active_id);
     let next_for_close = Rc::clone(next_id);
     let controls_for_close = controls.clone();
+    let history_list_for_close = history_list.downgrade();
     close.connect_clicked(move |_| {
         if let (Some(notebook), Some(page), Some(tabs)) =
             (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
-            close_tab(&notebook, &page, &tabs, &session_for_close,
-                      &active_for_close, &next_for_close, &controls_for_close);
+            if let Some(history_list) = history_list_for_close.upgrade() {
+                close_tab(&notebook, &page, &tabs, &session_for_close,
+                          &active_for_close, &next_for_close, &controls_for_close, &history_list);
+            }
         }
     });
     refresh_active(id, &Rc::downgrade(tabs), active_id, controls);
