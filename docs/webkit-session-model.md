@@ -60,7 +60,7 @@ Fuentes de API para la versión fijada:
 
 ## Navegación y apertura de aplicaciones externas
 
-La señal `decide-policy` se aplica a las decisiones de navegación y creación de ventanas de cada `WebView`. Las redirecciones HTTP/HTTPS continúan bajo el control normal de WebKit; no se abren aplicaciones externas por una redirección web.
+La señal `decide-policy` se aplica a las decisiones de navegación y creación de ventanas de cada `WebView`. Las redirecciones HTTP/HTTPS continúan bajo el control normal de WebKit; no se abren aplicaciones externas por una redirección web. Las navegaciones HTTP/HTTPS que incrustan usuario o contraseña en la URL se bloquean también, aunque procedan de un enlace dentro de una página.
 
 Los esquemas `about:blank`, `data:`, `blob:` y `javascript:` se dejan a WebKit como esquemas internos del contenido web. Los enlaces `mailto:`, `tel:`, `sms:`, `discord:` y `steam:` se consideran candidatos para el manejador de escritorio, pero solo se entregan al sistema si la navegación procede de un gesto del usuario y este confirma en un diálogo. El diálogo muestra el tipo de aplicación solicitado, no la URI completa, que podría contener datos privados. El lanzamiento usa la API asíncrona de GIO y los errores se muestran al usuario.
 
