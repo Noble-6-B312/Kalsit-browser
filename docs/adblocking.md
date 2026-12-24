@@ -20,6 +20,12 @@ The crate's optional `content-blocking` feature exposes `FilterSet::into_content
 - `CbRule` and its nested types implement Serde serialization, so the rules can be serialized to JSON.
 - The returned successful-line list supports aggregate conversion coverage, but it is not a complete per-line diagnostic report. Lines absent from that list may be comments, malformed, unsupported, duplicates, or otherwise not represented. Do not label every unreturned line as a specific unsupported rule.
 
+### Licensing
+
+The upstream repository's current `LICENSE` file and crate manifest identify `adblock-rust` as **MPL-2.0**. This is a file-level copyleft license: source files that constitute covered software and modifications to those covered files carry MPL obligations, while a larger work may combine separate files under other terms if the MPL conditions are met.
+
+Before shipping it, retain the upstream license and notices, document the dependency and its source, and review the exact dependency tree and distribution packaging. This does not decide Rhovian's own project license; that remains undecided. Do not copy upstream source files into Rhovian without preserving the required notices.
+
 ### WebKitGTK / webkit6 0.6.1
 
 The pinned Rust binding documents the needed pieces:
