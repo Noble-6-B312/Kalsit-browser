@@ -6,14 +6,14 @@ A lightweight, privacy-focused desktop web browser for Linux, built with Rust, G
 
 > **Estado / Status:** prototipo técnico inicial / early technical prototype. El repositorio contiene una ventana GTK mínima, una vista WebKit y controles básicos de navegación. Todavía no se ha compilado ni probado en una sesión de escritorio.
 >
-> The repository contains a minimal GTK window, a WebKit view, and basic navigation controls. It has not yet been compiled or tested on a desktop session.
+> The repository contains a minimal GTK window, a WebKit view, and basic navigation controls, including a stop-loading action. It has not yet been compiled or tested on a desktop session.
 
 ## Alcance actual / Current scope
 
 - Escritorio Linux; inicialmente Debian 13. / Linux desktop; initially Debian 13.
 - Interfaz nativa GTK 4. / Native GTK 4 interface.
 - WebKitGTK 6.0 como motor inicial candidato. / WebKitGTK 6.0 as the initial engine candidate.
-- Campo de dirección validado, atrás, adelante, recargar y estado básico de carga/error. / Validated address entry, back, forward, reload, and basic loading/error status.
+- Campo de dirección validado, atrás, adelante, recargar, detener carga y estado básico de carga/error. / Validated address entry, back, forward, reload, stop loading, and basic loading/error status.
 - Sin telemetría propia, cuentas obligatorias ni servicio de sincronización. / No browser-owned telemetry, mandatory account, or synchronization service.
 - Sin dependencia de Chromium/Blink. / No Chromium/Blink dependency.
 
