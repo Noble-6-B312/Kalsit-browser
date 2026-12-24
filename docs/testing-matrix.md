@@ -13,6 +13,10 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Stop control state | Observe Stop before, during, and after navigation | Stop is disabled when idle and enabled only while a load is active |
 | Redirect UI | Load a controlled redirect | Address bar follows the committed/final URI |
 | Address validation | Enter unsupported scheme and embedded credentials | Navigation is rejected and address field indicates an error |
+| Recent pages | Visit several pages and open Recent | Committed page addresses appear newest-first and can be reopened |
+| Recent-page deduplication | Revisit an address already in Recent | Address moves to the front without a duplicate entry |
+| Recent-page limit | Visit more than 30 distinct addresses | Only the newest 30 remain in the session list |
+| Recent-page lifetime | Close and reopen the application | The list starts empty; no browsing history is persisted yet |
 | JavaScript | Exercise a modern JS-heavy site | Core interactions work |
 | Authentication | Sign in to a test account on a supported site | Login and session flow complete |
 | Media | Play HTML5 audio and video | Playback and controls work |
