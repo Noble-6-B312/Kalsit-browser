@@ -171,6 +171,28 @@ Cuando se implemente persistencia:
 - El modo privado futuro debe usar almacenamiento efímero de permisos.
 - No persistir permisos para capacidades cuyo origen iniciador no pueda identificarse de forma fiable.
 
+#### Indicadores y parada de capturas multimedia
+
+**Primera integración en la interfaz (24-12-2026):**
+
+- Cada pestaña observa las propiedades WebKit `camera-capture-state`, `microphone-capture-state` y `display-capture-state` mediante notificaciones GObject locales.
+- Si una propiedad indica `Active` o `Muted`, la etiqueta de esa pestaña muestra qué dispositivo está siendo utilizado y aparece el control **Detener**.
+- El control cambia a `None` únicamente los dispositivos que estaban en estado activo o silenciado. Esto solicita a WebKit que detenga esas capturas.
+- El control afecta solo al `WebView` de esa pestaña; no detiene capturas de otras pestañas.
+- La etiqueta diferencia estados activos y silenciados. No es un indicador del uso de audio reproducido por la página; eso es una propiedad distinta (`is-playing-audio`).
+
+**Límites importantes:**
+
+- WebKit documenta que una página puede volver a solicitar la captura después de que la aplicación establezca el estado `None`. Por eso, detener la captura no equivale a revocar permanentemente el permiso ni a bloquear futuras solicitudes.
+- Las solicitudes posteriores siguen pasando por el diálogo de permisos actual. No se guardan concesiones permanentes.
+- El estado se obtiene de las propiedades del propio `WebView`; no se intenta inferir actividad leyendo JavaScript de la página.
+- La etiqueta muestra la actividad de la pestaña, pero no identifica con certeza el frame/origen incrustado que inició la captura. La limitación de atribución del diálogo de permisos sigue vigente.
+- Esta primera integración no es todavía un panel global de privacidad ni una página de administración de permisos por sitio.
+
+Se reutiliza la API pública de WebKitGTK, no código de Firefox/Brave/Chromium: los tres estados de captura y sus setters están expuestos por `webkit6 0.6.1`. El patrón de interfaz toma como referencia la convención de otros navegadores de hacer visible el uso de dispositivos, adaptada al modelo de pestañas de Caldris.
+
+Las pruebas y la compilación no se han ejecutado. Se debe comprobar en Debian 13 que las notificaciones de las tres propiedades llegan correctamente, que el control detiene cada tipo de captura y que una nueva solicitud vuelve a mostrar el diálogo.
+
 ### 5. Privacidad del perfil local
 
 - El perfil persistente vive en rutas XDG y en Unix sus directorios se restringen a 0700.
@@ -214,6 +236,10 @@ Cuando se implemente persistencia:
 - Rust `PermissionStateQuery`: https://docs.rs/webkit6/0.6.1/webkit6/struct.PermissionStateQuery.html
 - Rust `PermissionState`: https://docs.rs/webkit6/0.6.1/webkit6/enum.PermissionState.html
 - Rust `SecurityOrigin`: https://docs.rs/webkit6/0.6.1/webkit6/struct.SecurityOrigin.html
+- Rust `WebView` en webkit6 0.6.1: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebView.html
+- Rust `MediaCaptureState` en webkit6 0.6.1: https://docs.rs/webkit6/0.6.1/webkit6/enum.MediaCaptureState.html
+- WebKitGTK, propiedad `camera-capture-state`: https://webkitgtk.org/reference/webkit2gtk/stable/property.WebView.camera-capture-state.html
+- WebKitGTK, propiedad `display-capture-state`: https://webkitgtk.org/reference/webkit2gtk/stable/property.WebView.display-capture-state.html
 
 
 #### Catálogo de metadatos del feed (prototipo)
