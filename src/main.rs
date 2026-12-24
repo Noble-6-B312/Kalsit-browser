@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use history::VisitHistory;
+use navigation::NavigationTarget;
 
 use webkit6::{gtk, prelude::*};
 use webkit6::gtk::prelude::*;
@@ -70,7 +71,7 @@ fn main() -> gtk::glib::ExitCode {
         history_popover.set_child(Some(&history_list));
         history_button.set_popover(Some(&history_popover));
         let address_bar = gtk::Entry::new();
-        address_bar.set_placeholder_text(Some("Enter a website address"));
+        address_bar.set_placeholder_text(Some("Search or enter a website address"));
         address_bar.set_hexpand(true);
 
         toolbar.append(&back_button);
@@ -120,8 +121,8 @@ fn main() -> gtk::glib::ExitCode {
 
         let address_view = web_view.clone();
         address_bar.connect_activate(move |entry| {
-            match navigation::normalize_address(entry.text().as_str()) {
-                Ok(uri) => {
+            match navigation::resolve_input(entry.text().as_str()) {
+                Ok(NavigationTarget::Url(uri)) | Ok(NavigationTarget::Search(uri)) => {
                     entry.remove_css_class("error");
                     entry.set_tooltip_text(None);
                     address_view.load_uri(uri.as_str());
