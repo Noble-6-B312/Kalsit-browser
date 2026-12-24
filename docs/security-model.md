@@ -65,19 +65,37 @@ Safe Browsing v5 mejora la privacidad respecto de enviar URLs completas: `hashes
 
 **Resultado de esta revisión: no hay todavía una fuente aprobada para distribuir con Caldris.** No se añadirá ningún feed, clave API ni consulta remota hasta confirmar por escrito los derechos de uso/redistribución y documentar exactamente los datos transmitidos. Es preferible mantener la protección antiphishing pendiente a introducir una fuente con licencia ambigua o condiciones incompatibles.
 
-#### Nuevo candidato: PhishDestroy (pendiente de diligencia)
+#### Nuevo candidato: PhishDestroy / Destroylist (pendiente de diligencia)
 
-Se identificó un candidato adicional que merece una revisión más profunda:
-- PhishDestroy publica una lista de dominios y afirma que el conjunto de datos se distribuye bajo CC0 1.0; separa un feed primario curado de otro comunitario agregado. También publica listas activas verificadas por DNS y listas con comprobación de contenido HTTP.
-- Su documentación distingue la licencia CC0 de los datos de la licencia MIT del código y ofrece JSON/TXT descargables. La fuente declara actualizaciones frecuentes y expone checksums SHA-256 en su repositorio.
-- El feed comunitario agrega fuentes externas; no debe tratarse como equivalente al feed primario. La página describe 13+ fuentes, parsers propios y enriquecimiento mediante servicios externos, pero el listado JSON de dominios solo contiene hostnames y no incluye una cadena de procedencia por entrada.
-- Un checksum publicado junto al feed ayuda a detectar corrupción accidental, pero no equivale a una firma independiente del proveedor. No se encontró en esta revisión una firma criptográfica verificable del paquete.
-- El tamaño de la lista y el uso de dominios en lugar de URLs completas pueden facilitar la comparación local, pero un bloqueo por dominio puede afectar servicios compartidos, subdominios legítimos o dominios que cambian de propietario. La lista no debe aplicarse como bloqueo ciego sin probar falsos positivos y excepciones.
-- Antes de aprobarlo, confirmar con el mantenedor que la declaración CC0 cubre todos los datos del feed primario que se pretende redistribuir, que no incorpora datos de terceros con restricciones incompatibles y qué política de retirada/corrección de falsos positivos ofrece. Revisar también estabilidad de URLs, formato, cadencia, historial de cambios y proceso de respuesta a incidentes.
+La inspección de las fuentes primarias del proyecto aporta más detalle, pero también revela una discrepancia de licencia que impide aprobarlo por ahora.
 
-Por ahora PhishDestroy es el candidato más prometedor de los revisados para una evaluación técnica adicional, no una fuente aprobada ni una garantía de detección. No usar el feed comunitario agregado ni su API en tiempo real en el prototipo. Si se continúa, empezar con un snapshot del feed primario en un entorno de prueba, validar su procedencia/licencia y medir falsos positivos antes de diseñar la actualización automática.
+**Lo que se pudo verificar:**
+- La página oficial del dataset declara CC0 1.0 para los datos y MIT para el código del repositorio.
+- El repositorio GitHub `phishdestroy/destroylist` contiene un archivo raíz `LICENSE` MIT. La página web distingue esa licencia del dataset CC0, pero el repositorio no incluye, en la raíz examinada, una licencia CC0 independiente junto al `list.json`.
+- La ficha de Hugging Face declara MIT para el dataset. Esto contradice o, como mínimo, no coincide con la declaración CC0 de la página oficial.
+- `list.json` es un array JSON de hostnames, no un conjunto de objetos con fuente, evidencia, fecha de detección o confianza individual.
+- La documentación del pipeline dice que la lista Primary se revisa y añade directamente por el equipo; Community se agrega de más de 13 fuentes externas. No son feeds equivalentes.
+- La lista de exclusiones `allow/allowlist.json` se aplica durante la validación, y las apelaciones aprobadas pueden generar exclusiones. Es una señal útil de proceso de corrección, pero no sustituye una auditoría independiente.
+- Los feeds DNS-active solo indican que un dominio resolvió durante la comprobación; no demuestran que el sitio siga mostrando phishing. Los feeds HTTP-content tienen mayor evidencia de actividad observada, pero el propio proyecto advierte sobre cloaking.
+- El repositorio publica `meta.json` en la rama `dist` con hashes SHA-256 de archivos. Esto ayuda a comprobar integridad respecto de esos metadatos, pero si lista y metadatos proceden del mismo repositorio/cuenta, no constituye una firma independiente ni autentica por sí solo al editor.
+- La documentación indica que los dominios se normalizan, deduplican y en ciertos procesos se convierten a dominios registrables; también excluye raíces de proveedores de hosting de determinadas listas de raíz. Caldris no debe asumir que todos los formatos tienen la misma semántica.
 
-Phishing.Database también publica listas y un repositorio con licencia MIT, pero la revisión no encontró una declaración independiente y suficientemente clara que resuelva los derechos y la procedencia de todos los datos agregados de sus feeds. No confundir la licencia del repositorio/código con una licencia inequívoca de cada dataset de terceros.
+**Decisión de licencia:** no redistribuir todavía. La página oficial, el archivo MIT del repositorio y la ficha de Hugging Face no presentan una señal única e inequívoca para el dataset concreto que consumiríamos. Solicitar confirmación escrita al mantenedor de que el archivo `list.json` de la rama `main` está cubierto por CC0 1.0, que la declaración cubre todos los datos incluidos y que no se incorporan registros de terceros con restricciones incompatibles. Guardar la respuesta y la versión/hash del feed como parte de la diligencia del proyecto.
+
+**Decisión técnica provisional:** si se resuelve la licencia, evaluar únicamente el feed Primary curado, no Community, API ni servicios de consulta por visita. Empezar con un snapshot separado del código de Caldris. No copiar una lista viva al repositorio del navegador.
+
+Antes de cualquier bloqueo:
+1. Validar cada hostname estrictamente (longitud, etiquetas DNS, puntos, caracteres, IDNA y rechazo de IPs/URLs malformadas).
+2. Comparar límites de dominio por etiquetas, nunca por simple coincidencia de sufijos de texto: `notexample.com` no debe coincidir con `example.com`.
+3. Definir expresamente si una entrada raíz cubre subdominios; mostrar el dominio que produjo la coincidencia y no tratar el feed como evidencia infalible.
+4. Diseñar una página de advertencia reversible, con opción temporal de continuar y una forma de reportar falsos positivos.
+5. Rechazar actualizaciones incompletas o corruptas: límite de tamaño, parseo completo, conteo/anomalías, hash, escritura temporal y reemplazo atómico; conservar la última copia válida.
+6. No instalar un feed vacío si el proveedor devuelve error, HTML, JSON inválido o una caída inesperada del número de entradas.
+7. Mostrar fecha de actualización y estado de antigüedad. La protección no debe presentarse como activa si la lista está vencida o nunca se descargó.
+
+PhishDestroy sigue siendo un candidato técnico para una prueba aislada, no una fuente aprobada ni una garantía de detección. No se integra al código de producción hasta resolver licencia, procedencia y comportamiento ante falsos positivos.
+
+Phishing.Database también publica listas, pero la licencia del repositorio/código no demuestra por sí sola los derechos de todos los datos agregados. No se selecciona como fuente en esta etapa.
 
 Una posible fase posterior podría evaluar un proveedor con licencia explícita para integración en navegadores redistribuidos, o una lista de dominio público/CC0 con procedencia y mantenimiento verificables. También puede evaluarse un importador de listas locales elegidas por el usuario, claramente etiquetadas como listas personales y sin afirmar que constituyen protección completa.
 
@@ -119,8 +137,11 @@ Cuando se implemente persistencia:
 - Firefox, protección contra phishing y malware y datos transmitidos: https://support.mozilla.org/en-US/kb/how-does-phishing-and-malware-protection-work
 - PhishTank, información para desarrolladores y descargas de bases: https://www.phishtank.org/developer_info.php
 - PhishDestroy, descripción y licencia declarada del dataset: https://phishdestroy.io/dataset
-- PhishDestroy, repositorio de feeds y metodología publicada: https://github.com/phishdestroy/destroylist
-- PhishDestroy, licencia MIT del código del repositorio (no sustituye la licencia CC0 declarada para los datos): https://github.com/phishdestroy/destroylist/blob/main/LICENSE
+- PhishDestroy, repositorio Destroylist y feeds: https://github.com/phishdestroy/destroylist
+- PhishDestroy, archivo LICENSE MIT del repositorio: https://github.com/phishdestroy/destroylist/blob/main/LICENSE
+- PhishDestroy, pipeline y distinción Primary/Community: https://github.com/phishdestroy/destroylist/wiki/Data-Pipeline
+- PhishDestroy, especificación de feeds, cadencia y metadatos: https://github.com/phishdestroy/destroylist
+- PhishDestroy, ficha Hugging Face (licencia declarada MIT): https://huggingface.co/datasets/phishdestroy/destroylist
 - Phishing.Database, repositorio y feeds: https://github.com/Phishing-Database/Phishing.Database
 - PhishTank, términos actuales y archivo de términos anteriores: https://phishtank.net/terms.php
 - Cisco, términos generales actualmente enlazados por PhishTank: https://www.cisco.com/c/en/us/about/legal/cloud-and-software/end_user_license_agreement.html
