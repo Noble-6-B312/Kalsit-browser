@@ -62,7 +62,7 @@ The converter also inserts an approximation for first-party document behavior be
 
 ## Alternative path: WebKit web-process extension
 
-A second, more capable integration path has now been confirmed in the Rust bindings: the separate `webkit-web-process-extension6 0.6.1` crate exposes `WebPage::connect_send_request`.
+A request-level interception hook exists in WebKit's C API, and a separate Rust binding crate exposes a wrapper for it. However, the currently published Rust crate is `webkit-web-process-extension6 0.6.0` (not 0.6.1), and the generated callback has a nullability mismatch described below. This is research only, not an approved integration path.
 
 The WebKit signal is emitted immediately before a request is sent. A handler can modify the request or cancel it. It is emitted again for redirects, with the previous response supplied as context. This is a real request interception point inside the web process, unlike the UI-only content-filter conversion path.
 
@@ -74,7 +74,7 @@ The Rust extension bindings document the required loading model:
 - Configure the extension directory on the `WebContext` before pages are loaded.
 - Use the WebContext extension-initialization signal at the documented point in startup.
 
-This may let Rhovian use the full `adblock-rust` network matching engine for requests instead of translating every network rule into Apple's content-blocking format. It is **not** proof of full Brave parity: cosmetic rules, scriptlets, redirects/resource replacements, CSP, and browser-specific behavior each need separate analysis and tests.
+In theory, a request hook could call `adblock-rust` directly instead of translating network rules into Apple's content-blocking format. In practice, the current callback does not yet provide a safe or proven mapping for the request context that `adblock-rust` requires. Do not assume this route can deliver full matching until both the pointer-safety and context-mapping blockers are resolved. Cosmetic rules, scriptlets, redirects/resource replacements, CSP, and browser-specific behavior would still need separate analysis and tests.
 
 Important implementation risks:
 
