@@ -203,6 +203,25 @@ mod tests {
         fs::remove_dir_all(directory).expect("temporary directory removed");
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn refuses_to_replace_a_symlink_destination() {
+        use std::os::unix::fs::symlink;
+
+        let directory = temporary_directory();
+        let target = directory.join("target.json");
+        let destination = directory.join("primary.json");
+        fs::write(&target, b"do-not-touch").expect("target written");
+        symlink(&target, &destination).expect("symlink created");
+        let bytes = fixture();
+
+        let result = install_verified_snapshot(&bytes, &checksum(&bytes), &destination);
+        assert!(result.is_err());
+        assert_eq!(fs::read(&target).expect("target remains"), b"do-not-touch");
+        assert!(fs::symlink_metadata(&destination).expect("symlink remains").file_type().is_symlink());
+        fs::remove_dir_all(directory).expect("temporary directory removed");
+    }
+
     #[test]
     fn rejects_malformed_checksum_before_writing() {
         let directory = temporary_directory();
