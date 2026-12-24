@@ -87,6 +87,21 @@ Important implementation risks:
 
 Therefore, keep the native WebKit content-filter route as the simpler baseline and evaluate the extension route in a separate experiment. Do not add this crate to the main application or create the extension binary until the minimal prototype can demonstrate correct blocking and exceptions.
 
+## Web-process extension lifecycle warning
+
+The current WebKitGTK migration documentation contains an explicit maintenance warning: since WebKitGTK 2.40, the entire web-process API may be removed in the future. The current 6.0 API reference still documents the extension and its `send-request` signal, but current availability does not guarantee long-term API stability.
+
+Consequences for Rhovian:
+
+- Treat the web-process extension as an optional experiment, not a core architectural dependency.
+- Do not make browser startup or ordinary navigation depend on the extension loading successfully.
+- Keep the native content-filter path as the first integration candidate, subject to compatibility testing.
+- Before adopting the extension, check the exact WebKitGTK version shipped by Debian 13 and its support policy; test the extension on that runtime.
+- Reassess the design whenever WebKitGTK publishes a migration/deprecation change affecting the web-process API.
+- If the API is removed or becomes unsupported, Rhovian must still launch and browse normally; only the experimental advanced-blocking path may be unavailable.
+
+Reference: https://github.com/WebKit/WebKit/blob/main/Source/WebKit/gtk/migrating-to-webkitgtk-6.0.md
+
 ## Proposed minimal integration spike
 
 Do this in an isolated test target or temporary branch, not in the main browser startup path:
