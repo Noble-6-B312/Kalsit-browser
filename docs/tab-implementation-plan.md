@@ -8,7 +8,7 @@ The Libadwaita and GTK-only spikes remain separate so they can be compared on De
 
 ## Production session groundwork
 
-`src/main.rs` creates one explicit `NetworkSession` for the browser window and passes it to every ordinary WebView. The session is retained by the window-level owner and tab records. This establishes the profile-level boundary used by production tabs. Persistence-path configuration, private browsing, and popup creation remain unimplemented. The session currently uses WebKit's default data/cache locations, so XDG directory policy remains unresolved.
+`src/main.rs` creates one explicit `NetworkSession` for the browser window and passes it to every ordinary WebView. The session is retained by the window-level owner and tab records. This establishes the profile-level boundary used by production tabs. Persistence-path configuration and private browsing remain unimplemented. The session currently uses WebKit's default data/cache locations, so XDG directory policy remains unresolved.
 
 ## Production tabs
 
@@ -23,7 +23,7 @@ Implemented in `src/main.rs`:
 - Update shared controls only for the selected tab.
 - Keep the recent-pages list shared across tabs and bounded to 30 committed addresses.
 
-This is an initial source integration, not a runtime-validated browser feature. The tab strip's KDE appearance, keyboard navigation, rapid close/reorder behavior, multiple concurrent loads, and renderer recovery still require local tests. Popup creation (`target=_blank` / `window.open()`), downloads, permissions, private browsing, persistent XDG paths, and session restore remain unimplemented. Page-requested `window.close()` is handled for existing tabs.
+This is an initial source integration, not a runtime-validated browser feature. The tab strip's KDE appearance, keyboard navigation, rapid close/reorder behavior, multiple concurrent loads, and renderer recovery still require local tests. Related popup creation (`target=_blank` / `window.open()`) now creates hidden notebook tabs and presents them on `ready-to-show`. Page-requested `window.close()` is handled through the common tab-removal path. Downloads, permissions, private browsing, persistent XDG paths, and session restore remain unimplemented.
 
 ## WebKit integration spike
 
@@ -39,7 +39,7 @@ The spike currently includes:
 - New-tab, close-tab, reorder-tab and last-tab replacement behavior.
 - Basic HTTP/HTTPS navigation only; search resolution is intentionally absent.
 
-It does not yet implement private browsing, downloads, permission prompts, popups, `target=_blank`, session restore, persistent XDG directory selection, or production-grade error/recovery UI. It is source-level work only and must not be described as compiled or runtime-tested.
+It does not yet implement private browsing, downloads, permission prompts, session restore, persistent XDG directory selection, or production-grade error/recovery UI. Popup handling has moved into production and should no longer be considered part of this spike's remaining scope. It is source-level work only and must not be described as compiled or runtime-tested.
 
 ## Production ownership model
 
@@ -109,7 +109,7 @@ If the tab strip imposes unwanted Adwaita styling on KDE Plasma, or if package a
 
 ## Explicitly deferred
 
-- Popup and `target=_blank` integration into production.
+- Harden and validate popup lifecycle under real browsing, including rapid close and nested popup requests.
 - Downloads, permission prompts, and close confirmation with active work.
 - Private browsing and isolated data stores.
 - Session restore.
