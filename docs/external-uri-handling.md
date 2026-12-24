@@ -69,3 +69,19 @@ External application launches should be reviewed individually and presented to t
 6. Only then consider user-configurable custom protocol integrations, based on a concrete use case.
 
 No implementation or runtime behavior is claimed by this design note.
+
+## Reference behavior checked
+
+The design follows documented desktop/browser behavior rather than application-specific integrations:
+
+- Firefox documents that links opened from other applications are sent to the system's default browser, including on KDE Plasma. Caldris should participate through the desktop's normal default-application mechanism, not detect Discord or individual games.
+- GLib documents that a unique `GApplication` routes activation/open requests to the primary instance over the session bus; the `open` signal is intended for incoming files/URIs when the application advertises the corresponding handling flag.
+- The desktop entry declares only the URI schemes the application supports. GNOME's integration guidance documents the `x-scheme-handler/<scheme>` MIME declarations and URI command-line field.
+- GTK/GIO's default-application APIs resolve handlers by URI scheme; Caldris should not try to become a handler for schemes owned by other applications.
+
+References:
+- Firefox default browser behavior (including KDE): https://support.mozilla.org/en-US/kb/change-your-default-browser
+- GLib GApplication lifecycle and primary-instance behavior: https://gnome.pages.gitlab.gnome.org/gtk/gio/class.Application.html
+- GLib GApplication open signal: https://gnome.pages.gitlab.gnome.org/gtk/gio/method.Application.open.html
+- GNOME desktop URI scheme registration guidance: https://developer-gnome-org-gabrielteixeira-f2aba77fbe97f0b9c8a4ce0e5bb.pages.gitlab.gnome.org/documentation/guidelines/maintainer/integrating.html
+- GIO URI-scheme default application lookup: https://gnome.pages.gitlab.gnome.org/gtk/gio/iface.AppInfo.html
