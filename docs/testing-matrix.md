@@ -25,7 +25,9 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Conversion | Convert a small known ABP list with adblock-rust | JSON is valid; converted rule count and successful source-line count are recorded |
 | Conversion coverage | Include unsupported scriptlet, redirect, CSP, and removeparam rules | Unsupported behavior is documented; it is not reported as active |
 | WebKit bridge | Import converted JSON into WebKit's filter store | Filter compiles and can be attached to a WebView |
-| Web-process extension | Load a minimal extension and receive a test request | Extension initializes in the web process and observes the request |
+| Web-process extension | Load a minimal extension and receive a test request | Extension initializes in the web process and observes the request; do not use the current generated callback until its nullability defect is fixed |
+| Nullable callback safety | Trigger an ordinary request with no redirect response | Handler safely receives and handles a null response pointer without constructing a Rust reference |
+| Redirect callback safety | Trigger a real HTTP redirect | Handler safely receives the non-null previous response and matches the redirected URL |
 | Request cancellation | Cancel one controlled third-party request in `send-request` | Only the matching request is cancelled; top-level page remains usable |
 | Request exceptions | Apply an exception rule to the same controlled request | Request is allowed when the exception should win |
 | Redirect context | Follow a controlled redirect chain | Redirect matching uses the new URL and previous response context correctly |
