@@ -40,18 +40,19 @@ struct BrowserController {
 }
 
 impl BrowserController {
-    fn open_external_url(&self, uri: &url::Url) {
+    fn open_external_url(&self, uri: &url::Url, reuse_start_tab: bool) {
         let current = self.tabs.borrow().get(&self.active_id.get()).map(|tab| {
             let is_empty_start = tab.stack.visible_child_name().as_deref() == Some("start")
                 && tab.web_view.uri().is_none();
             (tab.web_view.clone(), tab.stack.clone(), is_empty_start)
         });
 
-        let view = if let Some((view, stack, true)) = current {
-            stack.set_visible_child_name("web");
-            view
-        } else {
-            let (view, _) = append_tab(
+        let view = if reuse_start_tab {
+            if let Some((view, stack, true)) = current {
+                stack.set_visible_child_name("web");
+                view
+            } else {
+                let (view, _) = append_tab(
                 &self.notebook, &self.tabs, &self.session,
                 &self.active_id, &self.next_id, &self.controls,
                 Some(&self.history), &self.history_list, None, false,
@@ -562,13 +563,14 @@ fn main() -> gtk::glib::ExitCode {
             if controller.borrow().is_none() {
                 app.activate();
             }
-            let Some(browser) = controller.borrow().as_ref() else {
+            let browser_ref = controller.borrow();
+            let Some(browser) = browser_ref.as_ref() else {
                 return;
             };
-            for file in files {
+            for (index, file) in files.iter().enumerate() {
                 let uri = file.uri();
                 if let Ok(url) = navigation::parse_external_uri(uri.as_str()) {
-                    browser.open_external_url(&url);
+                    browser.open_external_url(&url, index == 0);
                 }
             }
         });
