@@ -284,6 +284,47 @@ fn attach_permission_policy(web_view: &webkit6::WebView) {
     });
 }
 
+fn capture_state_text(
+    state: webkit6::MediaCaptureState,
+    active: &'static str,
+    muted: &'static str,
+) -> Option<&'static str> {
+    match state {
+        webkit6::MediaCaptureState::None => None,
+        webkit6::MediaCaptureState::Active => Some(active),
+        webkit6::MediaCaptureState::Muted => Some(muted),
+        _ => Some(active),
+    }
+}
+
+fn refresh_capture_indicator(
+    view: &webkit6::WebView,
+    indicator: &gtk::Label,
+    stop: &gtk::Button,
+) {
+    let mut active = Vec::new();
+
+    if let Some(value) = capture_state_text(
+        view.camera_capture_state(), "Cámara", "Cámara silenciada",
+    ) {
+        active.push(value);
+    }
+    if let Some(value) = capture_state_text(
+        view.microphone_capture_state(), "Micrófono", "Micrófono silenciado",
+    ) {
+        active.push(value);
+    }
+    if let Some(value) = capture_state_text(
+        view.display_capture_state(), "Pantalla compartida", "Pantalla compartida silenciada",
+    ) {
+        active.push(value);
+    }
+
+    indicator.set_text(&active.join(" · "));
+    indicator.set_visible(!active.is_empty());
+    stop.set_visible(!active.is_empty());
+}
+
 fn active_view(tabs: &Tabs, active_id: &Cell<u32>) -> Option<webkit6::WebView> {
     tabs.borrow().get(&active_id.get()).map(|tab| tab.web_view.clone())
 }
@@ -434,10 +475,24 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let title = gtk::Label::new(Some(START_TITLE));
     title.set_ellipsize(gtk::pango::EllipsizeMode::End);
     title.set_max_width_chars(22);
+    let capture_indicator = gtk::Label::new(None);
+    capture_indicator.add_css_class("dim-label");
+    capture_indicator.set_tooltip_text(Some(
+        "Esta pestaña está usando uno o más dispositivos multimedia.",
+    ));
+    capture_indicator.set_visible(false);
+    let stop_capture = gtk::Button::with_label("Detener");
+    stop_capture.set_tooltip_text(Some(
+        "Detiene las capturas activas de esta pestaña. La página puede volver a solicitarlas.",
+    ));
+    stop_capture.add_css_class("flat");
+    stop_capture.set_visible(false);
     let close = gtk::Button::with_label("×");
     close.set_tooltip_text(Some("Cerrar pestaña"));
     close.add_css_class("flat");
     tab_label.append(&title);
+    tab_label.append(&capture_indicator);
+    tab_label.append(&stop_capture);
     tab_label.append(&close);
 
     tabs.borrow_mut().insert(id, TabRecord {
@@ -452,6 +507,53 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         if let Some(index) = notebook.page_num(&page) { notebook.set_current_page(Some(index)); }
         active_id.set(id);
     }
+
+    let capture_indicator_ref = capture_indicator.downgrade();
+    let stop_capture_ref = stop_capture.downgrade();
+    let capture_view = web_view.clone();
+    let refresh_capture = move || {
+        if let (Some(indicator), Some(stop)) =
+            (capture_indicator_ref.upgrade(), stop_capture_ref.upgrade()) {
+            refresh_capture_indicator(&capture_view, &indicator, &stop);
+        }
+    };
+    web_view.connect_notify_local(Some("camera-capture-state"), move |_, _| {
+        refresh_capture();
+    });
+
+    let capture_indicator_ref = capture_indicator.downgrade();
+    let stop_capture_ref = stop_capture.downgrade();
+    let capture_view = web_view.clone();
+    web_view.connect_notify_local(Some("microphone-capture-state"), move |_, _| {
+        if let (Some(indicator), Some(stop)) =
+            (capture_indicator_ref.upgrade(), stop_capture_ref.upgrade()) {
+            refresh_capture_indicator(&capture_view, &indicator, &stop);
+        }
+    });
+
+    let capture_indicator_ref = capture_indicator.downgrade();
+    let stop_capture_ref = stop_capture.downgrade();
+    let capture_view = web_view.clone();
+    web_view.connect_notify_local(Some("display-capture-state"), move |_, _| {
+        if let (Some(indicator), Some(stop)) =
+            (capture_indicator_ref.upgrade(), stop_capture_ref.upgrade()) {
+            refresh_capture_indicator(&capture_view, &indicator, &stop);
+        }
+    });
+
+    let capture_view_for_stop = web_view.clone();
+    let capture_indicator_ref = capture_indicator.downgrade();
+    let stop_capture_ref = stop_capture.downgrade();
+    stop_capture.connect_clicked(move |_| {
+        capture_view_for_stop.set_camera_capture_state(webkit6::MediaCaptureState::None);
+        capture_view_for_stop.set_microphone_capture_state(webkit6::MediaCaptureState::None);
+        capture_view_for_stop.set_display_capture_state(webkit6::MediaCaptureState::None);
+        if let (Some(indicator), Some(stop)) =
+            (capture_indicator_ref.upgrade(), stop_capture_ref.upgrade()) {
+            refresh_capture_indicator(&capture_view_for_stop, &indicator, &stop);
+        }
+    });
+    refresh_capture_indicator(&web_view, &capture_indicator, &stop_capture);
 
     let weak_tabs = Rc::downgrade(tabs);
     let active = Rc::clone(active_id);
