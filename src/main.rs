@@ -57,6 +57,66 @@ impl Controls {
     }
 }
 
+fn permission_label(type_name: &str) -> &'static str {
+    if type_name.contains("Geolocation") {
+        "tu ubicación"
+    } else if type_name.contains("UserMedia") {
+        "tu cámara o micrófono"
+    } else if type_name.contains("Notification") {
+        "mostrar notificaciones"
+    } else if type_name.contains("PointerLock") {
+        "bloquear el puntero"
+    } else if type_name.contains("Clipboard") {
+        "acceder al portapapeles"
+    } else if type_name.contains("DeviceInfo") {
+        "información de tus dispositivos"
+    } else if type_name.contains("WebsiteDataAccess") {
+        "acceder a datos de otro sitio"
+    } else if type_name.contains("MediaKeySystem") {
+        "usar contenido multimedia protegido"
+    } else if type_name.contains("XR") {
+        "iniciar una sesión de realidad virtual o aumentada"
+    } else {
+        "una función protegida del navegador"
+    }
+}
+
+fn attach_permission_policy(web_view: &webkit6::WebView) {
+    web_view.connect_permission_request(|view, request| {
+        let permission = permission_label(request.type_().name());
+        let origin = view.uri()
+            .and_then(|uri| url::Url::parse(uri.as_str()).ok())
+            .and_then(|uri| uri.host_str().map(str::to_owned))
+            .unwrap_or_else(|| "este sitio".to_string());
+
+        let dialog = gtk::MessageDialog::builder()
+            .message_type(gtk::MessageType::Question)
+            .buttons(gtk::ButtonsType::YesNo)
+            .text("Solicitud de permiso")
+            .secondary_text(format!(
+                "{origin} solicita permiso para {permission}. ¿Quieres permitirlo?"
+            ))
+            .modal(true)
+            .build();
+
+        if let Some(parent) = view.root().and_then(|root| root.downcast::<gtk::Window>().ok()) {
+            dialog.set_transient_for(Some(&parent));
+        }
+
+        let pending_request = request.clone();
+        dialog.connect_response(move |dialog, response| {
+            if response == gtk::ResponseType::Yes {
+                pending_request.allow();
+            } else {
+                pending_request.deny();
+            }
+            dialog.close();
+        });
+        dialog.present();
+        true
+    });
+}
+
 fn active_view(tabs: &Tabs, active_id: &Cell<u32>) -> Option<webkit6::WebView> {
     tabs.borrow().get(&active_id.get()).map(|tab| tab.web_view.clone())
 }
@@ -176,6 +236,8 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     } else {
         webkit6::WebView::builder().network_session(session).build()
     };
+    attach_permission_policy(&web_view);
+
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     let start = gtk::Box::new(gtk::Orientation::Vertical, 12);
@@ -417,6 +479,26 @@ fn add_search_provider_option(
         status.set_text(&format!("Buscador cambiado a {}", provider_for_click.name));
     });
     menu.append(&option);
+}
+
+#[cfg(test)]
+mod permission_tests {
+    use super::permission_label;
+
+    #[test]
+    fn known_permission_types_have_specific_prompts() {
+        assert_eq!(permission_label("WebKitGeolocationPermissionRequest"), "tu ubicación");
+        assert_eq!(permission_label("WebKitUserMediaPermissionRequest"), "tu cámara o micrófono");
+        assert_eq!(permission_label("WebKitNotificationPermissionRequest"), "mostrar notificaciones");
+    }
+
+    #[test]
+    fn unknown_permission_types_are_not_silently_trusted() {
+        assert_eq!(
+            permission_label("WebKitFuturePermissionRequest"),
+            "una función protegida del navegador"
+        );
+    }
 }
 
 fn main() -> gtk::glib::ExitCode {
