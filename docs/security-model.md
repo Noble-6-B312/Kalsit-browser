@@ -226,3 +226,16 @@ La API actual documenta `/v1/feeds` como un objeto `lists.primary.files.json` co
 - El esquema de estado v2 guarda el nombre del snapshot; el cargador mantiene compatibilidad con estados v1 que usan el archivo fijo anterior.
 - La limpieza de snapshots antiguos queda pospuesta: primero se prioriza conservar recuperación segura y evitar borrar una versión todavía referenciada.
 - No hay temporizador, actualización automática en segundo plano ni bloqueo de navegación conectado todavía.
+
+
+#### Servicio de política de caché (prototipo)
+
+- `src/threat_service.rs` coordina en una sola operación de fondo la carga/verificación de la caché y la decisión de actualizar.
+- Si no existe una caché válida, intenta obtener un snapshot completo. Si existe una caché reciente con menos de seis horas desde la descarga, no realiza una solicitud de red.
+- A partir de seis horas vuelve a consultar el feed. La caché se etiqueta como obsoleta después de 24 horas, pero no se elimina: si la actualización falla, se conserva la última copia previamente verificada.
+- Un reloj del sistema que sitúe la descarga en el futuro fuerza una actualización y no convierte la caché en reciente.
+- El resultado distingue entre actualización no necesaria, actualización completada y fallo; también conserva el error de carga inicial cuando la caché anterior no era válida.
+- La API es de una sola ejecución iniciada explícitamente por el llamador. No hay temporizador, actualización periódica, integración con GTK ni bloqueo de navegación.
+- Las pruebas de política cubren caché ausente, umbral de seis horas, caché obsoleta y desfase del reloj. Están escritas, no ejecutadas.
+
+El servicio ejecuta carga, disco y red en un único hilo de trabajo; no toca objetos GTK. La interfaz aún debe iniciar la operación y consumir su receptor sin bloquear el bucle principal antes de que la protección pueda considerarse activa.
