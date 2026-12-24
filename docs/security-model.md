@@ -235,10 +235,13 @@ La API actual documenta `/v1/feeds` como un objeto `lists.primary.files.json` co
 - A partir de seis horas vuelve a consultar el feed. La caché se etiqueta como obsoleta después de 24 horas, pero no se elimina: si la actualización falla, se conserva la última copia previamente verificada.
 - Un reloj del sistema que sitúe la descarga en el futuro fuerza una actualización y no convierte la caché en reciente.
 - El resultado distingue entre actualización no necesaria, actualización completada y fallo; también conserva el error de carga inicial cuando la caché anterior no era válida.
-- La API es de una sola ejecución iniciada explícitamente por el llamador. No hay temporizador, actualización periódica, integración con GTK ni bloqueo de navegación.
+- La API es de una sola ejecución iniciada explícitamente por el llamador. No hay temporizador ni actualización periódica durante una sesión.
+- `profile::threat_cache_paths()` prepara `$XDG_DATA_HOME/rhovian-browser/threats` con permisos privados Unix `0700` y devuelve las rutas del snapshot y del estado.
+- Al crear la ventana principal, GTK inicia el servicio una sola vez. La interfaz consulta el canal mediante un temporizador local de 100 ms; la carga, el disco, el parseo y la red permanecen en el hilo de trabajo.
+- Un indicador separado informa si la lista está disponible, obsoleta, tiene desfase de reloj o no pudo cargarse, además del resultado de la actualización. El texto deja explícito que el bloqueo todavía no está activado.
 - Las pruebas de política cubren caché ausente, umbral de seis horas, caché obsoleta y desfase del reloj. Están escritas, no ejecutadas.
 
-El servicio ejecuta carga, disco y red en un único hilo de trabajo; no toca objetos GTK. La interfaz aún debe iniciar la operación y consumir su receptor sin bloquear el bucle principal antes de que la protección pueda considerarse activa.
+El servicio ya se inicia al arrancar la ventana y su resultado se refleja en la interfaz sin bloquear el bucle GTK. Esto solo prepara y muestra el estado de la lista local: todavía no se pasa el `ThreatList` a las pestañas ni se bloquea ninguna navegación. No se debe interpretar el indicador como protección antiphishing activa.
 
 
 #### Clasificación local de navegación (motor de decisión)
