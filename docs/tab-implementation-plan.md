@@ -30,9 +30,10 @@ Only after one of the widget approaches is accepted should a second spike put on
 
 ### Window-level controller
 Owns:
-- `AdwTabView` and `AdwTabBar`.
+- The selected tab widget implementation (GTK-only or Libadwaita, not yet chosen).
 - Shared toolbar and address entry.
 - Selected-page routing for Back, Forward, Reload, Stop, Home, and status.
+- The normal persistent `NetworkSession`, shared by all ordinary tabs.
 - Session-level visit history.
 - Download manager and permission-request routing.
 
@@ -58,11 +59,17 @@ A tab page is the identity boundary. Signal handlers must update the shared tool
 7. WebKit create/new-window requests require a deliberate policy. Do not discard a request silently or create an unattached WebView.
 8. The final-tab policy is to create a new native start tab. This is an application decision, not assumed AdwTabView behavior.
 
-## WebKit context and data
+## WebKit network sessions and data
 
-Normal tabs should use the normal browsing profile and its shared WebKit context/data store. Do not allocate an isolated persistent profile per tab. Confirm the exact runtime behavior with WebKitGTK 6.0 on Debian 13.
+WebKitGTK 6.0 moved networking ownership to `WebKitNetworkSession`. Do not design new code around the older assumption that `WebContext` or `WebsiteDataManager` owns all networking APIs.
 
-Private browsing is out of scope for the first tab implementation. When introduced, it must use a separate ephemeral website-data store/context and must not be implemented merely by suppressing visit-history recording.
+- Ordinary tabs share one explicitly owned persistent `NetworkSession` for the browser profile. Pass that same object to each `WebView` at construction; do not create one persistent session per tab.
+- Keep the session object alive at window/application scope for at least as long as its WebViews.
+- Use a separate `NetworkSession::new_ephemeral()` for private browsing when that feature is implemented. Never pass the normal session to private views.
+- Downloads are observed through the owning `NetworkSession`'s `download-started` signal, not the removed `WebContext::download-started` signal.
+- Decide persistent data/cache directory policy using XDG locations before implementation. Do not hardcode a personal path or silently fall back to an undocumented location.
+
+Private browsing remains out of scope for the first tab implementation. It must isolate cookies, website data, cache and other session-owned state; merely suppressing visit-history recording is insufficient.
 
 ## Dependencies and compatibility
 
