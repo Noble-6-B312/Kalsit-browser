@@ -134,6 +134,102 @@ fn permission_origin(uri: Option<&str>) -> String {
         .unwrap_or_else(|| "origen desconocido".to_string())
 }
 
+fn confirm_external_uri(
+    view: &webkit6::WebView,
+    uri: String,
+    protocol: navigation::ExternalProtocol,
+) {
+    let parent = view.root().and_then(|root| root.downcast::<gtk::Window>().ok());
+    let dialog = gtk::MessageDialog::builder()
+        .message_type(gtk::MessageType::Question)
+        .buttons(gtk::ButtonsType::YesNo)
+        .text("Abrir una aplicación externa")
+        .secondary_text(format!(
+            "Este enlace solicita abrir la aplicación asociada con {}. ¿Quieres continuar?",
+            protocol.label()
+        ))
+        .modal(true)
+        .build();
+    if let Some(parent) = parent.as_ref() {
+        dialog.set_transient_for(Some(parent));
+    }
+
+    dialog.connect_response(move |dialog, response| {
+        if response == gtk::ResponseType::Yes {
+            let parent_for_error = parent.clone();
+            gtk::gio::AppInfo::launch_default_for_uri_async(
+                &uri,
+                None::<&gtk::gio::AppLaunchContext>,
+                None::<&gtk::gio::Cancellable>,
+                move |result| {
+                    if let Err(error) = result {
+                        let error_dialog = gtk::MessageDialog::builder()
+                            .message_type(gtk::MessageType::Error)
+                            .buttons(gtk::ButtonsType::Close)
+                            .text("No se pudo abrir la aplicación externa")
+                            .secondary_text(error.to_string())
+                            .modal(true)
+                            .build();
+                        if let Some(parent) = parent_for_error.as_ref() {
+                            error_dialog.set_transient_for(Some(parent));
+                        }
+                        error_dialog.connect_response(|dialog, _| dialog.close());
+                        error_dialog.present();
+                    }
+                },
+            );
+        }
+        dialog.close();
+    });
+    dialog.present();
+}
+
+fn attach_navigation_policy(web_view: &webkit6::WebView) {
+    web_view.connect_decide_policy(|view, decision, decision_type| {
+        if !matches!(
+            decision_type,
+            webkit6::PolicyDecisionType::NavigationAction
+                | webkit6::PolicyDecisionType::NewWindowAction
+        ) {
+            return false;
+        }
+
+        let Some(navigation_decision) =
+            decision.downcast_ref::<webkit6::NavigationPolicyDecision>()
+        else {
+            return false;
+        };
+        let Some(action) = navigation_decision.navigation_action() else {
+            navigation_decision.ignore();
+            return true;
+        };
+        let Some(uri) = action.request().and_then(|request| request.uri()) else {
+            navigation_decision.ignore();
+            return true;
+        };
+        let Ok(parsed) = url::Url::parse(uri.as_str()) else {
+            navigation_decision.ignore();
+            return true;
+        };
+
+        match parsed.scheme() {
+            "http" | "https" => false,
+            "about" if parsed.as_str() == "about:blank" => false,
+            // These are web-content schemes, not desktop application handlers.
+            "data" | "blob" | "javascript" => false,
+            _ => {
+                navigation_decision.ignore();
+                if action.is_user_gesture() {
+                    if let Some(protocol) = navigation::external_protocol(uri.as_str()) {
+                        confirm_external_uri(view, uri.to_string(), protocol);
+                    }
+                }
+                true
+            }
+        }
+    });
+}
+
 fn attach_permission_policy(web_view: &webkit6::WebView) {
     web_view.connect_permission_request(|view, request| {
         let permission = if let Some(media) =
@@ -308,6 +404,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         webkit6::WebView::builder().network_session(session).build()
     };
     attach_permission_policy(&web_view);
+    attach_navigation_policy(&web_view);
 
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
