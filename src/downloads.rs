@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use webkit6::{gtk, prelude::*};
 use gtk::prelude::*;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct DownloadRecord {
     filename: String,
     bytes: u64,
@@ -408,6 +408,20 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn download_history_serializes_only_filename_and_size() {
+        let record = DownloadRecord {
+            filename: "manual.pdf".to_string(),
+            bytes: 4096,
+        };
+        let encoded = serde_json::to_string(&vec![record.clone()]).unwrap();
+        assert!(encoded.contains("manual.pdf"));
+        assert!(encoded.contains("4096"));
+        assert!(!encoded.contains("https://"));
+        let decoded: Vec<DownloadRecord> = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, vec![record]);
+    }
 
     #[test]
     fn strips_path_components_and_forbidden_characters() {
