@@ -29,11 +29,13 @@ fn make_page(view: &adw::TabView, number: u32) -> adw::TabPage {
 }
 
 fn main() {
-    adw::init().expect("No se pudo inicializar Libadwaita");
-
     let app = gtk::Application::builder()
         .application_id("dev.caldris.TabWidgetSpike")
         .build();
+
+    app.connect_startup(|_| {
+        adw::init().expect("No se pudo inicializar Libadwaita");
+    });
 
     app.connect_activate(|app| {
         let view = adw::TabView::new();
