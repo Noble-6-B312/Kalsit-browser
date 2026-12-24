@@ -30,7 +30,7 @@ If the engine has isolated integration problems, fix those in the browser. If it
 
 ## Content blocking
 
-Brave's `adblock-rust` is the leading candidate for parsing and converting standard filter lists. WebKitGTK has a native content-filter store and content manager, and the `webkit6 0.6.1` binding exposes the save/load/attach APIs.
+Brave's `adblock-rust` is the leading candidate for parsing and converting standard filter lists. WebKitGTK's native content-filter store compiles JSON rules for evaluation in its resource-loading path; the design also supports cosmetic CSS actions. The `webkit6 0.6.1` binding exposes save/load/attach and filter-removal APIs. This is the preferred integration experiment because it avoids a custom per-request callback in Rhovian.
 
 This is not full Brave blocker parity. The converter targets Apple's content-blocking representation and explicitly cannot represent several advanced rule families, including scriptlets, redirects, CSP, removeparam, procedural cosmetic rules, and some advanced regex/domain conditions. WebKit format compatibility must be proven with a local integration spike on Debian 13 before the dependency is added.
 
