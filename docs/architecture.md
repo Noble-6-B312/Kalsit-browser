@@ -44,7 +44,7 @@ GNOME Web (Epiphany) is the primary architecture reference because it uses GTK a
 
 Tabs are not implemented yet. Before implementation, settle the tab container, WebKit context ownership, independent per-tab UI state, popup/new-window behavior, close lifecycle, and renderer-failure recovery. A tab must own its WebKit view, while the window owns tab selection and shared browser controls. Background-tab events must never overwrite the active tab's address bar or status. The current preferred tab-container candidate is Libadwaita's AdwTabView + AdwTabBar, used as widgets inside the existing GTK application rather than migrating the whole app to AdwApplication/AdwApplicationWindow. Debian 13 package metadata shows libadwaita 1.7.6, and Rust bindings 0.9.2 depend on gtk4 0.11, matching this project's GTK binding line. This is a candidate, not an accepted dependency: KDE theme integration, close lifecycle, page-event isolation, and runtime behavior still need a focused spike. If Adwaita styling is intrusive on KDE, fall back to GTK-only widgets. See browser-reference-audit.md.
 
-See [browser reference and security audit](browser-reference-audit.md) for source links, license cautions, confirmed architecture notes, and the tab design checklist.
+See [browser reference and security audit](browser-reference-audit.md) for source links, license cautions, confirmed architecture notes, and the tab design checklist. The isolated widget spike and production ownership rules are specified in [tab implementation plan](tab-implementation-plan.md).
 
 ## Content blocking
 
