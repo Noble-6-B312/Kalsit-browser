@@ -19,7 +19,34 @@ const MAX_HISTORY: usize = 50;
 fn history_path() -> Option<PathBuf> {
     let directory = gtk::glib::user_data_dir().join("rhovian-browser");
     std::fs::create_dir_all(&directory).ok()?;
-    Some(directory.join("download-history.json"))
+    set_private_directory_permissions(&directory).ok()?;
+    let path = directory.join("download-history.json");
+    if path.is_file() {
+        set_private_file_permissions(&path).ok()?;
+    }
+    Some(path)
+}
+
+#[cfg(unix)]
+fn set_private_directory_permissions(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+}
+
+#[cfg(not(unix))]
+fn set_private_directory_permissions(_path: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
+#[cfg(unix)]
+fn set_private_file_permissions(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+}
+
+#[cfg(not(unix))]
+fn set_private_file_permissions(_path: &Path) -> std::io::Result<()> {
+    Ok(())
 }
 
 fn load_history() -> Vec<DownloadRecord> {
@@ -44,8 +71,11 @@ fn save_history(records: &[DownloadRecord]) {
     let Some(path) = history_path() else { return };
     let Ok(contents) = serde_json::to_vec_pretty(records) else { return };
     let temporary = path.with_extension("json.tmp");
-    if std::fs::write(&temporary, contents).is_ok() {
-        let _ = std::fs::rename(temporary, path);
+    if std::fs::write(&temporary, contents).is_ok()
+        && set_private_file_permissions(&temporary).is_ok()
+        && std::fs::rename(&temporary, &path).is_ok()
+    {
+        let _ = set_private_file_permissions(&path);
     }
 }
 
