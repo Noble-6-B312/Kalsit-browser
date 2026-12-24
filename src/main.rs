@@ -369,10 +369,12 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let weak_tabs_for_error = Rc::downgrade(tabs);
     let active_for_error = Rc::clone(active_id);
     let controls_for_error = controls.clone();
-    web_view.connect_load_failed(move |_, _, failing_uri, error| {
+    web_view.connect_load_failed(move |_, _, _failing_uri, _error| {
         if let Some(tabs) = weak_tabs_for_error.upgrade() {
             if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
-                tab.load_failure = Some(format!("{} ({failing_uri})", error.message()));
+                // Do not echo the failing URI: query strings may contain
+                // one-time codes, session tokens, or other sensitive values.
+                tab.load_failure = Some("No se pudo cargar la página.".to_string());
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_error, &controls_for_error);
         }
