@@ -58,6 +58,18 @@ Fuentes de API para la versión fijada:
 - `WebsiteData::name / size / types`: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebsiteData.html
 - Limitación de limpieza por intervalo: https://api.pygobject.gnome.org/WebKit-6.0/class-WebsiteDataManager.html
 
+## Solicitudes de permisos web
+
+Cada nueva `WebView` conecta la señal `permission-request` de WebKit. Las solicitudes reconocidas muestran un diálogo Sí/No y no se conceden silenciosamente. La política actual es de decisión por solicitud: todavía no hay una base persistente de permisos por sitio ni una pantalla para revisar permisos concedidos.
+
+La solicitud de cámara y micrófono se distingue según el tipo de dispositivo solicitado. También se reconocen ubicación, notificaciones, pantalla completa, bloqueo del puntero, portapapeles, información de dispositivos, acceso a datos de otro sitio, contenido multimedia protegido y WebXR.
+
+Los tipos de permiso que Caldris no reconoce se deniegan automáticamente. Esto evita que una nueva clase de permiso de WebKit quede aprobable accidentalmente con un texto genérico que el usuario no entiende. Cuando se incorpore un tipo nuevo, primero habrá que identificar su impacto y añadir una descripción específica y pruebas.
+
+El diálogo identifica el origen HTTP(S) de la página principal con esquema y puerto cuando corresponde. No debe interpretarse como identificación garantizada del frame que inició la solicitud: el callback genérico recibe el `WebView` y el objeto `PermissionRequest`, y no todos los tipos exponen el origen solicitante de la misma forma. Si una solicitud procede de un contenido incrustado de otro origen, el diálogo actual puede mostrar el origen principal; este límite debe resolverse antes de añadir permisos persistentes o decisiones automáticas.
+
+No persistir concesiones por ahora. Una futura gestión por sitio debe basarse en el origen de seguridad que WebKit proporciona para cada tipo de solicitud, cuando esté disponible, y no en el texto visible ni en el historial reciente. Las decisiones deben poder revocarse desde una interfaz de permisos.
+
 ## Navegación privada (futura)
 
 1. Crear una sesión efímera separada para el conjunto de pestañas privadas.
