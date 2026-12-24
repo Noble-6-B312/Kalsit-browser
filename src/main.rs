@@ -545,9 +545,15 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let capture_indicator_ref = capture_indicator.downgrade();
     let stop_capture_ref = stop_capture.downgrade();
     stop_capture.connect_clicked(move |_| {
-        capture_view_for_stop.set_camera_capture_state(webkit6::MediaCaptureState::None);
-        capture_view_for_stop.set_microphone_capture_state(webkit6::MediaCaptureState::None);
-        capture_view_for_stop.set_display_capture_state(webkit6::MediaCaptureState::None);
+        if capture_view_for_stop.camera_capture_state() != webkit6::MediaCaptureState::None {
+            capture_view_for_stop.set_camera_capture_state(webkit6::MediaCaptureState::None);
+        }
+        if capture_view_for_stop.microphone_capture_state() != webkit6::MediaCaptureState::None {
+            capture_view_for_stop.set_microphone_capture_state(webkit6::MediaCaptureState::None);
+        }
+        if capture_view_for_stop.display_capture_state() != webkit6::MediaCaptureState::None {
+            capture_view_for_stop.set_display_capture_state(webkit6::MediaCaptureState::None);
+        }
         if let (Some(indicator), Some(stop)) =
             (capture_indicator_ref.upgrade(), stop_capture_ref.upgrade()) {
             refresh_capture_indicator(&capture_view_for_stop, &indicator, &stop);
