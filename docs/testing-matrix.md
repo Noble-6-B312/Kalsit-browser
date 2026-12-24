@@ -22,6 +22,7 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Recent-page deduplication | Revisit an address already in Recent | Address moves to the front without a duplicate entry |
 | Recent-page limit | Visit more than 30 distinct addresses | Only the newest 30 remain in the session list |
 | Recent-page lifetime | Close and reopen the application | The list starts empty; no browsing history is persisted yet |
+| Clear recent pages | Add several pages, then use Clear recent | The list becomes empty immediately and no addresses remain visible in the popover |
 | JavaScript | Exercise a modern JS-heavy site | Core interactions work |
 | Authentication | Sign in to a test account on a supported site | Login and session flow complete |
 | Media | Play HTML5 audio and video | Playback and controls work |
