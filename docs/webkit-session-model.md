@@ -40,6 +40,11 @@ La política exacta para varias ventanas privadas aún debe decidirse: una sesi�
 - Cerrar una pestaña elimina su página y libera su WebView cuando no queden referencias necesarias.
 - Cerrar una pestaña no debe destruir la sesión normal compartida ni afectar a otras vistas.
 - Los eventos de descarga pertenecen a la sesión y deben continuar bajo un gestor de descargas de ventana/perfil; no deben depender de que la pestaña iniciadora siga abierta.
+- `NetworkSession::connect_download_started` entrega un `Download` con referencia contada. El gestor debe conservarlo hasta `finished` y registrar por separado los errores recibidos por `failed`.
+- La binding `webkit6 0.6.1` expone `connect_decide_destination`, `set_destination`, `connect_received_data`, `connect_failed`, `connect_finished`, `estimated_progress` y `received_data_length`.
+- La decisión de destino ocurre antes de que comience la transferencia. Si Caldris maneja `decide-destination`, debe asignar un destino válido antes de permitir que la descarga continúe; no debe bloquear el hilo GTK esperando interacción. La documentación de WebKit permite dejar la decisión pendiente de forma asíncrona, pero esa ruta requiere una interfaz de selección y cancelación bien diseñada.
+- La política inicial recomendada es usar el directorio Descargas del usuario, sanitizar el nombre sugerido y elegir un nombre libre sin sobrescribir. La ruta XDG/directorio especial debe obtenerse del sistema, no codificarse. Si no se puede determinar un destino seguro, cancelar con un estado comprensible en vez de escribir en una ubicación inesperada.
+- El gestor debe mostrar estado y progreso sin retener referencias a pestañas cerradas. La cancelación explícita del usuario llama a `Download::cancel`; cerrar la pestaña de origen no debe hacerlo.
 
 ## Modelo de procesos y aislamiento
 
