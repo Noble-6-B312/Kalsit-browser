@@ -1,0 +1,227 @@
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use webkit6::{gtk, prelude::*};
+use gtk::prelude::*;
+
+fn downloads_directory() -> Option<PathBuf> {
+    gtk::glib::user_special_dir(gtk::glib::UserDirectory::Downloads)
+        .filter(|path| path.is_dir())
+}
+
+fn safe_filename(suggested: &str) -> String {
+    let name = Path::new(suggested)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+
+    let cleaned: String = name
+        .chars()
+        .map(|ch| {
+            if ch.is_control() || matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                '_'
+            } else {
+                ch
+            }
+        })
+        .collect();
+    let cleaned = cleaned.trim().trim_matches('.');
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
+        "download".to_string()
+    } else {
+        cleaned.to_string()
+    }
+}
+
+fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
+    let filename = safe_filename(suggested);
+    let original = Path::new(&filename);
+    let stem = original.file_stem().and_then(|s| s.to_str()).unwrap_or("download");
+    let extension = original.extension().and_then(|s| s.to_str());
+
+    let candidate = directory.join(&filename);
+    if !candidate.exists() {
+        return candidate;
+    }
+
+    for index in 1_u32.. {
+        let renamed = match extension {
+            Some(extension) if !extension.is_empty() => {
+                format!("{stem} ({index}).{extension}")
+            }
+            _ => format!("{stem} ({index})"),
+        };
+        let candidate = directory.join(renamed);
+        if !candidate.exists() {
+            return candidate;
+        }
+    }
+    unreachable!("the filename search space is exhausted")
+}
+
+/// Attaches a session-owned download manager to a GTK list.
+///
+/// The manager retains active WebKit Download objects independently of their
+/// originating WebViews. Closing a tab therefore does not cancel its transfer.
+pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
+    let active: Rc<std::cell::RefCell<HashMap<u64, webkit6::Download>>> =
+        Rc::new(std::cell::RefCell::new(HashMap::new()));
+    let next_id = Rc::new(Cell::new(1_u64));
+    let weak_list = list.downgrade();
+
+    session.connect_download_started(move |_session, download| {
+        let id = next_id.get();
+        next_id.set(id.saturating_add(1));
+        active.borrow_mut().insert(id, download.clone());
+
+        let row = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        row.set_margin_top(6);
+        row.set_margin_bottom(6);
+        let details = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let name = gtk::Label::new(Some("Preparando descarga…"));
+        name.set_xalign(0.0);
+        name.set_hexpand(true);
+        name.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+        let cancel = gtk::Button::with_label("Cancelar");
+        cancel.add_css_class("flat");
+        details.append(&name);
+        details.append(&cancel);
+        let progress = gtk::ProgressBar::new();
+        progress.set_show_text(true);
+        row.append(&details);
+        row.append(&progress);
+
+        if let Some(list) = weak_list.upgrade() {
+            list.append(&row);
+            while list.first_child().is_some() {
+                let count = list.first_child().map(|_| {
+                    let mut count = 0;
+                    let mut child = list.first_child();
+                    while let Some(widget) = child {
+                        count += 1;
+                        child = widget.next_sibling();
+                    }
+                    count
+                }).unwrap_or(0);
+                if count <= 50 { break; }
+                if let Some(oldest) = list.first_child() {
+                    list.remove(&oldest);
+                } else {
+                    break;
+                }
+            }
+        }
+
+        let failed = Rc::new(Cell::new(false));
+        let failed_for_destination = Rc::clone(&failed);
+        let name_for_destination = name.downgrade();
+        download.connect_decide_destination(move |download, suggested| {
+            let Some(directory) = downloads_directory() else {
+                failed_for_destination.set(true);
+                if let Some(name) = name_for_destination.upgrade() {
+                    name.set_text("No se encontró el directorio Descargas");
+                }
+                download.cancel();
+                return true;
+            };
+
+            let destination = available_destination(&directory, suggested);
+            let file_uri = gtk::gio::File::for_path(&destination).uri();
+            download.set_allow_overwrite(false);
+            download.set_destination(file_uri.as_str());
+            if let Some(name) = name_for_destination.upgrade() {
+                name.set_text(
+                    destination.file_name()
+                        .and_then(|value| value.to_str())
+                        .unwrap_or("Descarga"),
+                );
+            }
+            true
+        });
+
+        let progress_for_data = progress.downgrade();
+        let name_for_data = name.downgrade();
+        download.connect_received_data(move |download, _received| {
+            if let Some(progress) = progress_for_data.upgrade() {
+                let fraction = download.estimated_progress().clamp(0.0, 1.0);
+                progress.set_fraction(fraction);
+                progress.set_text(Some(&format!("{:.0}%", fraction * 100.0)));
+            }
+            if let Some(name) = name_for_data.upgrade() {
+                let bytes = download.received_data_length();
+                name.set_tooltip_text(Some(&format!("{bytes} bytes recibidos")));
+            }
+        });
+
+        let name_for_failure = name.downgrade();
+        let progress_for_failure = progress.downgrade();
+        let failed_for_signal = Rc::clone(&failed);
+        download.connect_failed(move |_, error| {
+            failed_for_signal.set(true);
+            if let Some(name) = name_for_failure.upgrade() {
+                name.set_text(&format!("Descarga fallida: {}", error.message()));
+            }
+            if let Some(progress) = progress_for_failure.upgrade() {
+                progress.set_text(Some("Error"));
+            }
+        });
+
+        let name_for_finish = name.downgrade();
+        let progress_for_finish = progress.downgrade();
+        let active_for_finish = Rc::clone(&active);
+        download.connect_finished(move |download| {
+            active_for_finish.borrow_mut().remove(&id);
+            if !failed.get() {
+                if let Some(name) = name_for_finish.upgrade() {
+                    let filename = download.destination()
+                        .map(|value| value.to_string())
+                        .unwrap_or_else(|| "Descarga".to_string());
+                    name.set_text(&filename);
+                }
+                if let Some(progress) = progress_for_finish.upgrade() {
+                    progress.set_fraction(1.0);
+                    progress.set_text(Some("Completada"));
+                }
+            }
+        });
+
+        let download_for_cancel = download.clone();
+        cancel.connect_clicked(move |_| download_for_cancel.cancel());
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strips_path_components_and_forbidden_characters() {
+        assert_eq!(safe_filename("../../bad:name?.txt"), "bad_name_.txt");
+    }
+
+    #[test]
+    fn replaces_empty_and_dot_names() {
+        assert_eq!(safe_filename(".."), "download");
+        assert_eq!(safe_filename(""), "download");
+    }
+
+    #[test]
+    fn chooses_a_non_existing_name_without_overwrite() {
+        let directory = std::env::temp_dir().join(format!(
+            "caldris-download-test-{}",
+            gtk::glib::uuid_string_random()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(directory.join("report.txt"), b"existing").unwrap();
+
+        let selected = available_destination(&directory, "report.txt");
+        assert_eq!(
+            selected.file_name().and_then(|name| name.to_str()),
+            Some("report (1).txt")
+        );
+
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+}
