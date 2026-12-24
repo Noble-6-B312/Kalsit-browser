@@ -25,6 +25,11 @@ This matrix defines what must be checked before the initial WebKitGTK candidate 
 | Conversion | Convert a small known ABP list with adblock-rust | JSON is valid; converted rule count and successful source-line count are recorded |
 | Conversion coverage | Include unsupported scriptlet, redirect, CSP, and removeparam rules | Unsupported behavior is documented; it is not reported as active |
 | WebKit bridge | Import converted JSON into WebKit's filter store | Filter compiles and can be attached to a WebView |
+| Rule ordering | Combine block, exception, first-party document, and cosmetic rules in a single fixture | Converter order is preserved; allow rules and `ignore-previous-rules` behave as intended |
+| Resource vocabulary | Exercise each resource type emitted by the converter on the Debian 13 WebKitGTK runtime | Every emitted type is accepted and matches the intended resource; unknown types are not silently assumed supported |
+| Cosmetic scope | Apply a cosmetic rule on the main page and a nested frame | Only the intended document/frame is modified |
+| Site bypass | Append a domain-scoped `ignore-previous-rules` rule for one fixture origin | Protection is bypassed only for that origin and does not disable other sites; if this cannot be proven, per-site bypass design is revised |
+| Atomic replacement | Compile a valid replacement while an old filter is active, then simulate compilation failure | Old filter remains active unless replacement compilation succeeds |
 | Web-process extension | Load a minimal extension and receive a test request | Extension initializes in the web process and observes the request; do not use the current generated callback until its nullability defect is fixed |
 | Nullable callback safety | Trigger an ordinary request with no redirect response (only after a null-safe adapter exists) | Handler safely handles a null response pointer without constructing a Rust reference |
 | Redirect callback safety | Trigger a real HTTP redirect (only after a null-safe adapter exists) | Handler safely receives the non-null previous response and matches the redirected URL |
