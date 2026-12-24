@@ -34,7 +34,15 @@ Brave's `adblock-rust` is the leading candidate for parsing and converting stand
 
 This is not full Brave blocker parity. The converter targets Apple's content-blocking representation and explicitly cannot represent several advanced rule families, including scriptlets, redirects, CSP, removeparam, procedural cosmetic rules, and some advanced regex/domain conditions. WebKit format compatibility must be proven with a local integration spike on Debian 13 before the dependency is added.
 
-See [adblocking integration research](adblocking.md) for confirmed APIs, conversion limitations, test plan, and release requirements.
+See [adblocking integration research](adblocking.md) for confirmed APIs, conversion limitations, licensing notes, test plan, and release requirements.
+
+## Web archive recovery
+
+A Wayback Machine recovery action is a candidate convenience feature. Start with an explicit user-invoked action; do not silently send visited URLs to the Internet Archive. An automatic availability lookup may be considered later only with a clear opt-in because the URL (including potentially sensitive query parameters) is disclosed to an external service.
+
+This is distinct from saving a page locally for offline reading. Do not add local page archiving to the same feature or imply that Wayback copies are guaranteed to exist.
+
+See [web archive integration research](web-archive.md) for API behavior, privacy constraints, WebKit integration questions, and test cases.
 
 ## Threading and event loop
 
