@@ -119,7 +119,15 @@ fn normalize_domain(value: &str) -> Result<String, String> {
     }
 
     let host = match parsed.host() {
-        Some(Host::Domain(domain)) => domain.trim_end_matches('.').to_ascii_lowercase(),
+        Some(Host::Domain(domain)) => {
+            // A single trailing dot is a valid absolute DNS name. Multiple
+            // trailing dots are malformed and must not collapse to a valid host.
+            let without_root_dot = domain.strip_suffix('.').unwrap_or(domain);
+            if without_root_dot.ends_with('.') {
+                return Err("el hostname contiene puntos finales repetidos".to_string());
+            }
+            without_root_dot.to_ascii_lowercase()
+        },
         Some(Host::Ipv4(_)) | Some(Host::Ipv6(_)) | None => {
             return Err("no se aceptan direcciones IP".to_string());
         }
@@ -163,6 +171,7 @@ mod tests {
         assert_eq!(parsed.len(), 2);
         assert!(parsed.contains_exact_host("example.com"));
         assert!(parsed.contains_exact_host("EXAMPLE.COM"));
+        assert!(parsed.contains_exact_host("example.com."));
         assert!(!parsed.contains_exact_host("sub.example.com"));
     }
 
@@ -186,6 +195,7 @@ mod tests {
             "127.0.0.1",
             "localhost",
             "example..com",
+            "example.com..",
             "-bad.example",
             "bad-.example",
             "example.com:443",
