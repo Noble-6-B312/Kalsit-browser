@@ -295,6 +295,29 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
             }
         }
     });
+
+    // Pages may request their own closure through window.close().
+    let weak_notebook = notebook.downgrade();
+    let weak_page = page.downgrade();
+    let weak_tabs = Rc::downgrade(tabs);
+    let session_for_web_close = session.clone();
+    let active_for_web_close = Rc::clone(active_id);
+    let next_for_web_close = Rc::clone(next_id);
+    let controls_for_web_close = controls.clone();
+    let history_list_for_web_close = history_list.downgrade();
+    let history_for_web_close = history.cloned();
+    web_view.connect_close(move |_| {
+        if let (Some(notebook), Some(page), Some(tabs)) =
+            (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
+            if let (Some(history_list), Some(history)) =
+                (history_list_for_web_close.upgrade(), history_for_web_close.as_ref()) {
+                close_tab(&notebook, &page, &tabs, &session_for_web_close,
+                          &active_for_web_close, &next_for_web_close,
+                          &controls_for_web_close, history, &history_list);
+            }
+        }
+    });
+
     refresh_active(id, &Rc::downgrade(tabs), active_id, controls);
 }
 
