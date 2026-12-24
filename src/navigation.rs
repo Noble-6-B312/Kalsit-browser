@@ -147,7 +147,7 @@ pub fn normalize_address(input: &str) -> Result<Url, AddressError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AddressError, NavigationTarget, normalize_address, resolve_input};
+    use super::{AddressError, NavigationTarget, SearchProvider, normalize_address, resolve_input, resolve_input_with_provider};
 
     #[test]
     fn adds_https_to_bare_hostnames() {
