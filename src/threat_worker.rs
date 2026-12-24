@@ -24,7 +24,10 @@ pub enum CacheWorkerResult {
 #[derive(Debug)]
 pub enum RefreshWorkerResult {
     Updated(UpdateReport),
-    Failed(String),
+    Failed {
+        error: String,
+        cached: Option<CachedThreatList>,
+    },
 }
 
 
@@ -40,8 +43,13 @@ fn refresh_versioned_snapshot(
     }
     let parent = snapshot_path.parent()
         .ok_or_else(|| "La ruta del snapshot no tiene directorio padre".to_string())?;
-    let _lock = REFRESH_MUTEX.lock()
-        .map_err(|_| "El bloqueo interno de actualización quedó envenenado".to_string())?;
+    let _lock = REFRESH_MUTEX.try_lock()
+        .map_err(|error| match error {
+            std::sync::TryLockError::WouldBlock =>
+                "Ya hay una actualización del feed en curso en esta instancia".to_string(),
+            std::sync::TryLockError::Poisoned(_) =>
+                "El bloqueo interno de actualización quedó envenenado".to_string(),
+        })?;
     let staging_path = parent.join("primary-update.pending.json");
     let report = fetch_and_install_primary(&staging_path)?;
     let final_path = parent.join(format!("primary-{}.json", report.sha256));
@@ -117,9 +125,14 @@ pub fn refresh_async(
     thread::Builder::new()
         .name("caldris-threat-update".to_string())
         .spawn(move || {
-            let result = refresh_versioned_snapshot(&snapshot_path, &state_path)
-                .map(RefreshWorkerResult::Updated)
-                .unwrap_or_else(RefreshWorkerResult::Failed);
+            let previous_cache = load_cached_snapshot(&snapshot_path, &state_path).ok();
+            let result = match refresh_versioned_snapshot(&snapshot_path, &state_path) {
+                Ok(report) => RefreshWorkerResult::Updated(report),
+                Err(error) => RefreshWorkerResult::Failed {
+                    error,
+                    cached: previous_cache,
+                },
+            };
             let _ = sender.send(result);
         })
         .map_err(|error| format!("No se pudo iniciar el trabajador de actualización: {error}"))?;
