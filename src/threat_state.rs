@@ -398,6 +398,14 @@ mod tests {
     }
 
     #[test]
+    fn rejects_snapshot_filename_path_traversal() {
+        assert!(validate_snapshot_filename("../outside.json").is_err());
+        assert!(validate_snapshot_filename("/tmp/outside.json").is_err());
+        assert!(validate_snapshot_filename("nested/snapshot.json").is_err());
+        assert!(validate_snapshot_filename("primary-abc.json").is_ok());
+    }
+
+    #[test]
     fn loads_legacy_version_one_state_using_the_original_snapshot_path() {
         let directory = temporary_directory();
         let (snapshot, state) = install_fixture(&directory);
