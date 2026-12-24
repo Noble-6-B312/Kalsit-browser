@@ -31,6 +31,16 @@ Política deliberada:
 
 Las razones conocidas en la binding son `Crashed`, `ExceededMemoryLimit` y `TerminatedByApi`; el enum es no exhaustivo y el código registra el valor con Debug para no asumir que solo existen esas variantes.
 
+## Errores ordinarios de navegación en el spike WebKit
+
+El spike ahora escucha WebView::load-failed y guarda el mensaje junto con la URI fallida en el estado de la pestaña correspondiente. La barra compartida solo cambia si esa pestaña sigue seleccionada. El callback devuelve false para permitir que WebKit conserve su página de error predeterminada; el texto de estado se presenta mediante GtkLabel, no como HTML. El error se limpia al comenzar otra navegación o al solicitar una recarga.
+
+Esto es independiente de web-process-terminated: una carga fallida no implica necesariamente que el proceso web haya terminado.
+
+## Nuevas ventanas solicitadas por páginas
+
+No se ha conectado aún WebView::create ni se ha habilitado target=_blank deliberadamente. La binding documenta que el callback debe devolver una WebView relacionada con la vista de origen y que no debe mostrarse hasta ready-to-show. La integración requiere coordinar el propietario de pestañas y la presentación GTK diferida. Se mantiene pendiente en vez de devolver una vista no adjunta o ignorar silenciosamente la solicitud.
+
 ## Otros comportamientos revisados
 
 ### GTK puro: `experiments/gtk-notebook-spike/`
