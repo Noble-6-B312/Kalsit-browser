@@ -1,6 +1,6 @@
 # Search engine architecture
 
-Status: provider abstraction and loading of persisted provider settings are implemented. DuckDuckGo remains the initial default. Settings UI and in-app provider editing are not implemented.
+Status: built-in provider selection and persistence are implemented for DuckDuckGo, Google, and Bing. Custom-provider editing is not implemented.
 
 ## Decision
 
@@ -13,9 +13,9 @@ The address bar remains the single entry point for both URLs and search terms. U
 
 ## Current implementation
 
-`BrowserSettings` in `src/settings.rs` reads and writes a GLib KeyFile at the user's XDG configuration directory under `rhovian-browser/settings.ini`. It stores the active provider's identifier, display name, and template. Missing configuration uses the built-in DuckDuckGo default; malformed or invalid provider data is rejected, and the application reports the load error while continuing with safe defaults. The address bar now receives the loaded provider value. The settings format and persistence path are implemented, but there is not yet a settings screen or an in-app action that changes and saves the provider.
+`BrowserSettings` in `src/settings.rs` reads and writes a GLib KeyFile at the user's XDG configuration directory under `rhovian-browser/settings.ini`. It stores the active provider's identifier, display name, and template. Missing configuration uses the built-in DuckDuckGo default; malformed or invalid provider data is rejected, and the application reports the load error while continuing with safe defaults. The address bar now receives the loaded provider value. The toolbar's compact search menu offers DuckDuckGo, Google, and Bing. Selecting an option validates and saves it before the address bar uses it; if saving fails, the previous provider remains active. The selected provider name is shown on the menu button.
 
-`SearchProvider` contains an identifier, display name, and URL template. Its URL builder requires one `%s` placeholder as a query-parameter value, validates HTTPS, host, and absence of embedded credentials, then encodes submitted text through URL query-pair handling. `resolve_input_with_provider` classifies addresses independently and delegates only search terms to the supplied provider. The compatibility `resolve_input` wrapper still selects DuckDuckGo for existing callers. The running application instead loads a validated provider from `BrowserSettings` and passes it to `resolve_input_with_provider`. There is no provider-selection UI or in-app editing yet. Templates placing the placeholder in a path or fragment are intentionally unsupported.
+`SearchProvider` contains an identifier, display name, and URL template. Its URL builder requires one `%s` placeholder as a query-parameter value, validates HTTPS, host, and absence of embedded credentials, then encodes submitted text through URL query-pair handling. `resolve_input_with_provider` classifies addresses independently and delegates only search terms to the supplied provider. The compatibility `resolve_input` wrapper still selects DuckDuckGo for existing callers. The running application instead loads a validated provider from `BrowserSettings` and passes it to `resolve_input_with_provider`. The toolbar selection UI uses the built-in catalogue; custom-provider editing remains out of scope for this first iteration. Templates placing the placeholder in a path or fragment are intentionally unsupported.
 
 ## Reference behavior
 
@@ -64,9 +64,8 @@ Do not add a long preset catalog before the settings model exists. Start with a 
 
 ## Remaining implementation sequence
 
-1. Add a settings section to choose a built-in provider and manage custom providers.
-2. Connect settings changes to validated persistence and immediate address-bar resolution.
-3. Test unknown provider IDs, corrupted configuration, and write failures.
-4. Verify that external URI navigation never passes through search resolution.
+1. Test provider switching, persistence across restarts, unknown provider IDs, corrupted configuration, and write failures.
+2. Verify that external URI navigation never passes through search resolution.
+3. Consider custom-provider management only after the built-in selector is stable and its validation path is covered.
 
-No selectable search-engine UI or persistent preference is claimed to exist yet.
+The built-in selector and persistent preference are implemented in source; runtime behavior still requires local verification.
