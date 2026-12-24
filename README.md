@@ -64,8 +64,8 @@ The history, address-resolution, and search-encoding logic has unit tests, but n
 3. Probar compatibilidad real, reproducción multimedia, permisos y estabilidad básica. / Test real-world compatibility, media playback, permissions, and basic stability.
 4. Añadir pestañas y datos persistentes solo cuando la base de una sola vista sea sólida. / Add tabs and persistent browser data only after the single-view foundation is sound.
 5. Diseñar y probar las protecciones de privacidad. / Design and test privacy protections.
-6. Medir rendimiento y memoria antes de optimizar. / Measure performance and memory use before optimizing.
-7. Preparar paquetes Debian `.deb` reproducibles. / Package reproducible Debian `.deb` builds.
+7. Medir rendimiento y memoria antes de optimizar. / Measure performance and memory use before optimizing.
+8. Preparar paquetes Debian `.deb` reproducibles. / Package reproducible Debian `.deb` builds.
 
 ## Licencia / License
 
