@@ -1,0 +1,98 @@
+# Content-blocking integration research
+
+## Decision
+
+Use Brave's `adblock-rust` as the leading candidate for parsing and translating standard filter rules, and WebKitGTK's native content-filter pipeline as the first application path. This is a research decision only: no dependency or runtime feature has been added yet.
+
+- Brave library: https://github.com/brave/adblock-rust
+- Rust API: https://docs.rs/adblock/
+- WebKitGTK Rust bindings: https://docs.rs/webkit6/0.6.1/webkit6/
+
+## What is confirmed in the current crate APIs
+
+### adblock-rust
+
+The crate's optional `content-blocking` feature exposes `FilterSet::into_content_blocking`.
+
+- Create a `FilterSet` with debug information enabled; conversion fails if debug mode was not enabled.
+- Add complete list text with `FilterSet::add_filter_list`.
+- Conversion returns a vector of `CbRule` values and the original filter-line strings that were successfully converted.
+- `CbRule` and its nested types implement Serde serialization, so the rules can be serialized to JSON.
+- The returned successful-line list supports aggregate conversion coverage, but it is not a complete per-line diagnostic report. Lines absent from that list may be comments, malformed, unsupported, duplicates, or otherwise not represented. Do not label every unreturned line as a specific unsupported rule.
+
+### WebKitGTK / webkit6 0.6.1
+
+The pinned Rust binding documents the needed pieces:
+
+- `UserContentFilterStore::new(storage_path)`
+- `UserContentFilterStore::save_future(identifier, source)`
+- `UserContentFilterStore::load_future(identifier)`
+- `UserContentManager::new()`
+- `UserContentManager::add_filter(&filter)`
+- `WebView::builder().user_content_manager(&manager)`
+
+The store saves/compiles JSON content-filter rule sets and loads compiled filters; a loaded filter can be attached to a content manager. Store and manager APIs are available in the exact `webkit6 0.6.1` crate version used by this repository.
+
+The remaining critical uncertainty is behavioral compatibility: Brave's converter documents Apple's Safari content-blocking representation, while WebKitGTK documents its own JSON content-filter rule-set format. They appear intended to interoperate, but Rhovian must prove that by importing a tiny generated rule set into the actual Debian 13 WebKitGTK runtime. API presence alone is not proof that the formats or every rule semantic match.
+
+## Known conversion limitations
+
+The converter explicitly rejects or cannot represent several rule families, including:
+
+- Network redirects / resource replacements.
+- Generic-hide network options.
+- CSP rules.
+- `removeparam` rules.
+- Full regular expressions outside the supported subset.
+- Procedural cosmetic filters.
+- Scriptlet injections such as `##+js(...)`.
+- Cosmetic rules with custom actions such as `:style(...)`.
+- Cosmetic rules using entity domains such as `google.*`.
+- Some domain aliases and unsupported resource-type combinations.
+
+Some unsupported options can be dropped when a rule also contains supported options. Therefore a rule's presence in the converted output does not necessarily mean every original option survived unchanged.
+
+The converter also inserts an approximation for first-party document behavior because the target content-blocking format cannot express the exact ABP semantics. This must be covered by tests to ensure ordinary navigation is never blocked accidentally.
+
+## Proposed minimal integration spike
+
+Do this in an isolated test target or temporary branch, not in the main browser startup path:
+
+1. Use a tiny local test list containing one known third-party network block, one exception, and one cosmetic selector rule.
+2. Parse it with `FilterSet::new(true)` and `add_filter_list`, enabling only the `content-blocking` Cargo feature.
+3. Convert it with `into_content_blocking` and serialize the returned rules to JSON.
+4. Create a WebKit `UserContentFilterStore` in a temporary test directory.
+5. Save the JSON asynchronously, load the compiled filter, create a `UserContentManager`, attach the filter, and construct a test `WebView` using that manager.
+6. Load a local test page that requests a controlled local third-party resource. Verify that the request is blocked while the page itself still renders.
+7. Verify that the exception allows the intended resource and that the cosmetic selector hides only its target element.
+8. Repeat with malformed JSON and a failed conversion; the previously working filter must remain usable.
+
+Do not download public filter lists in this first spike. A deterministic local fixture is easier to debug and does not create hidden network activity.
+
+## Compatibility strategy
+
+The first public blocker should use conservative, maintained lists and only rules proven to work in WebKit. Do not promise full Brave or uBlock Origin parity.
+
+Required controls before default-on release:
+
+- Global protection switch.
+- Per-site protection switch / allowlist.
+- Clear indication when protection is disabled for the current site.
+- Safe filter updates: compile the replacement first, then swap; retain the last working filter on failure.
+- Filter-list source and update schedule visible and configurable.
+- Regression tests for false positives on authentication, media, uploads, downloads, embedded widgets, and major web applications.
+
+A site-level allowlist should disable the browser's content filter for that origin, not rewrite or spoof page content. Exact runtime handling must be validated against WebKit's filter scope and lifecycle.
+
+## What not to do
+
+- Do not add a second browser engine.
+- Do not build a custom network interception proxy as the first solution.
+- Do not inject arbitrary scriptlets to compensate for conversion gaps.
+- Do not silently count unconverted lines as supported.
+- Do not claim the same blocking coverage as Brave.
+- Do not add `adblock` to the main `Cargo.toml` until the isolated integration spike succeeds.
+
+## Current status
+
+Research and documentation only. No blocker code, Cargo dependency, downloaded list, or WebKit filter has been added. No build or runtime test has been performed. GitHub Actions remains off-limits while the user's quota is exhausted.
