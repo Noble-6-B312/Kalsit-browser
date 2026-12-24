@@ -1,0 +1,11 @@
+[package]
+name = "rhovian-browser"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "A lightweight, privacy-focused desktop web browser for Linux."
+license = "MPL-2.0"
+
+[dependencies]
+gtk4 = "0.11.4"
+webkit6 = "0.6.1"
