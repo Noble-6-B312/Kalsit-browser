@@ -254,3 +254,7 @@ El servicio ya se inicia al arrancar la ventana y su resultado se refleja en la 
 - Se añadieron pruebas para HTTP/HTTPS, puertos, subdominios, sufijos engañosos, IDN, esquemas no web, credenciales y URLs malformadas. Están escritas, no ejecutadas.
 
 Esta capa todavía no está conectada a `decide-policy` de WebKit ni muestra advertencias. La integración visual debe identificar correctamente las navegaciones del documento principal, evitar bloquear subrecursos/iframes y ofrecer una excepción explícita de una sola navegación sin crear una lista de confianza permanente.
+
+**Límite de compatibilidad comprobado (24-12-2026):** el paquete `libwebkitgtk-6.0-4` de Debian 13 Trixie está publicado en la rama amd64 como WebKitGTK 2.54.3. La información de frame de origen/destino en `WebKitNavigationAction` fue añadida en WebKit 2.56; por tanto, no está disponible en esa base de Debian. Además, `webkit6 0.6.1` no genera esos métodos: sus features llegan hasta WebKit 2.52. No se debe usar `frame_name()` como sustituto, porque describe el nombre del frame de destino y no demuestra que sea el documento principal.
+
+La integración de bloqueo queda aplazada hasta que exista una estrategia compatible con la versión mínima soportada y con bindings seguros. No se añadirá FFI manual ni se bloquearán todas las decisiones de navegación como atajo.
