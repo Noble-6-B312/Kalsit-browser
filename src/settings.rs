@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use gtk::glib;
+use webkit6::gtk::glib;
 
 use crate::navigation::SearchProvider;
 
