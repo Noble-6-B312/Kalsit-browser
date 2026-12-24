@@ -115,6 +115,7 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         }
 
         let failed = Rc::new(Cell::new(false));
+        let cancelled_by_user = Rc::new(Cell::new(false));
         let failed_for_destination = Rc::clone(&failed);
         let name_for_destination = name.downgrade();
         download.connect_decide_destination(move |download, suggested| {
@@ -166,13 +167,22 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         let name_for_failure = name.downgrade();
         let progress_for_failure = progress.downgrade();
         let failed_for_signal = Rc::clone(&failed);
+        let cancelled_for_signal = Rc::clone(&cancelled_by_user);
         download.connect_failed(move |_, error| {
             failed_for_signal.set(true);
             if let Some(name) = name_for_failure.upgrade() {
-                name.set_text(&format!("Descarga fallida: {}", error.message()));
+                if cancelled_for_signal.get() {
+                    name.set_text("Descarga cancelada");
+                } else {
+                    name.set_text(&format!("Descarga fallida: {}", error.message()));
+                }
             }
             if let Some(progress) = progress_for_failure.upgrade() {
-                progress.set_text(Some("Error"));
+                progress.set_text(Some(if cancelled_for_signal.get() {
+                    "Cancelada"
+                } else {
+                    "Error"
+                }));
             }
         });
 
@@ -200,7 +210,15 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         });
 
         let download_for_cancel = download.clone();
-        cancel.connect_clicked(move |_| download_for_cancel.cancel());
+        let cancelled_for_button = Rc::clone(&cancelled_by_user);
+        let name_for_cancel = name.downgrade();
+        cancel.connect_clicked(move |_| {
+            cancelled_for_button.set(true);
+            if let Some(name) = name_for_cancel.upgrade() {
+                name.set_text("Cancelando…");
+            }
+            download_for_cancel.cancel();
+        });
     });
 }
 
