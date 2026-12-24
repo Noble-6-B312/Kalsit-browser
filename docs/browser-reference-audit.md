@@ -78,6 +78,53 @@ Libadwaita's `AdwTabView` is specifically designed as a dynamic tab container fo
 
 Do not add either approach until the Rust bindings and exact API surface have been checked against the project's pinned crate versions.
 
+## Tab-container API compatibility check (Debian 13 / current Rust crates)
+
+Checked against the published Rust bindings and Debian Trixie package metadata:
+
+- Debian 13 provides `libadwaita-1-0` and `libadwaita-1-dev` version `1.7.6-1~deb13u1` in the package metadata consulted.
+- The published `libadwaita` Rust crate `0.9.2` depends on `gtk4 ^0.11`, matching the major Rust GTK binding line already used by this project (`gtk4 0.11.4`).
+- The `AdwTabView` Rust API exposes `new`, `append`, `insert`, `page`, `selected_page`, `set_selected_page`, `close_page`, and `close_page_finish`.
+- The native widget is a dynamic page container; the visible tab strip is a separate `AdwTabBar` connected to the view.
+- Closing is a request/confirmation lifecycle: the `close-page` signal handler must call `close_page_finish`. This is important if Caldris later needs to confirm closing a tab with an active download or other work.
+- Debian 13's available system library version is newer than the minimum API line required by the Rust binding, but this does not replace a local compile and runtime check.
+
+Official references:
+- Debian runtime package: https://packages.debian.org/trixie/libs/libadwaita-1-0
+- Debian development package: https://packages.debian.org/trixie/libadwaita-1-dev
+- Rust crate and dependency versions: https://docs.rs/crate/libadwaita/0.9.2
+- Rust TabView API: https://docs.rs/libadwaita/0.9.2/libadwaita/struct.TabView.html
+- AdwTabView behavior: https://gnome.pages.gitlab.gnome.org/libadwaita/doc/1.7/class.TabView.html
+- Close-page contract: https://gnome.pages.gitlab.gnome.org/libadwaita/doc/1.7/signal.TabView.close-page.html
+
+### Current recommendation
+
+Prefer an `AdwTabView` + `AdwTabBar` spike over a hand-written tab strip. This avoids reimplementing selection, close requests, reordering, and page ownership. Use them as widgets inside the existing GTK application; do not migrate the whole app to `AdwApplication` or `AdwApplicationWindow` just to obtain tabs.
+
+This remains conditional on a visual integration check in KDE Plasma. Libadwaita is GNOME-oriented and may impose visual styling that does not match KDE's GTK theme. The tab widgets should be tested without adopting Adwaita header bars, window layouts, or global design conventions. If the result looks inconsistent or adds unwanted theming, fall back to GTK-only widgets.
+
+Do not add the dependency until the spike confirms:
+1. Debian 13 package availability on the target architecture.
+2. Rust crate / GTK binding compatibility with the project's exact dependency graph.
+3. Tab switching does not leak background-page events into the active toolbar.
+4. Close-page confirmation and last-tab behavior are deterministic.
+5. New-window requests from WebKit are either handled intentionally or explicitly rejected with a safe fallback.
+6. KDE appearance, keyboard navigation, accessibility, and memory use are acceptable.
+
+### Proposed tab ownership model
+
+- Window controller owns the `AdwTabView`, `AdwTabBar`, address bar, navigation toolbar, and session-level history.
+- Each tab page owns one `WebKitWebView` plus its page-specific state (URI, title, loading, back/forward availability, and pending close state).
+- The normal browsing profile owns the shared persistent WebKit context and website data manager. Individual tabs do not create isolated persistent stores.
+- Private mode is a separate future profile with an ephemeral context and data store; it must not be simulated by merely hiding history.
+- Only the selected page may update the shared address bar, window title, status text, and navigation button states.
+- Every signal callback must be scoped to its originating page and ignored after that page is detached/closed.
+- Downloads and permission requests must be tracked independently of the selected tab.
+- A tab close must not silently cancel a download without an explicit policy.
+- The initial tab is the native local start page. Do not create a remote default homepage request.
+
+No dependency or application code has been changed by this API evaluation.
+
 ## Current conclusion
 
 Epiphany is the primary architecture reference because it shares GTK and WebKitGTK. Firefox is a security-model reference. WebKitGTK is the authoritative engine and security reference.
