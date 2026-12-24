@@ -18,7 +18,6 @@ struct TabRecord {
     page: gtk::Box,
     stack: gtk::Stack,
     web_view: webkit6::WebView,
-    title: gtk::Label,
     _session: webkit6::NetworkSession,
 }
 
@@ -195,7 +194,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
 
     tabs.borrow_mut().insert(id, TabRecord {
         page: page.clone(), stack: stack.clone(), web_view: web_view.clone(),
-        title: title.clone(), _session: session.clone(),
+        _session: session.clone(),
     });
     notebook.append_page(&page, Some(&tab_label));
     notebook.set_tab_reorderable(&page, true);
@@ -377,9 +376,11 @@ fn main() -> gtk::glib::ExitCode {
             let active = Rc::clone(&active_id);
             home.connect_clicked(move |_| {
                 if let Some(tabs) = weak_tabs.upgrade() {
-                    if let Some(tab) = tabs.borrow().get(&active.get()) {
-                        if tab.web_view.is_loading() { tab.web_view.stop_loading(); }
-                        tab.stack.set_visible_child_name("start");
+                    let selected = tabs.borrow().get(&active.get())
+                        .map(|tab| (tab.web_view.clone(), tab.stack.clone()));
+                    if let Some((view, stack)) = selected {
+                        if view.is_loading() { view.stop_loading(); }
+                        stack.set_visible_child_name("start");
                         refresh_active(active.get(), &Rc::downgrade(&tabs), &active, &controls);
                     }
                 }
