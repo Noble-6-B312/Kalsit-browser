@@ -1,6 +1,6 @@
 # Search engine architecture
 
-Status: provider abstraction implemented in `src/navigation.rs`. DuckDuckGo remains the active initial provider. Provider selection, settings UI, and persisted preferences are not implemented.
+Status: provider abstraction and loading of persisted provider settings are implemented. DuckDuckGo remains the initial default. Settings UI and in-app provider editing are not implemented.
 
 ## Decision
 
@@ -15,7 +15,7 @@ The address bar remains the single entry point for both URLs and search terms. U
 
 `BrowserSettings` in `src/settings.rs` reads and writes a GLib KeyFile at the user's XDG configuration directory under `rhovian-browser/settings.ini`. It stores the active provider's identifier, display name, and template. Missing configuration uses the built-in DuckDuckGo default; malformed or invalid provider data is rejected, and the application reports the load error while continuing with safe defaults. The address bar now receives the loaded provider value. The settings format and persistence path are implemented, but there is not yet a settings screen or an in-app action that changes and saves the provider.
 
-`SearchProvider` contains an identifier, display name, and URL template. Its URL builder requires one `%s` placeholder as a query-parameter value, validates HTTPS, host, and absence of embedded credentials, then encodes submitted text through URL query-pair handling. `resolve_input_with_provider` classifies addresses independently and delegates only search terms to the supplied provider. The existing `resolve_input` wrapper still selects DuckDuckGo, and the running application continues to use that wrapper. There is no provider-selection UI or persisted choice yet. Templates placing the placeholder in a path or fragment are intentionally unsupported.
+`SearchProvider` contains an identifier, display name, and URL template. Its URL builder requires one `%s` placeholder as a query-parameter value, validates HTTPS, host, and absence of embedded credentials, then encodes submitted text through URL query-pair handling. `resolve_input_with_provider` classifies addresses independently and delegates only search terms to the supplied provider. The compatibility `resolve_input` wrapper still selects DuckDuckGo for existing callers. The running application instead loads a validated provider from `BrowserSettings` and passes it to `resolve_input_with_provider`. There is no provider-selection UI or in-app editing yet. Templates placing the placeholder in a path or fragment are intentionally unsupported.
 
 ## Reference behavior
 
@@ -34,7 +34,7 @@ A provider definition should contain only the data required to build a search re
 - Optional keyword shortcut, if keyword search is implemented.
 - Built-in/user-added origin and enabled state.
 
-The active default should be stored as a provider identifier in browser preferences, not as a hardcoded URL in navigation callbacks. Provider definitions and preferences should have one owner and one validation path.
+The active provider is stored in the GLib KeyFile as an identifier, display name, and validated template. Provider definitions and preferences should continue to have one owner and one validation path.
 
 ## Custom provider validation
 
