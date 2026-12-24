@@ -13,7 +13,7 @@ The spike is deliberately small:
 - Each tab contains a simple native GTK page, not a WebKit view yet.
 - A selected-page observer updates a small label with the selected tab's title.
 - A close-page handler explicitly confirms a normal close using `close_page_finish`.
-- Closing the last tab follows an explicit policy: create a fresh native start page. It must not leave the window with no selected page.
+- Closing the last tab follows an explicit policy: after the close is completed and the page count reaches zero, create a fresh native start page. Do not assume AdwTabView creates one automatically or append a replacement before the closing operation completes.
 - No tab persistence, session restore, tab suspension, pinned tabs, drag-out windows, or private browsing in this spike.
 
 ## Why the spike uses native pages first
