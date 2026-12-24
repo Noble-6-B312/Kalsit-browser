@@ -54,15 +54,6 @@ pub struct CachedThreatList {
     pub freshness: CacheFreshness,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CacheSummary {
-    pub count: usize,
-    pub updated_at: String,
-    pub downloaded_at_unix: u64,
-    pub bytes: usize,
-    pub sha256: String,
-}
-
 /// Persist metadata only after the updater has installed the snapshot.
 /// The snapshot is re-read and checked before the sidecar is replaced.
 pub fn record_successful_update(
@@ -70,9 +61,7 @@ pub fn record_successful_update(
     state_path: &Path,
     report: &UpdateReport,
 ) -> Result<(), String> {
-    if snapshot_path == state_path {
-        return Err("El snapshot y el estado deben usar rutas distintas".to_string());
-    }
+    validate_pair_paths(snapshot_path, state_path)?;
     let bytes = read_regular_file(snapshot_path, MAX_SNAPSHOT_BYTES, "snapshot")?;
     let digest = format!("{:x}", Sha256::digest(&bytes));
     if digest != report.sha256.to_ascii_lowercase() {
@@ -120,9 +109,7 @@ fn load_cached_snapshot_at(
     state_path: &Path,
     now_unix: u64,
 ) -> Result<CachedThreatList, String> {
-    if snapshot_path == state_path {
-        return Err("El snapshot y el estado deben usar rutas distintas".to_string());
-    }
+    validate_pair_paths(snapshot_path, state_path)?;
     let state_bytes = read_regular_file(state_path, MAX_STATE_BYTES, "estado de caché")?;
     let state: PersistedState = serde_json::from_slice(&state_bytes)
         .map_err(|error| format!("El estado local de amenazas no es válido: {error}"))?;
@@ -162,6 +149,16 @@ fn load_cached_snapshot_at(
         age_seconds,
         freshness,
     })
+}
+
+fn validate_pair_paths(snapshot_path: &Path, state_path: &Path) -> Result<(), String> {
+    if snapshot_path == state_path {
+        return Err("El snapshot y el estado deben usar rutas distintas".to_string());
+    }
+    if snapshot_path.parent() != state_path.parent() {
+        return Err("El snapshot y el estado deben estar en el mismo directorio privado".to_string());
+    }
+    Ok(())
 }
 
 fn validate_state(state: &PersistedState) -> Result<(), String> {
