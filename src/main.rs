@@ -1153,12 +1153,6 @@ fn main() -> gtk::glib::ExitCode {
             let _ = notebook;
         });
 
-        if let Some(error) = settings_error {
-            status.set_text(&format!(
-                "No se pudo cargar la configuración del buscador; se usará DuckDuckGo: {error}"
-            ));
-        }
-
         let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
         root.append(&toolbar);
         root.append(&notebook);
@@ -1225,6 +1219,27 @@ fn main() -> gtk::glib::ExitCode {
             gtk::glib::Propagation::Stop
         });
         window.add_controller(keys);
+
+        append_tab(
+            &notebook,
+            &tabs,
+            &session,
+            &web_context,
+            &permission_manager,
+            &active_id,
+            &next_id,
+            &controls,
+            Some(&history),
+            &history_list,
+            None,
+            false,
+        );
+
+        if let Some(error) = settings_error {
+            status.set_text(&format!(
+                "No se pudo cargar la configuración del buscador; se usará DuckDuckGo: {error}"
+            ));
+        }
 
         window.present();
         *controller.borrow_mut() = Some(BrowserController {
