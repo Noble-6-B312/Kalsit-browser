@@ -20,6 +20,8 @@ use std::rc::{Rc, Weak};
 
 use history::VisitHistory;
 use navigation::NavigationTarget;
+use permissions::{Capability, Decision, OriginKey, PermissionKey};
+use permission_store::PermissionManager;
 use webkit6::{gtk, prelude::*};
 use webkit6::gtk::prelude::*;
 use webkit6::LoadEvent;
@@ -44,6 +46,7 @@ struct BrowserController {
     tabs: Tabs,
     session: webkit6::NetworkSession,
     web_context: webkit6::WebContext,
+    permission_manager: Rc<RefCell<PermissionManager>>,
     active_id: Rc<Cell<u32>>,
     next_id: Rc<Cell<u32>>,
     controls: Controls,
@@ -70,7 +73,7 @@ impl BrowserController {
             view
         } else {
             let (view, _) = append_tab(
-                &self.notebook, &self.tabs, &self.session, &self.web_context,
+                &self.notebook, &self.tabs, &self.session, &self.web_context, &self.permission_manager,
                 &self.active_id, &self.next_id, &self.controls,
                 Some(&self.history), &self.history_list, None, false,
             );
@@ -416,15 +419,19 @@ fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>
 
 fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
              session: &webkit6::NetworkSession, web_context: &webkit6::WebContext,
+             permission_manager: &Rc<RefCell<PermissionManager>>,
              active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
              history: &Rc<RefCell<VisitHistory>>, history_list: &gtk::Box) {
     let removed_id = tabs.borrow().iter()
         .find_map(|(id, tab)| (tab.page == *page).then_some(*id));
     if let Some(index) = notebook.page_num(page) { notebook.remove_page(Some(index)); }
-    if let Some(id) = removed_id { tabs.borrow_mut().remove(&id); }
+    if let Some(id) = removed_id {
+        permission_manager.borrow_mut().clear_tab(u64::from(id));
+        tabs.borrow_mut().remove(&id);
+    }
 
     if notebook.n_pages() == 0 {
-        append_tab(notebook, tabs, session, web_context, active_id, next_id, controls, Some(history), history_list, None, false);
+        append_tab(notebook, tabs, session, web_context, permission_manager, active_id, next_id, controls, Some(history), history_list, None, false);
     } else if let Some(index) = notebook.current_page() {
         if let Some(current) = notebook.nth_page(Some(index)) {
             let selected = tabs.borrow().iter()
@@ -438,7 +445,8 @@ fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
 }
 
 fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkSession,
-              web_context: &webkit6::WebContext, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
+              web_context: &webkit6::WebContext,
+              permission_manager: &Rc<RefCell<PermissionManager>>, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
               history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box,
               related_source: Option<&webkit6::WebView>, defer_presentation: bool)
               -> (webkit6::WebView, gtk::glib::WeakRef<gtk::Box>) {
@@ -451,6 +459,27 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         webkit6::WebView::builder().web_context(web_context).network_session(session).build()
     };
     attach_permission_policy(&web_view);
+    let manager_for_query = Rc::clone(permission_manager);
+    web_view.connect_query_permission_state(move |_view, query| {
+        let Some(name) = query.name() else { return false };
+        let Some(capability) = Capability::from_webkit_name(name.as_str()) else {
+            return false;
+        };
+        let Some(security_origin) = query.security_origin() else { return false };
+        let origin_text = security_origin.to_str();
+        let Ok(origin) = OriginKey::from_url(origin_text.as_str()) else {
+            return false;
+        };
+        let key = PermissionKey { origin, capability };
+        let decision = manager_for_query.borrow().decide(u64::from(id), &key);
+        let state = match decision {
+            Decision::Ask => webkit6::PermissionState::Prompt,
+            Decision::Allow => webkit6::PermissionState::Granted,
+            Decision::Deny => webkit6::PermissionState::Denied,
+        };
+        query.finish(state);
+        true
+    });
     attach_navigation_policy(&web_view);
 
     let stack = gtk::Stack::new();
@@ -638,6 +667,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let weak_tabs = Rc::downgrade(tabs);
     let session_for_close = session.clone();
     let web_context_for_close = web_context.clone();
+    let permission_manager_for_close = Rc::clone(permission_manager);
     let active_for_close = Rc::clone(active_id);
     let next_for_close = Rc::clone(next_id);
     let controls_for_close = controls.clone();
@@ -648,7 +678,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
             (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
             if let (Some(history_list), Some(history)) =
                 (history_list_for_close.upgrade(), history_for_close.as_ref()) {
-                close_tab(&notebook, &page, &tabs, &session_for_close, &web_context_for_close,
+                close_tab(&notebook, &page, &tabs, &session_for_close, &web_context_for_close, &permission_manager_for_close,
                           &active_for_close, &next_for_close, &controls_for_close,
                           history, &history_list);
             }
@@ -661,6 +691,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let weak_tabs = Rc::downgrade(tabs);
     let session_for_web_close = session.clone();
     let web_context_for_web_close = web_context.clone();
+    let permission_manager_for_web_close = Rc::clone(permission_manager);
     let active_for_web_close = Rc::clone(active_id);
     let next_for_web_close = Rc::clone(next_id);
     let controls_for_web_close = controls.clone();
@@ -671,7 +702,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
             (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
             if let (Some(history_list), Some(history)) =
                 (history_list_for_web_close.upgrade(), history_for_web_close.as_ref()) {
-                close_tab(&notebook, &page, &tabs, &session_for_web_close, &web_context_for_web_close,
+                close_tab(&notebook, &page, &tabs, &session_for_web_close, &web_context_for_web_close, &permission_manager_for_web_close,
                           &active_for_web_close, &next_for_web_close,
                           &controls_for_web_close, history, &history_list);
             }
@@ -683,6 +714,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let weak_tabs_for_create = Rc::downgrade(tabs);
     let session_for_create = session.clone();
     let web_context_for_create = web_context.clone();
+    let permission_manager_for_create = Rc::clone(permission_manager);
     let active_for_create = Rc::clone(active_id);
     let next_for_create = Rc::clone(next_id);
     let controls_for_create = controls.clone();
@@ -704,7 +736,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         };
 
         let popup = append_tab(
-            &notebook, &tabs, &session_for_create, &web_context_for_create,
+            &notebook, &tabs, &session_for_create, &web_context_for_create, &permission_manager_for_create,
             &active_for_create, &next_for_create, &controls_for_create,
             Some(history), &history_list, Some(source_view), true,
         );
@@ -881,6 +913,23 @@ fn main() -> gtk::glib::ExitCode {
                 return;
             }
         };
+        let permission_manager = match profile::permission_store_path()
+            .and_then(PermissionManager::open)
+        {
+            Ok(manager) => Rc::new(RefCell::new(manager)),
+            Err(error) => {
+                let dialog = gtk::MessageDialog::builder()
+                    .message_type(gtk::MessageType::Error)
+                    .buttons(gtk::ButtonsType::Close)
+                    .text("No se pudo cargar la política de permisos")
+                    .secondary_text(format!("{error}. El archivo se conserva sin sobrescribirlo; no se iniciará el navegador con una política vacía."))
+                    .modal(true)
+                    .build();
+                dialog.connect_response(|dialog, _| dialog.close());
+                dialog.present();
+                return;
+            }
+        };
         let settings_result = settings::BrowserSettings::load();
         let settings_error = settings_result.as_ref().err().cloned();
         let settings = Rc::new(RefCell::new(settings_result.unwrap_or_default()));
@@ -965,6 +1014,7 @@ fn main() -> gtk::glib::ExitCode {
             let tabs = Rc::clone(&tabs);
             let session = session.clone();
             let web_context = web_context.clone();
+            let permission_manager = Rc::clone(&permission_manager);
             let active = Rc::clone(&active_id);
             let next = Rc::clone(&next_id);
             let controls = controls.clone();
@@ -972,7 +1022,7 @@ fn main() -> gtk::glib::ExitCode {
             let history_list = history_list.downgrade();
             new_tab.connect_clicked(move |_| {
                 if let Some(history_list) = history_list.upgrade() {
-                    append_tab(&notebook, &tabs, &session, &web_context, &active, &next, &controls,
+                    append_tab(&notebook, &tabs, &session, &web_context, &permission_manager, &active, &next, &controls,
                                Some(&history), &history_list, None, false);
                 }
             });
@@ -1070,7 +1120,7 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&new_tab);
 
         refresh_history_list(&history_list, &history, &Rc::downgrade(&tabs), &active_id);
-        append_tab(&notebook, &tabs, &session, &web_context, &active_id, &next_id, &controls,
+        append_tab(&notebook, &tabs, &session, &web_context, &permission_manager, &active_id, &next_id, &controls,
                    Some(&history), &history_list, None, false);
         if let Some(error) = settings_error {
             status.set_text(&format!("No se pudo leer la configuración; se usan valores iniciales: {error}"));
@@ -1161,7 +1211,7 @@ fn main() -> gtk::glib::ExitCode {
             .default_height(760).child(&root).build();
         window.present();
         *controller.borrow_mut() = Some(BrowserController {
-            window, notebook, tabs, session, web_context, active_id, next_id, controls, history, history_list,
+            window, notebook, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list,
         });
         });
     }
