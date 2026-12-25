@@ -1,8 +1,8 @@
-# Rhovian
+# Caldris
 
 Navegador web de escritorio ligero y centrado en la privacidad para Linux, desarrollado con Rust, GTK 4 y WebKitGTK 6.0.
 
-A lightweight, privacy-focused desktop web browser for Linux, built with Rust, GTK 4 and WebKitGTK 6.0.
+Caldris is a lightweight, privacy-focused desktop web browser for Linux, built with Rust, GTK 4 and WebKitGTK 6.0.
 
 > **Estado / Status:** prototipo funcional en desarrollo / working prototype in development. La aplicación tiene navegación básica, historial en memoria, pestañas GTK con una vista WebKit por pestaña y una sesión normal compartida. El código aún no se ha compilado ni probado en una sesión de escritorio.
 >
