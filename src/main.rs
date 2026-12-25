@@ -591,7 +591,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
         }
     });
 
-    let title_ref = title.downgrade();
+    let tab_page_ref = tab_page.downgrade();
     let weak_tabs = Rc::downgrade(tabs);
     let active_for_title = Rc::clone(active_id);
     let controls_for_title = controls.clone();
@@ -599,59 +599,22 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
         let value = view.title().map(|value| value.to_string())
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| START_TITLE.to_string());
-        if let Some(label) = title_ref.upgrade() { label.set_text(&value); }
+        if let Some(tab_page) = tab_page_ref.upgrade() { tab_page.set_title(&value); }
         refresh_active(id, &weak_tabs, &active_for_title, &controls_for_title);
     });
 
-    let weak_notebook = notebook.downgrade();
-    let weak_page = page.downgrade();
-    let weak_tabs = Rc::downgrade(tabs);
-    let session_for_close = session.clone();
-    let web_context_for_close = web_context.clone();
-    let permission_manager_for_close = Rc::clone(permission_manager);
-    let active_for_close = Rc::clone(active_id);
-    let next_for_close = Rc::clone(next_id);
-    let controls_for_close = controls.clone();
-    let history_list_for_close = history_list.downgrade();
-    let history_for_close = history.cloned();
-    close.connect_clicked(move |_| {
-        if let (Some(notebook), Some(page), Some(tabs)) =
-            (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
-            if let (Some(history_list), Some(history)) =
-                (history_list_for_close.upgrade(), history_for_close.as_ref()) {
-                close_tab(&notebook, &page, &tabs, &session_for_close, &web_context_for_close, &permission_manager_for_close,
-                          &active_for_close, &next_for_close, &controls_for_close,
-                          history, &history_list);
-            }
-        }
-    });
-
     // Pages may request their own closure through window.close().
-    let weak_notebook = notebook.downgrade();
-    let weak_page = page.downgrade();
-    let weak_tabs = Rc::downgrade(tabs);
-    let session_for_web_close = session.clone();
-    let web_context_for_web_close = web_context.clone();
-    let permission_manager_for_web_close = Rc::clone(permission_manager);
-    let active_for_web_close = Rc::clone(active_id);
-    let next_for_web_close = Rc::clone(next_id);
-    let controls_for_web_close = controls.clone();
-    let history_list_for_web_close = history_list.downgrade();
-    let history_for_web_close = history.cloned();
+    let weak_tab_view_for_close = tab_view.downgrade();
+    let weak_page_for_close = page.downgrade();
     web_view.connect_close(move |_| {
-        if let (Some(notebook), Some(page), Some(tabs)) =
-            (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
-            if let (Some(history_list), Some(history)) =
-                (history_list_for_web_close.upgrade(), history_for_web_close.as_ref()) {
-                close_tab(&notebook, &page, &tabs, &session_for_web_close, &web_context_for_web_close, &permission_manager_for_web_close,
-                          &active_for_web_close, &next_for_web_close,
-                          &controls_for_web_close, history, &history_list);
-            }
+        if let (Some(tab_view), Some(page)) =
+            (weak_tab_view_for_close.upgrade(), weak_page_for_close.upgrade()) {
+            close_tab(&tab_view, &page);
         }
     });
 
     // A page may request a related browsing context via target=_blank/window.open().
-    let weak_notebook_for_create = notebook.downgrade();
+    let weak_tab_view_for_create = tab_view.downgrade();
     let weak_tabs_for_create = Rc::downgrade(tabs);
     let session_for_create = session.clone();
     let web_context_for_create = web_context.clone();
@@ -662,13 +625,12 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     let history_for_create = history.cloned();
     let history_list_for_create = history_list.downgrade();
     web_view.connect_create(move |source_view, navigation_action| {
-        // Reject unsolicited popups; keep new contexts requested by a user gesture.
         if !navigation_action.is_user_gesture() {
             return None;
         }
 
-        let (Some(notebook), Some(tabs), Some(history), Some(history_list)) = (
-            weak_notebook_for_create.upgrade(),
+        let (Some(tab_view), Some(tabs), Some(history), Some(history_list)) = (
+            weak_tab_view_for_create.upgrade(),
             weak_tabs_for_create.upgrade(),
             history_for_create.as_ref(),
             history_list_for_create.upgrade(),
@@ -677,24 +639,23 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
         };
 
         let popup = append_tab(
-            &notebook, &tabs, &session_for_create, &web_context_for_create, &permission_manager_for_create,
-            &active_for_create, &next_for_create, &controls_for_create,
-            Some(history), &history_list, Some(source_view), true,
+            &tab_view, &tabs, &session_for_create, &web_context_for_create,
+            &permission_manager_for_create, &active_for_create, &next_for_create,
+            &controls_for_create, Some(history), &history_list, Some(source_view), true,
         );
 
         let weak_page = popup.1;
         let popup_view = popup.0;
-        let weak_notebook = notebook.downgrade();
+        let weak_tab_view = tab_view.downgrade();
         popup_view.connect_ready_to_show(move |_| {
-            let (Some(page), Some(notebook)) =
-                (weak_page.upgrade(), weak_notebook.upgrade())
+            let (Some(page), Some(tab_view)) =
+                (weak_page.upgrade(), weak_tab_view.upgrade())
             else {
                 return;
             };
             page.set_visible(true);
-            if let Some(index) = notebook.page_num(&page) {
-                notebook.set_current_page(Some(index));
-            }
+            let tab_page = tab_view.page(&page);
+            tab_view.set_selected_page(&tab_page);
         });
         Some(popup_view.upcast())
     });
