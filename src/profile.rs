@@ -100,6 +100,15 @@ pub fn threat_cache_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), 
     ))
 }
 
+/// Prepare the private directory and return the persistent permission document path.
+pub fn permission_store_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir()
+        .join("rhovian-browser")
+        .join("permissions");
+    prepare_directory(&directory)?;
+    Ok(directory.join("permissions.json"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
