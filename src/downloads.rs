@@ -321,7 +321,7 @@ fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
             _ => format!("{stem} ({index})"),
         };
         let candidate = directory.join(renamed);
-        if !candidate.exists() {
+        if !path_entry_exists(&candidate) {
             return candidate;
         }
     }
@@ -588,6 +588,29 @@ mod tests {
 
         assert!(read_history_file(&path).is_err());
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn avoids_dangling_symlinks_for_numbered_download_names() {
+        use std::os::unix::fs::symlink;
+
+        let directory = std::env::temp_dir().join(format!(
+            "caldris-download-names-{}-{}",
+            std::process::id(),
+            gtk::glib::uuid_string_random()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let target = directory.join("missing-target");
+        let occupied = directory.join("report (1).pdf");
+        symlink(&target, &occupied).unwrap();
+
+        let destination = available_destination(&directory, "report.pdf");
+        assert_eq!(destination.file_name().unwrap(), "report (2).pdf");
+        assert!(occupied.symlink_metadata().unwrap().file_type().is_symlink());
+
+        std::fs::remove_file(occupied).unwrap();
+        std::fs::remove_dir(directory).unwrap();
     }
 
     #[cfg(unix)]
