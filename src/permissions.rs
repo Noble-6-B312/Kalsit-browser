@@ -75,8 +75,10 @@ impl Capability {
             "camera" => Some(Self::Camera),
             "microphone" => Some(Self::Microphone),
             "geolocation" => Some(Self::Geolocation),
-            "notifications" => Some(Self::Notifications),
             "clipboard-read" => Some(Self::Clipboard),
+            // Notifications require WebContext initialization before new web
+            // processes are created; do not report stored state until that
+            // separate path is integrated.
             // Fullscreen and pointer lock are handled as permission-request
             // events, not assumed to be query-permission-state descriptors.
             _ => None,
@@ -355,6 +357,7 @@ mod tests {
     #[test]
     fn unknown_webkit_capabilities_are_not_mapped() {
         assert_eq!(Capability::from_webkit_name("camera"), Some(Capability::Camera));
+        assert_eq!(Capability::from_webkit_name("notifications"), None);
         assert_eq!(Capability::from_webkit_name("device-info"), None);
         assert_eq!(Capability::from_webkit_name("WebKitXRPermissionRequest"), None);
     }
