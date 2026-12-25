@@ -507,12 +507,48 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     start.set_valign(gtk::Align::Center);
     let heading = gtk::Label::new(Some("Kalsit"));
     heading.add_css_class("kalsit-start-title");
-    let message = gtk::Label::new(Some(
-        "Tu espacio para explorar la web.\nBusca o escribe una dirección en la barra superior.",
-    ));
+    let search = gtk::Entry::new();
+    search.add_css_class("kalsit-start-search");
+    search.set_placeholder_text(Some("Buscar en la web o escribir una dirección"));
+    search.set_width_chars(42);
+    search.set_max_width_chars(52);
+    search.set_halign(gtk::Align::Center);
+    search.set_hexpand(true);
+    if let Some(address) = controls.address.upgrade() {
+        let address_ref = address.downgrade();
+        search.connect_activate(move |entry| {
+            if let Some(address) = address_ref.upgrade() {
+                address.set_text(entry.text().as_str());
+                address.emit_by_name::<()>("activate", &[]);
+            }
+        });
+    }
+    let shortcuts = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    shortcuts.set_halign(gtk::Align::Center);
+    for (label, uri) in [
+        ("DuckDuckGo", "https://duckduckgo.com/"),
+        ("Wikipedia", "https://www.wikipedia.org/"),
+        ("YouTube", "https://www.youtube.com/"),
+    ] {
+        let shortcut = gtk::Button::with_label(label);
+        shortcut.add_css_class("kalsit-shortcut");
+        let tabs_for_shortcut = Rc::downgrade(tabs);
+        shortcut.connect_clicked(move |_| {
+            if let Some(tabs) = tabs_for_shortcut.upgrade() {
+                if let Some(tab) = tabs.borrow().get(&id) {
+                    tab.stack.set_visible_child_name("web");
+                    tab.web_view.load_uri(uri);
+                }
+            }
+        });
+        shortcuts.append(&shortcut);
+    }
+    let message = gtk::Label::new(Some("Tu espacio para explorar la web."));
     message.add_css_class("kalsit-start-subtitle");
     message.set_justify(gtk::Justification::Center);
     start.append(&heading);
+    start.append(&search);
+    start.append(&shortcuts);
     start.append(&message);
     stack.add_named(&start, Some("start"));
     stack.add_named(&web_view, Some("web"));
@@ -1181,6 +1217,9 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-address:focus { border-color: @accent_color; }\
              .kalsit-start { padding: 48px 24px; }\
              .kalsit-start-title { font-size: 32px; font-weight: 700; }\
+             .kalsit-start-search { min-height: 48px; min-width: 460px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\\
+             .kalsit-start-search:focus { border-color: @accent_color; }\\
+             .kalsit-shortcut { min-height: 38px; border-radius: 12px; padding: 0 16px; }\\
              .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.72; }\
              .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }"
         );
