@@ -99,6 +99,7 @@ pub struct PermissionKey {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StoredPermission {
     pub origin: String,
     pub capability: Capability,
@@ -106,6 +107,7 @@ pub struct StoredPermission {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PermissionDocument {
     pub schema_version: u32,
     pub entries: Vec<StoredPermission>,
