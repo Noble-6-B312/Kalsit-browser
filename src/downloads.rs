@@ -21,8 +21,8 @@ const MAX_HISTORY: usize = 50;
 const MAX_HISTORY_BYTES: u64 = 64 * 1024;
 static HISTORY_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-fn history_path() -> Option<PathBuf> {
-    crate::profile::download_history_path().ok()
+fn history_path() -> Result<PathBuf, String> {
+    crate::profile::download_history_path()
 }
 
 fn read_history_file(path: &Path) -> Result<Vec<DownloadRecord>, String> {
@@ -60,9 +60,8 @@ fn read_history_file(path: &Path) -> Result<Vec<DownloadRecord>, String> {
 }
 
 fn load_history() -> Result<Vec<DownloadRecord>, String> {
-    let Some(path) = history_path() else {
-        return Err("No se pudo localizar el archivo del historial".to_string());
-    };
+    let path = history_path()
+        .map_err(|error| format!("No se pudo preparar la ubicación del historial: {error}"))?;
     match fs::symlink_metadata(&path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Ok(Vec::new());
@@ -84,9 +83,8 @@ fn load_history() -> Result<Vec<DownloadRecord>, String> {
 }
 
 fn save_history(records: &[DownloadRecord]) -> Result<(), String> {
-    let Some(path) = history_path() else {
-        return Err("No se pudo localizar el archivo del historial".to_string());
-    };
+    let path = history_path()
+        .map_err(|error| format!("No se pudo preparar la ubicación del historial: {error}"))?;
     let contents = serde_json::to_vec_pretty(records).map_err(|error| error.to_string())?;
     if contents.len() as u64 > MAX_HISTORY_BYTES {
         return Err("El historial supera el límite de 64 KiB".to_string());
