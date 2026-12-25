@@ -1,7 +1,10 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 
@@ -15,46 +18,50 @@ struct DownloadRecord {
 }
 
 const MAX_HISTORY: usize = 50;
+const MAX_HISTORY_BYTES: u64 = 64 * 1024;
+static HISTORY_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 fn history_path() -> Option<PathBuf> {
-    let directory = gtk::glib::user_data_dir().join("rhovian-browser");
-    std::fs::create_dir_all(&directory).ok()?;
-    set_private_directory_permissions(&directory).ok()?;
-    let path = directory.join("download-history.json");
-    if path.is_file() {
-        set_private_file_permissions(&path).ok()?;
+    crate::profile::download_history_path().ok()
+}
+
+fn read_history_file(path: &Path) -> Result<Vec<DownloadRecord>, String> {
+    let metadata = fs::symlink_metadata(path).map_err(|error| error.to_string())?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err("El historial de descargas no es un archivo regular seguro".to_string());
     }
-    Some(path)
-}
 
-#[cfg(unix)]
-fn set_private_directory_permissions(path: &Path) -> std::io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
-}
+    let mut file = File::open(path).map_err(|error| error.to_string())?;
+    let opened = file.metadata().map_err(|error| error.to_string())?;
+    if !opened.is_file() || opened.len() > MAX_HISTORY_BYTES {
+        return Err("El historial de descargas supera el límite o no es regular".to_string());
+    }
 
-#[cfg(not(unix))]
-fn set_private_directory_permissions(_path: &Path) -> std::io::Result<()> {
-    Ok(())
-}
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let current = fs::symlink_metadata(path).map_err(|error| error.to_string())?;
+        if current.file_type().is_symlink()
+            || current.dev() != opened.dev()
+            || current.ino() != opened.ino()
+        {
+            return Err("El historial de descargas cambió durante su apertura".to_string());
+        }
+    }
 
-#[cfg(unix)]
-fn set_private_file_permissions(path: &Path) -> std::io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
-}
-
-#[cfg(not(unix))]
-fn set_private_file_permissions(_path: &Path) -> std::io::Result<()> {
-    Ok(())
+    let mut bytes = Vec::with_capacity(opened.len() as usize);
+    file.take(MAX_HISTORY_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| error.to_string())?;
+    if bytes.len() as u64 > MAX_HISTORY_BYTES {
+        return Err("El historial de descargas supera 64 KiB".to_string());
+    }
+    serde_json::from_slice(&bytes).map_err(|error| format!("Historial de descargas inválido: {error}"))
 }
 
 fn load_history() -> Vec<DownloadRecord> {
     let Some(path) = history_path() else { return Vec::new() };
-    let Ok(contents) = std::fs::read_to_string(path) else { return Vec::new() };
-    let Ok(mut records) = serde_json::from_str::<Vec<DownloadRecord>>(&contents) else {
-        return Vec::new();
-    };
+    let Ok(mut records) = read_history_file(&path) else { return Vec::new() };
 
     records.retain(|record| {
         let filename = safe_filename(&record.filename);
@@ -70,12 +77,59 @@ fn load_history() -> Vec<DownloadRecord> {
 fn save_history(records: &[DownloadRecord]) {
     let Some(path) = history_path() else { return };
     let Ok(contents) = serde_json::to_vec_pretty(records) else { return };
-    let temporary = path.with_extension("json.tmp");
-    if std::fs::write(&temporary, contents).is_ok()
-        && set_private_file_permissions(&temporary).is_ok()
-        && std::fs::rename(&temporary, &path).is_ok()
+    if contents.len() as u64 > MAX_HISTORY_BYTES { return; }
+
+    // Never replace a symlink, special file, or malformed history silently.
+    match fs::symlink_metadata(&path) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => return,
+        Ok(_) if read_history_file(&path).is_err() => return,
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => return,
+    }
+
+    let Some(parent) = path.parent() else { return };
+    let Some(filename) = path.file_name() else { return };
+    let mut temporary = None;
+    for _ in 0..32 {
+        let sequence = HISTORY_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let mut name = filename.to_os_string();
+        name.push(format!(".{}.{}.tmp", std::process::id(), sequence));
+        let candidate = parent.join(name);
+        match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+            Ok(file) => {
+                temporary = Some((candidate, file));
+                break;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => return,
+        }
+    }
+    let Some((temporary_path, mut file)) = temporary else { return };
+
+    #[cfg(unix)]
     {
-        let _ = set_private_file_permissions(&path);
+        use std::os::unix::fs::PermissionsExt;
+        if file.set_permissions(fs::Permissions::from_mode(0o600)).is_err() {
+            let _ = fs::remove_file(&temporary_path);
+            return;
+        }
+    }
+
+    if file.write_all(&contents).is_err() || file.sync_all().is_err() {
+        let _ = fs::remove_file(&temporary_path);
+        return;
+    }
+    drop(file);
+
+    // Rename replaces the directory entry atomically; it does not follow a
+    // destination symlink if one appears after the validation above.
+    if fs::rename(&temporary_path, &path).is_err() {
+        let _ = fs::remove_file(&temporary_path);
+        return;
+    }
+    if let Ok(directory) = OpenOptions::new().read(true).open(parent) {
+        let _ = directory.sync_all();
     }
 }
 
