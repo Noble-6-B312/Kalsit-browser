@@ -22,7 +22,16 @@ pub fn create_persistent_session() -> Result<NetworkSession, String> {
     let data_path = path_as_utf8(&data_directory)?;
     let cache_path = path_as_utf8(&cache_directory)?;
 
-    Ok(NetworkSession::new(Some(data_path), Some(cache_path)))
+    let session = NetworkSession::new(Some(data_path), Some(cache_path));
+
+    // Make WebKit's tracking protection explicit on Linux instead of relying
+    // on platform-dependent defaults.
+    session.set_itp_enabled(true);
+
+    // Do not persist HTTP authentication credentials behind the user's back.
+    session.set_persistent_credential_storage_enabled(false);
+
+    Ok(session)
 }
 
 fn prepare_directory(path: &Path) -> Result<(), String> {
