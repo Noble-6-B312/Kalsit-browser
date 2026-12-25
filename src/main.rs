@@ -1137,9 +1137,11 @@ fn main() -> gtk::glib::ExitCode {
         let tabs_for_switch = Rc::clone(&tabs);
         let active_for_switch = Rc::clone(&active_id);
         let controls_for_switch = controls.clone();
-        notebook.connect_switch_page(move |notebook, page, _page_num| {
-            let selected = tabs_for_switch.borrow().iter().find_map(|(id, tab)| {
-                (tab.page == *page).then_some(*id)
+        notebook.connect_switch_page(move |_notebook, page, _page_num| {
+            let selected = page.downcast_ref::<gtk::Box>().and_then(|page| {
+                tabs_for_switch.borrow().iter().find_map(|(id, tab)| {
+                    (tab.page == *page).then_some(*id)
+                })
             });
             if let Some(id) = selected {
                 active_for_switch.set(id);
@@ -1150,7 +1152,6 @@ fn main() -> gtk::glib::ExitCode {
                     &controls_for_switch,
                 );
             }
-            let _ = notebook;
         });
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
