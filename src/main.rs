@@ -70,7 +70,6 @@ type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
 struct BrowserController {
     window: gtk::ApplicationWindow,
     tab_view: adw::TabView,
-    tab_bar: adw::TabBar,
     tabs: Tabs,
     session: webkit6::NetworkSession,
     web_context: webkit6::WebContext,
@@ -530,10 +529,11 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     }
 
     let tab_page_ref = tab_page.downgrade();
-    let capture_view = web_view.clone();
+    let capture_view_ref = web_view.downgrade();
     let refresh_capture: Rc<dyn Fn()> = Rc::new(move || {
-        if let Some(tab_page) = tab_page_ref.upgrade() {
-            refresh_capture_indicator(&capture_view, &tab_page);
+        if let (Some(view), Some(tab_page)) =
+            (capture_view_ref.upgrade(), tab_page_ref.upgrade()) {
+            refresh_capture_indicator(&view, &tab_page);
         }
     });
     let refresh = Rc::clone(&refresh_capture);
@@ -588,6 +588,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
                 // Do not echo the failing URI: query strings may contain
                 // one-time codes, session tokens, or other sensitive values.
                 tab.load_failure = Some("No se pudo cargar la página.".to_string());
+                tab.tab_page.set_loading(false);
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_error, &controls_for_error);
         }
@@ -602,6 +603,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
             if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
                 // Keep engine-specific termination details out of the UI.
                 tab.process_failure = Some("interrumpido".to_string());
+                tab.tab_page.set_loading(false);
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_process, &controls_for_process);
         }
@@ -1259,7 +1261,7 @@ fn main() -> gtk::glib::ExitCode {
 
         window.present();
         *controller.borrow_mut() = Some(BrowserController {
-            window, tab_view, tab_bar, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list,
+            window, tab_view, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list,
         });
         });
     }
