@@ -109,7 +109,13 @@ impl BrowserSettings {
             Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
                 return Err("Se rechazó reemplazar una ruta de configuración no regular.".to_string());
             }
-            Ok(_) => {}
+            Ok(_) => {
+                // Preserve malformed or newer settings instead of silently
+                // replacing them when the user changes only the search engine.
+                Self::load_from_path(path).map_err(|error| {
+                    format!("La configuración existente no se pudo validar y se conserva sin sobrescribirla: {error}")
+                })?;
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.to_string()),
         }
@@ -219,6 +225,20 @@ mod tests {
         std::fs::write(&path, "[broken\\n").unwrap();
 
         assert!(BrowserSettings::load_from_path(&path).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn refuses_to_overwrite_malformed_existing_configuration() {
+        let path = temporary_path();
+        let original = b"[broken\\n";
+        std::fs::write(&path, original).unwrap();
+
+        let replacement = BrowserSettings {
+            search_provider: SearchProvider::google(),
+        };
+        assert!(replacement.save_to_path(&path).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), original);
         let _ = std::fs::remove_file(&path);
     }
 
