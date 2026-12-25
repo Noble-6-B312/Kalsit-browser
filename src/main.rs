@@ -123,10 +123,8 @@ fn permission_label(type_name: &str) -> Option<&'static str> {
         "WebKitFullscreenPermissionRequest" => Some("usar pantalla completa"),
         "WebKitPointerLockPermissionRequest" => Some("bloquear el puntero"),
         "WebKitClipboardPermissionRequest" => Some("acceder al portapapeles"),
-        "WebKitDeviceInfoPermissionRequest" => Some("información de tus dispositivos"),
-        "WebKitWebsiteDataAccessPermissionRequest" => Some("acceder a datos de otro sitio"),
-        "WebKitMediaKeySystemPermissionRequest" => Some("usar contenido multimedia protegido"),
-        "WebKitXRPermissionRequest" => Some("iniciar una sesión de realidad virtual o aumentada"),
+        // These requests need dedicated, capability-specific UX and review.
+        // Do not expose them through the generic Yes/No permission prompt.
         _ => None,
     }
 }
@@ -823,11 +821,15 @@ mod permission_tests {
     }
 
     #[test]
-    fn unknown_permission_types_are_not_approvable_by_default() {
+    fn unsupported_permission_types_are_not_approvable_by_default() {
         assert_eq!(permission_label("WebKitFuturePermissionRequest"), None);
         assert_eq!(permission_label("FutureGeolocationPermissionRequest"), None);
         assert_eq!(permission_label("WebKitGeolocationPermissionRequestV2"), None);
         assert_eq!(permission_label("NotWebKitNotificationPermissionRequest"), None);
+        assert_eq!(permission_label("WebKitDeviceInfoPermissionRequest"), None);
+        assert_eq!(permission_label("WebKitWebsiteDataAccessPermissionRequest"), None);
+        assert_eq!(permission_label("WebKitMediaKeySystemPermissionRequest"), None);
+        assert_eq!(permission_label("WebKitXRPermissionRequest"), None);
     }
 
     #[test]
