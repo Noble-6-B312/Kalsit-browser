@@ -1234,6 +1234,7 @@ fn main() -> gtk::glib::ExitCode {
         // Browser-standard shortcuts: keep them on the window so they work
         // whether focus is in the page or in the toolbar.
         let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let address_for_keys = address.clone();
         let notebook_for_keys = notebook.clone();
         let tabs_for_keys = Rc::clone(&tabs);
@@ -1245,7 +1246,6 @@ fn main() -> gtk::glib::ExitCode {
         let controls_for_keys = controls.clone();
         let history_for_keys = Rc::clone(&history);
         let history_list_for_keys = history_list.clone();
-        let status_for_keys = status.clone();
         keys.connect_key_pressed(move |_controller, key, _keycode, state| {
             if !state.contains(gtk::gdk::ModifierType::CONTROL_MASK) {
                 return gtk::glib::Propagation::Proceed;
@@ -1285,9 +1285,6 @@ fn main() -> gtk::glib::ExitCode {
                 _ => return gtk::glib::Propagation::Proceed,
             }
 
-            status_for_keys.set_tooltip_text(Some(
-                "Atajos: Ctrl+L dirección · Ctrl+T nueva pestaña · Ctrl+W cerrar pestaña · Ctrl+R recargar",
-            ));
             gtk::glib::Propagation::Stop
         });
         window.add_controller(keys);
