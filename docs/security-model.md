@@ -193,6 +193,10 @@ Se reutiliza la API pública de WebKitGTK, no código de Firefox/Brave/Chromium:
 
 Las pruebas y la compilación no se han ejecutado. Se debe comprobar en Debian 13 que las notificaciones de las tres propiedades llegan correctamente, que el control detiene cada tipo de captura y que una nueva solicitud vuelve a mostrar el diálogo.
 
+### 4.1 Diseño del gestor de permisos por sitio y pestaña
+
+El diseño detallado, las fases y las limitaciones de atribución están en [permission-manager-design.md](permission-manager-design.md). La referencia principal es el modelo por origen/capacidad y permisos temporales por pestaña de Firefox, adaptado a las API de WebKitGTK. La persistencia no se activará hasta resolver la atribución fiable de las solicitudes y la precarga especial de notificaciones.
+
 ### 5. Privacidad del perfil local
 
 - El perfil persistente vive en rutas XDG y en Unix sus directorios se restringen a 0700.
