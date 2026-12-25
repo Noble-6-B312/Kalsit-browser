@@ -415,6 +415,22 @@ fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
     unreachable!("the filename search space is exhausted")
 }
 
+/// Resolve the downloads directory before handing a destination to WebKit.
+/// WebKitDownload::set_destination requires an absolute filesystem path.
+fn absolute_download_destination(directory: &Path, suggested: &str) -> Result<PathBuf, String> {
+    let directory = fs::canonicalize(directory)
+        .map_err(|error| format!("No se pudo resolver la carpeta Descargas: {error}"))?;
+    if !directory.is_absolute() || !directory.is_dir() {
+        return Err("La carpeta Descargas no es una ruta absoluta válida".to_string());
+    }
+
+    let destination = available_destination(&directory, suggested);
+    if !destination.is_absolute() {
+        return Err("WebKit requiere una ruta absoluta para guardar la descarga".to_string());
+    }
+    Ok(destination)
+}
+
 /// Attaches a session-owned download manager to a GTK list.
 ///
 /// The manager retains active WebKit Download objects independently of their
@@ -548,7 +564,17 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                 return true;
             };
 
-            let destination = available_destination(&directory, suggested);
+            let destination = match absolute_download_destination(&directory, suggested) {
+                Ok(destination) => destination,
+                Err(error) => {
+                    failed_for_destination.set(true);
+                    if let Some(name) = name_for_destination.upgrade() {
+                        name.set_text(&format!("No se pudo preparar la descarga: {error}"));
+                    }
+                    download.cancel();
+                    return true;
+                }
+            };
             let Some(destination_path) = destination.to_str() else {
                 failed_for_destination.set(true);
                 if let Some(name) = name_for_destination.upgrade() {
@@ -557,8 +583,8 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                 download.cancel();
                 return true;
             };
-            // WebKitDownload::set_destination expects an absolute filesystem
-            // path, not a file:// URI.
+            // The canonicalized path is absolute and is passed as a filesystem
+            // path, never as a file:// URI.
             download.set_allow_overwrite(false);
             download.set_destination(destination_path);
             if let Some(name) = name_for_destination.upgrade() {
@@ -888,6 +914,21 @@ mod tests {
             selected.file_name().and_then(|name| name.to_str()),
             Some("report (1).txt")
         );
+
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn download_destination_is_canonical_and_absolute() {
+        let directory = std::env::temp_dir().join(format!(
+            "caldris-download-absolute-{}",
+            gtk::glib::uuid_string_random()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+
+        let selected = absolute_download_destination(&directory, "manual.pdf").unwrap();
+        assert!(selected.is_absolute());
+        assert_eq!(selected.file_name().and_then(|name| name.to_str()), Some("manual.pdf"));
 
         std::fs::remove_dir_all(directory).unwrap();
     }
