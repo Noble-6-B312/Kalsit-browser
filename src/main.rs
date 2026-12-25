@@ -10,6 +10,7 @@ mod downloads;
 mod history;
 mod navigation;
 mod permissions;
+mod permission_store;
 mod profile;
 mod settings;
 
