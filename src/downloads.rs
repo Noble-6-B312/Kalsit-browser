@@ -219,6 +219,11 @@ fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
     list.append(&row);
 }
 
+/// Check the directory entry itself, including dangling symbolic links.
+fn path_entry_exists(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok()
+}
+
 /// Treat downloaded files as regular directory entries; do not follow symlinks.
 fn is_regular_file(path: &Path) -> bool {
     fs::symlink_metadata(path)
@@ -304,7 +309,7 @@ fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
     let extension = original.extension().and_then(|s| s.to_str());
 
     let candidate = directory.join(&filename);
-    if !candidate.exists() {
+    if !path_entry_exists(&candidate) {
         return candidate;
     }
 
@@ -670,6 +675,28 @@ mod tests {
         let name = safe_filename(&format!("{}.txt", "é".repeat(200)));
         assert!(name.len() <= 240);
         assert!(!name.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn avoids_dangling_symlink_names_when_selecting_download_destination() {
+        use std::os::unix::fs::symlink;
+
+        let directory = std::env::temp_dir().join(format!(
+            "caldris-download-dangling-{}",
+            gtk::glib::uuid_string_random()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let dangling_target = directory.join("missing-target");
+        symlink(&dangling_target, directory.join("report.txt")).unwrap();
+
+        let selected = available_destination(&directory, "report.txt");
+        assert_eq!(
+            selected.file_name().and_then(|name| name.to_str()),
+            Some("report (1).txt")
+        );
+
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
