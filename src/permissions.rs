@@ -190,7 +190,7 @@ pub enum DocumentError {
 }
 
 /// In-memory overlay for per-tab decisions. It is intentionally not serializable.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct PermissionPolicy {
     persistent: PermissionDocument,
     temporary: BTreeMap<(u64, PermissionKey), Decision>,
