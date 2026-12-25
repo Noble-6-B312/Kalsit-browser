@@ -1,5 +1,7 @@
 use url::Url;
 
+const MAX_HISTORY_ENTRY_BYTES: usize = 4096;
+
 /// Small in-memory list of recent web destinations.
 ///
 /// This intentionally stores only the scheme, host, port, and path. Query
@@ -37,6 +39,9 @@ impl VisitHistory {
         url.set_query(None);
         url.set_fragment(None);
         let safe_uri = url.to_string();
+        if safe_uri.len() > MAX_HISTORY_ENTRY_BYTES {
+            return;
+        }
 
         self.entries.retain(|entry| entry != &safe_uri);
         self.entries.insert(0, safe_uri);
@@ -88,6 +93,16 @@ mod tests {
         history.record("https://user:secret@example.com/search?q=private+term&token=secret#results");
 
         assert_eq!(history.entries(), &["https://example.com/search"]);
+    }
+
+    #[test]
+    fn ignores_oversized_history_entries() {
+        let mut history = VisitHistory::new(5);
+        let uri = format!("https://example.com/{}", "x".repeat(MAX_HISTORY_ENTRY_BYTES));
+
+        history.record(&uri);
+
+        assert!(history.entries().is_empty());
     }
 
     #[test]
