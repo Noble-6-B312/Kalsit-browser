@@ -1198,7 +1198,7 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-status { padding: 5px 10px; opacity: 0.78; font-size: 0.9em; }"
         );
         gtk::style_context_add_provider_for_display(
-            &window.display(),
+            &gtk::prelude::WidgetExt::display(&window),
             &style,
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
