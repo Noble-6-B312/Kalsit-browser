@@ -1218,9 +1218,9 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-address:focus { border-color: @accent_color; }\
              .kalsit-start { padding: 48px 24px; background: radial-gradient(ellipse at 50% 38%, alpha(@accent_bg_color, 0.22), transparent 58%), linear-gradient(145deg, @theme_bg_color, alpha(@theme_base_color, 0.94)); }\
              .kalsit-start-title { font-size: 36px; font-weight: 700; letter-spacing: 1px; }\
-             .kalsit-start-search { min-height: 48px; min-width: 460px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\\
-             .kalsit-start-search:focus { border-color: @accent_color; }\\
-             .kalsit-shortcut { min-height: 38px; border-radius: 12px; padding: 0 16px; }\\
+             .kalsit-start-search { min-height: 48px; min-width: 460px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
+             .kalsit-start-search:focus { border-color: @accent_color; }\
+             .kalsit-shortcut { min-height: 38px; border-radius: 12px; padding: 0 16px; }\
              .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.72; }\
              .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }"
         );
