@@ -1201,7 +1201,7 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
              .kalsit-address:focus { border-color: @accent_color; }\
              notebook.kalsit-notebook > header { padding: 5px 8px 0; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); }\
-             .kalsit-start { padding: 48px 24px; }\
+             .kalsit-tab-strip { min-height: 42px; padding: 4px 10px; background: alpha(@theme_bg_color, 0.98); border-bottom: 1px solid alpha(@theme_fg_color, 0.12); }\\\n             .kalsit-tab { min-width: 130px; max-width: 240px; padding: 2px 4px; border-radius: 9px; background: alpha(@theme_fg_color, 0.035); }\\\n             .kalsit-tab.selected { background: alpha(@theme_fg_color, 0.11); }\\\n             .kalsit-tab-select { min-height: 30px; padding: 3px 8px; border-radius: 7px; background: transparent; }\\\n             .kalsit-tab-select:hover { background: alpha(@theme_fg_color, 0.08); }\\\n             .kalsit-tab-close { min-width: 26px; min-height: 26px; padding: 0; border-radius: 7px; }\\\n             .kalsit-start { padding: 48px 24px; }\
              .kalsit-start-title { font-size: 32px; font-weight: 700; }\
              .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.72; }\
              .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }"
