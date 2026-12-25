@@ -616,6 +616,35 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                         if let Some(name) = name_for_finish.upgrade() {
                             name.set_text(&format!("{filename} — Completada"));
                         }
+                        if let Some(row) = row_for_finish.upgrade() {
+                            let remove = gtk::Button::with_label("Quitar");
+                            remove.add_css_class("flat");
+                            let history_for_remove = Rc::clone(&history_for_finish);
+                            let row_for_remove = row.downgrade();
+                            let list_for_remove = list_for_finish.clone();
+                            let filename_for_remove = filename.to_string();
+                            remove.connect_clicked(move |_| {
+                                let mut updated = history_for_remove.borrow().clone();
+                                updated.retain(|entry| entry.filename != filename_for_remove);
+                                match save_history(&updated) {
+                                    Ok(()) => {
+                                        *history_for_remove.borrow_mut() = updated;
+                                        if let (Some(list), Some(row)) =
+                                            (list_for_remove.upgrade(), row_for_remove.upgrade())
+                                        {
+                                            list.remove(&row);
+                                        }
+                                    }
+                                    Err(error) => show_history_error(&error),
+                                }
+                            });
+                            if let Some(details) = row.first_child()
+                                .and_then(|child| child.downcast::<gtk::Box>().ok())
+                            {
+                                details.append(&remove);
+                            }
+                            row.add_css_class("download-history-row");
+                        }
                     }
                 } else if let Some(name) = name_for_finish.upgrade() {
                     name.set_text("Descarga completada, pero no se pudo localizar el archivo");
