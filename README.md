@@ -4,7 +4,7 @@ Navegador web de escritorio ligero y centrado en la privacidad para Linux, desar
 
 Kalsit is a lightweight, privacy-focused desktop web browser for Linux, built with Rust, GTK 4 and WebKitGTK 6.0.
 
-> **Estado / Status:** prototipo funcional en desarrollo / working prototype in development. La aplicación tiene navegación básica, historial en memoria, pestañas GTK con una vista WebKit por pestaña y una sesión normal compartida. El código aún no se ha compilado ni probado en una sesión de escritorio.
+> **Estado / Status:** prototipo funcional en desarrollo / working prototype in development. La aplicación tiene navegación básica, historial en memoria, pestañas dinámicas AdwTabView con una vista WebKit por pestaña y una sesión normal compartida. El código aún no se ha compilado ni probado en una sesión de escritorio.
 >
 > The application has basic navigation, in-memory history, dynamic AdwTabView tabs with one WebKit view per tab, and a shared normal session. The code has not yet been compiled or tested in a desktop session.
 
@@ -18,7 +18,7 @@ Kalsit is a lightweight, privacy-focused desktop web browser for Linux, built wi
 - Navegación atrás/adelante, inicio, recarga y detener carga. / Back/forward navigation, home, reload, and stop loading.
 - Atajos de teclado básicos: `Ctrl+L` enfoca y selecciona la barra de direcciones, `Ctrl+T` abre una pestaña, `Ctrl+W` cierra la pestaña actual y `Ctrl+R` recarga. / Basic keyboard shortcuts: `Ctrl+L` focuses and selects the address bar, `Ctrl+T` opens a tab, `Ctrl+W` closes the current tab, and `Ctrl+R` reloads.
 - **Historial** compartido entre pestañas, limitado a las últimas 30 direcciones confirmadas durante la sesión, con opción **Borrar historial reciente**. / Shared **history** across tabs, limited to the last 30 committed session addresses, with a **Clear history** action.
-- Pestañas GTK: crear, seleccionar, cerrar, reordenar y reemplazar la última pestaña cerrada. / GTK tabs: create, select, close, reorder, and replace the final closed tab.
+- Pestañas AdwTabView: crear, seleccionar, cerrar, reordenar mediante arrastre y reemplazar la última pestaña cerrada. / AdwTabView tabs: create, select, close, reorder by dragging, and replace the final closed tab.
 - Una vista WebKit por pestaña; las pestañas normales comparten una sesión de red. / One WebKit view per tab; ordinary tabs share one network session.
 - Gestor inicial de descargas ligado a `NetworkSession`: lista, progreso estimado, cancelación, nombres saneados y selección de nombres que no sobrescriben archivos existentes. / Initial `NetworkSession`-owned download manager: list, estimated progress, cancellation, sanitized filenames, and non-overwriting destination selection.
 - Las solicitudes `target=_blank` y `window.open()` crean pestañas relacionadas, presentadas cuando WebKit emite `ready-to-show`; no abren ventanas GTK independientes. / `target=_blank` and `window.open()` requests create related tabs, presented when WebKit emits `ready-to-show`; they do not open separate GTK windows.
