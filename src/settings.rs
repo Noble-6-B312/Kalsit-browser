@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 
 use webkit6::gtk::glib;
@@ -45,10 +46,28 @@ impl BrowserSettings {
             return Err("El archivo de configuración supera 16 KiB.".to_string());
         }
 
-        let contents = fs::read_to_string(path).map_err(|error| error.to_string())?;
-        if contents.len() as u64 > MAX_SETTINGS_BYTES {
+        let mut file = fs::File::open(path).map_err(|error| error.to_string())?;
+        let opened_metadata = file.metadata().map_err(|error| error.to_string())?;
+        if !opened_metadata.is_file() || opened_metadata.len() > MAX_SETTINGS_BYTES {
+            return Err("El archivo de configuración no es regular o supera 16 KiB.".to_string());
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if metadata.dev() != opened_metadata.dev() || metadata.ino() != opened_metadata.ino() {
+                return Err("El archivo de configuración cambió durante su apertura.".to_string());
+            }
+        }
+
+        let mut bytes = Vec::with_capacity(opened_metadata.len() as usize);
+        file.take(MAX_SETTINGS_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| error.to_string())?;
+        if bytes.len() as u64 > MAX_SETTINGS_BYTES {
             return Err("El archivo de configuración supera 16 KiB.".to_string());
         }
+        let contents = String::from_utf8(bytes)
+            .map_err(|error| format!("La configuración no es UTF-8 válido: {error}"))?;
         let key_file = glib::KeyFile::new();
         key_file
             .load_from_data(&contents, glib::KeyFileFlags::NONE)
