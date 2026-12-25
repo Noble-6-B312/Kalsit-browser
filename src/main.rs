@@ -1226,13 +1226,15 @@ fn main() -> gtk::glib::ExitCode {
                 gtk::gdk::Key::w => {
                     if let Some(index) = notebook_for_keys.current_page() {
                         if let Some(page) = notebook_for_keys.nth_page(Some(index)) {
-                            close_tab(
-                                &notebook_for_keys, &page, &tabs_for_keys,
-                                &session_for_keys, &context_for_keys,
-                                &permissions_for_keys, &active_for_keys,
-                                &next_for_keys, &controls_for_keys,
-                                &history_for_keys, &history_list_for_keys,
-                            );
+                            if let Some(page) = page.downcast_ref::<gtk::Box>() {
+                                close_tab(
+                                    &notebook_for_keys, page, &tabs_for_keys,
+                                    &session_for_keys, &context_for_keys,
+                                    &permissions_for_keys, &active_for_keys,
+                                    &next_for_keys, &controls_for_keys,
+                                    &history_for_keys, &history_list_for_keys,
+                                );
+                            }
                         }
                     }
                 }
