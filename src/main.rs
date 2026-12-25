@@ -9,6 +9,7 @@ pub mod threat_worker;
 mod downloads;
 mod history;
 mod navigation;
+mod permissions;
 mod profile;
 mod settings;
 
