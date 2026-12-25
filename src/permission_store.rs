@@ -14,6 +14,64 @@ use crate::permissions::PermissionDocument;
 const MAX_DOCUMENT_BYTES: u64 = 256 * 1024;
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+/// Owns a loaded policy and persists permanent decisions transactionally.
+/// Temporary decisions remain in memory and are never written to disk.
+#[derive(Debug)]
+pub struct PermissionManager {
+    policy: crate::permissions::PermissionPolicy,
+    path: PathBuf,
+}
+
+impl PermissionManager {
+    /// Open an existing policy or initialize an empty one when the file is absent.
+    /// Unsafe or corrupt data is returned as an error; callers must not silently
+    /// replace it with an empty document.
+    pub fn open(path: impl Into<PathBuf>) -> Result<Self, String> {
+        let path = path.into();
+        let document = load(&path)?;
+        let policy = crate::permissions::PermissionPolicy::from_document(document)
+            .map_err(|error| format!("No se pudo construir la política de permisos: {error:?}"))?;
+        Ok(Self { policy, path })
+    }
+
+    pub fn decide(&self, tab_id: u64, key: &crate::permissions::PermissionKey)
+        -> crate::permissions::Decision
+    {
+        self.policy.decide(tab_id, key)
+    }
+
+    /// Save first, then publish the new in-memory state. A failed write leaves
+    /// both the previous policy and its temporary overrides unchanged.
+    pub fn set_persistent(
+        &mut self,
+        key: crate::permissions::PermissionKey,
+        decision: crate::permissions::Decision,
+    ) -> Result<(), String> {
+        let mut candidate = self.policy.clone();
+        candidate.set_persistent(key, decision);
+        save(candidate.document(), &self.path)?;
+        self.policy = candidate;
+        Ok(())
+    }
+
+    pub fn set_temporary(
+        &mut self,
+        tab_id: u64,
+        key: crate::permissions::PermissionKey,
+        decision: crate::permissions::Decision,
+    ) {
+        self.policy.set_temporary(tab_id, key, decision);
+    }
+
+    pub fn clear_tab(&mut self, tab_id: u64) {
+        self.policy.clear_tab(tab_id);
+    }
+
+    pub fn document(&self) -> &PermissionDocument {
+        self.policy.document()
+    }
+}
+
 /// Load the permission document. A missing file is the safe empty default.
 pub fn load(path: &Path) -> Result<PermissionDocument, String> {
     match fs::symlink_metadata(path) {
@@ -233,6 +291,77 @@ mod tests {
         let path = directory.join("permissions.json");
         save(&sample(), &path).expect("document saved");
         assert_eq!(fs::metadata(&path).expect("metadata").permissions().mode() & 0o777, 0o600);
+        fs::remove_dir_all(directory).expect("directory removed");
+    }
+
+    
+    #[test]
+    fn manager_persists_before_publishing_permanent_decisions() {
+        use crate::permissions::{Decision, PermissionKey};
+        let directory = temporary_directory();
+        let path = directory.join("permissions.json");
+        let mut manager = PermissionManager::open(&path).expect("empty manager opened");
+        let key = PermissionKey {
+            origin: OriginKey::from_url("https://example.com").unwrap(),
+            capability: Capability::Camera,
+        };
+
+        manager.set_persistent(key.clone(), Decision::Deny).expect("decision saved");
+        assert_eq!(manager.decide(1, &key), Decision::Deny);
+        let reopened = PermissionManager::open(&path).expect("saved policy reopened");
+        assert_eq!(reopened.decide(1, &key), Decision::Deny);
+        fs::remove_dir_all(directory).expect("directory removed");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn failed_persistent_save_does_not_publish_new_decision() {
+        use crate::permissions::{Decision, PermissionKey};
+        use std::os::unix::fs::symlink;
+        let directory = temporary_directory();
+        let path = directory.join("permissions.json");
+        let target = directory.join("target.json");
+        let mut manager = PermissionManager::open(&path).expect("empty manager opened");
+        let key = PermissionKey {
+            origin: OriginKey::from_url("https://example.com").unwrap(),
+            capability: Capability::Camera,
+        };
+        manager.set_persistent(key.clone(), Decision::Deny).expect("initial decision saved");
+        fs::write(&target, b"untouched").expect("target written");
+        fs::remove_file(&path).expect("destination removed");
+        symlink(&target, &path).expect("destination symlink created");
+
+        assert!(manager.set_persistent(key.clone(), Decision::Allow).is_err());
+        assert_eq!(manager.decide(1, &key), Decision::Deny);
+        assert_eq!(fs::read(&target).expect("target read"), b"untouched");
+        fs::remove_dir_all(directory).expect("directory removed");
+    }
+
+    #[test]
+    fn manager_keeps_temporary_decisions_out_of_persistent_document() {
+        use crate::permissions::{Decision, PermissionKey};
+        let directory = temporary_directory();
+        let path = directory.join("permissions.json");
+        let mut manager = PermissionManager::open(&path).expect("empty manager opened");
+        let key = PermissionKey {
+            origin: OriginKey::from_url("https://example.com").unwrap(),
+            capability: Capability::Microphone,
+        };
+        manager.set_temporary(9, key.clone(), Decision::Allow);
+        assert_eq!(manager.decide(9, &key), Decision::Allow);
+        assert!(manager.document().entries.is_empty());
+        manager.clear_tab(9);
+        assert_eq!(manager.decide(9, &key), Decision::Ask);
+        fs::remove_dir_all(directory).expect("directory removed");
+    }
+
+    #[test]
+    fn manager_refuses_to_open_corrupt_existing_policy() {
+        let directory = temporary_directory();
+        let path = directory.join("permissions.json");
+        fs::write(&path, b"{not-json").expect("corrupt policy written");
+        assert!(PermissionManager::open(&path).is_err());
+        assert_eq!(fs::read(&path).expect("corrupt policy retained"), b"{not-json");
         fs::remove_dir_all(directory).expect("directory removed");
     }
 
