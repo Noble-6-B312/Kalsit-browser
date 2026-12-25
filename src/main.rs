@@ -930,7 +930,7 @@ fn main() -> gtk::glib::ExitCode {
         tab_view.set_hexpand(true);
         tab_view.set_vexpand(true);
         let tab_bar = adw::TabBar::new();
-        tab_bar.set_view(&tab_view);
+        tab_bar.set_view(Some(&tab_view));
         tab_bar.set_autohide(false);
         tab_bar.add_css_class("inline");
         tab_bar.set_end_action_widget(Some(&new_tab));
