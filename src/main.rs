@@ -26,6 +26,14 @@ use webkit6::LoadEvent;
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_TITLE: &str = "Nueva pestaña";
 
+fn icon_button(icon_name: &str, tooltip: &str) -> gtk::Button {
+    let button = gtk::Button::new();
+    button.set_child(Some(&gtk::Image::from_icon_name(icon_name)));
+    button.set_tooltip_text(Some(tooltip));
+    button.add_css_class("kalsit-nav-button");
+    button
+}
+
 fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
     gtk::AlertDialog::builder()
         .message(message)
@@ -877,16 +885,11 @@ fn main() -> gtk::glib::ExitCode {
         let next_id = Rc::new(Cell::new(1_u32));
         let history = Rc::new(RefCell::new(VisitHistory::new(30)));
 
-        let home = gtk::Button::with_label("⌂");
-        home.set_tooltip_text(Some("Inicio"));
-        let back = gtk::Button::with_label("←");
-        back.set_tooltip_text(Some("Atrás"));
-        let forward = gtk::Button::with_label("→");
-        forward.set_tooltip_text(Some("Adelante"));
-        let reload = gtk::Button::with_label("↻");
-        reload.set_tooltip_text(Some("Recargar"));
-        let stop = gtk::Button::with_label("×");
-        stop.set_tooltip_text(Some("Detener"));
+        let home = icon_button("go-home-symbolic", "Inicio");
+        let back = icon_button("go-previous-symbolic", "Atrás");
+        let forward = icon_button("go-next-symbolic", "Adelante");
+        let reload = icon_button("view-refresh-symbolic", "Recargar");
+        let stop = icon_button("process-stop-symbolic", "Detener");
         let history_button = gtk::MenuButton::new();
         history_button.set_label("Historial");
         let downloads_button = gtk::MenuButton::new();
@@ -918,7 +921,8 @@ fn main() -> gtk::glib::ExitCode {
         address.add_css_class("kalsit-address");
         address.set_placeholder_text(Some("Buscar o escribir una dirección"));
         address.set_hexpand(true);
-        let new_tab = gtk::Button::with_label("+");
+        let new_tab = gtk::Button::new();
+        new_tab.set_child(Some(&gtk::Image::from_icon_name("list-add-symbolic")));
         new_tab.set_tooltip_text(Some("Nueva pestaña"));
         let status = gtk::Label::new(Some("Página de inicio"));
         status.add_css_class("kalsit-status");
@@ -1202,7 +1206,24 @@ fn main() -> gtk::glib::ExitCode {
         let history_for_keys = Rc::clone(&history);
         let history_list_for_keys = history_list.clone();
         keys.connect_key_pressed(move |_controller, key, _keycode, state| {
-            if !state.contains(gtk::gdk::ModifierType::CONTROL_MASK) {
+            let alt = state.contains(gtk::gdk::ModifierType::ALT_MASK);
+            let control = state.contains(gtk::gdk::ModifierType::CONTROL_MASK);
+
+            if alt {
+                let view = active_view(&tabs_for_keys, &active_for_keys);
+                match key {
+                    gtk::gdk::Key::Left if view.as_ref().is_some_and(|view| view.can_go_back()) => {
+                        if let Some(view) = view { view.go_back(); }
+                        return gtk::glib::Propagation::Stop;
+                    }
+                    gtk::gdk::Key::Right if view.as_ref().is_some_and(|view| view.can_go_forward()) => {
+                        if let Some(view) = view { view.go_forward(); }
+                        return gtk::glib::Propagation::Stop;
+                    }
+                    _ => {}
+                }
+            }
+            if !control {
                 return gtk::glib::Propagation::Proceed;
             }
 
@@ -1238,6 +1259,36 @@ fn main() -> gtk::glib::ExitCode {
             gtk::glib::Propagation::Stop
         });
         window.add_controller(keys);
+
+        // Mouse back/forward buttons (commonly buttons 8 and 9) share the
+        // active tab's WebKit history with the toolbar controls.
+        let pointer = gtk::EventControllerLegacy::new();
+        pointer.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let tabs_for_pointer = Rc::clone(&tabs);
+        let active_for_pointer = Rc::clone(&active_id);
+        pointer.connect_event(move |_controller, event| {
+            if event.event_type() != gtk::gdk::EventType::ButtonPress {
+                return gtk::glib::Propagation::Proceed;
+            }
+            let Ok(button_event) = event.clone().downcast::<gtk::gdk::ButtonEvent>() else {
+                return gtk::glib::Propagation::Proceed;
+            };
+            let view = match button_event.button() {
+                8 => active_view(&tabs_for_pointer, &active_for_pointer)
+                    .filter(|view| view.can_go_back())
+                    .map(|view| { view.go_back(); }),
+                9 => active_view(&tabs_for_pointer, &active_for_pointer)
+                    .filter(|view| view.can_go_forward())
+                    .map(|view| { view.go_forward(); }),
+                _ => return gtk::glib::Propagation::Proceed,
+            };
+            if view.is_some() {
+                gtk::glib::Propagation::Stop
+            } else {
+                gtk::glib::Propagation::Proceed
+            }
+        });
+        window.add_controller(pointer);
 
         append_tab(
             &tab_view,
