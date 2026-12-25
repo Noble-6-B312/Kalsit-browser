@@ -21,6 +21,33 @@ const MAX_HISTORY: usize = 50;
 const MAX_HISTORY_BYTES: u64 = 64 * 1024;
 static HISTORY_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+fn show_alert(message: &str, detail: &str) {
+    gtk::AlertDialog::builder()
+        .message(message)
+        .detail(detail)
+        .modal(true)
+        .build()
+        .show(None::<&gtk::Window>);
+}
+
+fn choose_alert(
+    message: &str,
+    detail: &str,
+    buttons: &[&str],
+    callback: impl FnOnce(Result<i32, gtk::glib::Error>) + 'static,
+) {
+    gtk::AlertDialog::builder()
+        .message(message)
+        .detail(detail)
+        .buttons(buttons)
+        .default_button(0)
+        .cancel_button(0)
+        .modal(true)
+        .build()
+        .choose(None::<&gtk::Window>, None::<&gtk::gio::Cancellable>, callback);
+}
+
+
 fn history_path() -> Result<PathBuf, String> {
     crate::profile::download_history_path()
 }
@@ -31,7 +58,7 @@ fn read_history_file(path: &Path) -> Result<Vec<DownloadRecord>, String> {
         return Err("El historial de descargas no es un archivo regular seguro".to_string());
     }
 
-    let mut file = File::open(path).map_err(|error| error.to_string())?;
+    let file = File::open(path).map_err(|error| error.to_string())?;
     let opened = file.metadata().map_err(|error| error.to_string())?;
     if !opened.is_file() || opened.len() > MAX_HISTORY_BYTES {
         return Err("El historial de descargas supera el límite o no es regular".to_string());
@@ -178,53 +205,46 @@ fn remember_download(
 }
 
 fn show_history_error(error: &str) {
-    let dialog = gtk::MessageDialog::builder()
-        .message_type(gtk::MessageType::Error)
-        .buttons(gtk::ButtonsType::Close)
-        .text("No se pudo actualizar el historial de descargas")
-        .secondary_text(error)
-        .modal(true)
-        .build();
-    dialog.connect_response(|dialog, _| dialog.close());
-    dialog.present();
+    show_alert("No se pudo actualizar el historial de descargas", error);
 }
 
 fn show_open_error(error: gtk::glib::Error) {
-    let dialog = gtk::MessageDialog::builder()
-        .message_type(gtk::MessageType::Error)
-        .buttons(gtk::ButtonsType::Close)
-        .text("No se pudo abrir el archivo")
-        .secondary_text(error.to_string())
-        .modal(true)
-        .build();
-    dialog.connect_response(|dialog, _| dialog.close());
-    dialog.present();
+    show_alert("No se pudo abrir el archivo", &error.to_string());
 }
 
 fn confirm_and_open_file(path: PathBuf) {
-    if !is_regular_file(&path) { return; }
-    let filename = path.file_name().and_then(|value| value.to_str()).unwrap_or("archivo descargado").to_string();
-    let dialog = gtk::MessageDialog::builder()
-        .message_type(gtk::MessageType::Warning)
-        .buttons(gtk::ButtonsType::YesNo)
-        .text("¿Abrir este archivo?")
-        .secondary_text(&format!("{filename}\nSe abrirá con la aplicación predeterminada del escritorio. Abre únicamente archivos en los que confíes."))
-        .modal(true)
-        .build();
-    dialog.connect_response(move |dialog, response| {
-        dialog.close();
-        if response == gtk::ResponseType::Yes && is_regular_file(&path) {
-            let uri = gtk::gio::File::for_path(&path).uri();
-            gtk::gio::AppInfo::launch_default_for_uri_async(
-                uri.as_str(),
-                None::<&gtk::gio::AppLaunchContext>,
-                None::<&gtk::gio::Cancellable>,
-                move |result| { if let Err(error) = result { show_open_error(error); } },
-            );
-        }
-    });
-    dialog.present();
+    if !is_regular_file(&path) {
+        return;
+    }
+    let filename = path.file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("archivo descargado")
+        .to_string();
+    let detail = format!(
+        "{filename}\nSe abrirá con la aplicación predeterminada del escritorio. Abre únicamente archivos en los que confíes."
+    );
+    choose_alert(
+        "¿Abrir este archivo?",
+        &detail,
+        &["Cancelar", "Abrir"],
+        move |response| {
+            if response == Ok(1) && is_regular_file(&path) {
+                let uri = gtk::gio::File::for_path(&path).uri();
+                gtk::gio::AppInfo::launch_default_for_uri_async(
+                    uri.as_str(),
+                    None::<&gtk::gio::AppLaunchContext>,
+                    None::<&gtk::gio::Cancellable>,
+                    move |result| {
+                        if let Err(error) = result {
+                            show_open_error(error);
+                        }
+                    },
+                );
+            }
+        },
+    );
 }
+
 fn append_history_row(
     list: &gtk::Box,
     record: &DownloadRecord,
@@ -420,38 +440,34 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
     let list_for_clear = list.downgrade();
     let history_for_clear = Rc::clone(&history);
     clear_history.connect_clicked(move |_| {
-        let dialog = gtk::MessageDialog::builder()
-            .message_type(gtk::MessageType::Warning)
-            .buttons(gtk::ButtonsType::YesNo)
-            .text("¿Borrar el historial de descargas?")
-            .secondary_text("Solo se eliminarán los registros de Caldris. Los archivos descargados permanecerán en tu carpeta Descargas.")
-            .modal(true)
-            .build();
         let list_for_response = list_for_clear.clone();
         let history_for_response = Rc::clone(&history_for_clear);
-        dialog.connect_response(move |dialog, response| {
-            dialog.close();
-            if response != gtk::ResponseType::Yes {
-                return;
-            }
-            match save_history(&[]) {
-                Ok(()) => {
-                    history_for_response.borrow_mut().clear();
-                    if let Some(list) = list_for_response.upgrade() {
-                        let mut child = list.first_child();
-                        while let Some(widget) = child {
-                            let next = widget.next_sibling();
-                            if widget.has_css_class("download-history-row") {
-                                list.remove(&widget);
+        choose_alert(
+            "¿Borrar el historial de descargas?",
+            "Solo se eliminarán los registros de Caldris. Los archivos descargados permanecerán en tu carpeta Descargas.",
+            &["Cancelar", "Borrar"],
+            move |response| {
+                if response != Ok(1) {
+                    return;
+                }
+                match save_history(&[]) {
+                    Ok(()) => {
+                        history_for_response.borrow_mut().clear();
+                        if let Some(list) = list_for_response.upgrade() {
+                            let mut child = list.first_child();
+                            while let Some(widget) = child {
+                                let next = widget.next_sibling();
+                                if widget.has_css_class("download-history-row") {
+                                    list.remove(&widget);
+                                }
+                                child = next;
                             }
-                            child = next;
                         }
                     }
+                    Err(error) => show_history_error(&error),
                 }
-                Err(error) => show_history_error(&error),
-            }
-        });
-        dialog.present();
+            },
+        );
     });
     list.prepend(&clear_history);
 
@@ -502,15 +518,10 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                 None::<&gtk::gio::Cancellable>,
                 move |result| {
                     if let Err(error) = result {
-                        let dialog = gtk::MessageDialog::builder()
-                            .message_type(gtk::MessageType::Error)
-                            .buttons(gtk::ButtonsType::Close)
-                            .text("No se pudo mostrar la carpeta de descarga")
-                            .secondary_text(error.to_string())
-                            .modal(true)
-                            .build();
-                        dialog.connect_response(|dialog, _| dialog.close());
-                        dialog.present();
+                        show_alert(
+                            "No se pudo mostrar la carpeta de descarga",
+                            &error.to_string(),
+                        );
                     }
                 },
             );
