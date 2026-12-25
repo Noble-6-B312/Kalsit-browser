@@ -981,7 +981,7 @@ fn main() -> gtk::glib::ExitCode {
         history_button.set_label("Historial");
         let downloads_button = gtk::MenuButton::new();
         let downloads_indicator = gtk::Spinner::new();
-        downloads_indicator.set_spinning(false);
+        downloads_indicator.stop();
         let downloads_label = gtk::Label::new(Some("Descargas"));
         let downloads_content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         downloads_content.append(&downloads_indicator);
