@@ -21,7 +21,6 @@ use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKe
 use rhovian_browser::permission_store::PermissionManager;
 use rhovian_browser::profile;
 use webkit6::{gtk, prelude::*};
-use webkit6::gtk::prelude::*;
 use webkit6::LoadEvent;
 
 const APP_ID: &str = "dev.rhovian.Browser";
