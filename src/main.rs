@@ -1230,6 +1230,68 @@ fn main() -> gtk::glib::ExitCode {
         let window = gtk::ApplicationWindow::builder()
             .application(app).title("Caldris").default_width(1100)
             .default_height(760).child(&root).build();
+
+        // Browser-standard shortcuts: keep them on the window so they work
+        // whether focus is in the page or in the toolbar.
+        let keys = gtk::EventControllerKey::new();
+        let address_for_keys = address.clone();
+        let notebook_for_keys = notebook.clone();
+        let tabs_for_keys = Rc::clone(&tabs);
+        let session_for_keys = session.clone();
+        let context_for_keys = web_context.clone();
+        let permissions_for_keys = Rc::clone(&permission_manager);
+        let active_for_keys = Rc::clone(&active_id);
+        let next_for_keys = Rc::clone(&next_id);
+        let controls_for_keys = controls.clone();
+        let history_for_keys = Rc::clone(&history);
+        let history_list_for_keys = history_list.clone();
+        let status_for_keys = status.clone();
+        keys.connect_key_pressed(move |_controller, key, _keycode, state| {
+            if !state.contains(gtk::gdk::ModifierType::CONTROL_MASK) {
+                return gtk::glib::Propagation::Proceed;
+            }
+
+            match key {
+                gtk::gdk::Key::l => {
+                    address_for_keys.grab_focus();
+                    address_for_keys.select_region(0, -1);
+                }
+                gtk::gdk::Key::t => {
+                    append_tab(
+                        &notebook_for_keys, &tabs_for_keys, &session_for_keys,
+                        &context_for_keys, &permissions_for_keys, &active_for_keys,
+                        &next_for_keys, &controls_for_keys, Some(&history_for_keys),
+                        &history_list_for_keys, None, false,
+                    );
+                }
+                gtk::gdk::Key::r => {
+                    if let Some(view) = active_view(&tabs_for_keys, &active_for_keys) {
+                        view.reload();
+                    }
+                }
+                gtk::gdk::Key::w => {
+                    if let Some(index) = notebook_for_keys.current_page() {
+                        if let Some(page) = notebook_for_keys.nth_page(Some(index)) {
+                            close_tab(
+                                &notebook_for_keys, &page, &tabs_for_keys,
+                                &session_for_keys, &context_for_keys,
+                                &permissions_for_keys, &active_for_keys,
+                                &next_for_keys, &controls_for_keys,
+                                &history_for_keys, &history_list_for_keys,
+                            );
+                        }
+                    }
+                }
+                _ => return gtk::glib::Propagation::Proceed,
+            }
+
+            status_for_keys.set_tooltip_text(Some(
+                "Atajos: Ctrl+L dirección · Ctrl+T nueva pestaña · Ctrl+W cerrar pestaña · Ctrl+R recargar",
+            ));
+            gtk::glib::Propagation::Stop
+        });
+        window.add_controller(keys);
+
         window.present();
         *controller.borrow_mut() = Some(BrowserController {
             window, notebook, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list,
