@@ -77,8 +77,8 @@ impl Capability {
             "geolocation" => Some(Self::Geolocation),
             "notifications" => Some(Self::Notifications),
             "clipboard-read" => Some(Self::Clipboard),
-            "pointer-lock" => Some(Self::PointerLock),
-            "fullscreen" => Some(Self::Fullscreen),
+            // Fullscreen and pointer lock are handled as permission-request
+            // events, not assumed to be query-permission-state descriptors.
             _ => None,
         }
     }
