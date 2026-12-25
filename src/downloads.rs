@@ -756,6 +756,7 @@ mod tests {
         assert!(occupied.symlink_metadata().unwrap().file_type().is_symlink());
 
         std::fs::remove_file(occupied).unwrap();
+        std::fs::remove_file(base).unwrap();
         std::fs::remove_dir(directory).unwrap();
     }
 
