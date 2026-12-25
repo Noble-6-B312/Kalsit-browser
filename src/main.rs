@@ -1193,6 +1193,12 @@ fn main() -> gtk::glib::ExitCode {
         menu_button.set_popover(Some(&main_menu));
         toolbar.append(&menu_button);
 
+        let bookmark_bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        bookmark_bar.add_css_class("kalsit-bookmark-bar");
+        bookmark_bar.set_margin_start(10);
+        bookmark_bar.set_margin_end(10);
+        refresh_bookmark_bar(&bookmark_bar, &bookmarks, &tabs, &active_id);
+
         let bookmarks_for_button = Rc::clone(&bookmarks);
         let tabs_for_bookmark_button = Rc::clone(&tabs);
         let active_for_bookmark_button = Rc::clone(&active_id);
@@ -1453,12 +1459,6 @@ fn main() -> gtk::glib::ExitCode {
                 refresh_capture_indicator(&web_view, tab_page);
             }
         });
-
-        let bookmark_bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        bookmark_bar.add_css_class("kalsit-bookmark-bar");
-        bookmark_bar.set_margin_start(10);
-        bookmark_bar.set_margin_end(10);
-        refresh_bookmark_bar(&bookmark_bar, &bookmarks, &tabs, &active_id);
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.append(&tab_bar);
