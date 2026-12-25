@@ -1079,6 +1079,10 @@ fn main() -> gtk::glib::ExitCode {
         menu_content.set_margin_start(10);
         menu_content.set_margin_end(10);
         menu_content.set_width_request(270);
+        menu_content.add_css_class("kalsit-menu-content");
+        history_button.set_hexpand(true);
+        downloads_button.set_hexpand(true);
+        search_menu_button.set_hexpand(true);
 
         menu_content.append(&menu_section_label("Pestañas"));
         let menu_new_tab = menu_action_button("tab-new-symbolic", "Nueva pestaña");
@@ -1386,8 +1390,10 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
              .kalsit-menu-trigger { min-width: 42px; min-height: 40px; border-radius: 12px; }\
              .kalsit-menu-trigger image { -gtk-icon-size: 20px; }\
+             .kalsit-menu-content > button, .kalsit-menu-content > menubutton { min-height: 38px; border-radius: 9px; }\
+             .kalsit-menu-content > menubutton { padding: 4px 8px; }\
              .kalsit-menu-item { min-height: 38px; border-radius: 9px; }\
-             .kalsit-menu-item:hover { background: alpha(@accent_bg_color, 0.20); }\
+             .kalsit-menu-item:hover, .kalsit-menu-content > menubutton:hover { background: alpha(@accent_bg_color, 0.20); }\
              .kalsit-menu-section { padding: 5px 8px 2px; opacity: 0.72; font-size: 0.82em; }\
              .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
              .kalsit-address:focus { border-color: @accent_color; }\
