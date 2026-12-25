@@ -360,8 +360,8 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     home.set_sensitive(showing_web);
     let status_text = if !showing_web {
         "Página de inicio".to_string()
-    } else if let Some(reason) = &tab.process_failure {
-        format!("El proceso web terminó ({reason}). Recarga para intentar recuperar esta pestaña.")
+    } else if tab.process_failure.is_some() {
+        "El contenido de esta pestaña se interrumpió. Pulsa Recargar para volver a cargarla.".to_string()
     } else if let Some(error) = &tab.load_failure {
         format!("Error de navegación: {error}")
     } else if tab.web_view.is_loading() {
@@ -641,10 +641,11 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let weak_tabs_for_process = Rc::downgrade(tabs);
     let active_for_process = Rc::clone(active_id);
     let controls_for_process = controls.clone();
-    web_view.connect_web_process_terminated(move |_, reason| {
+    web_view.connect_web_process_terminated(move |_, _reason| {
         if let Some(tabs) = weak_tabs_for_process.upgrade() {
             if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
-                tab.process_failure = Some(format!("{reason:?}"));
+                // Keep engine-specific termination details out of the UI.
+                tab.process_failure = Some("interrumpido".to_string());
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_process, &controls_for_process);
         }
