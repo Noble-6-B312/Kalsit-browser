@@ -15,6 +15,13 @@ Referencias comparadas:
 
 El inventario de conexiones iniciadas por la aplicación, las consultas al buscador, la actualización de PhishDestroy y el compromiso de no incluir telemetría propia están documentados en [privacy-and-network.md](privacy-and-network.md). Este inventario distingue las conexiones necesarias para cargar sitios de las conexiones de mantenimiento del navegador y aclara los límites de lo que se ha auditado.
 
+## Almacenamiento local de la aplicación
+
+- El directorio de configuración XDG de Caldris se prepara como directorio privado en sistemas Unix (permisos `0700`); se rechazan rutas que sean enlaces simbólicos o no sean directorios.
+- `settings.ini` solo admite archivos regulares de hasta 16 KiB. Se rechazan enlaces simbólicos y archivos especiales, y al guardar se asignan permisos `0600` en Unix.
+- La configuración actual contiene únicamente el proveedor de búsqueda elegido (identificador, nombre y plantilla HTTPS); no contiene historial de navegación ni credenciales.
+- Estos controles reducen exposición local accidental, pero no sustituyen el aislamiento del sistema operativo ni protegen frente a procesos ejecutados con la misma cuenta.
+
 ## Decisiones para Caldris
 
 ### 1. Aislamiento y motor
