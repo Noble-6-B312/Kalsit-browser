@@ -565,6 +565,7 @@ fn append_tab(notebook: &gtk::Notebook, tab_strip: &Rc<RefCell<TabStrip>>, tabs:
     } else {
         if let Some(index) = notebook.page_num(&page) { notebook.set_current_page(Some(index)); }
         active_id.set(id);
+        tab_strip.borrow().set_active(id);
     }
 
     let capture_indicator_ref = capture_indicator.downgrade();
