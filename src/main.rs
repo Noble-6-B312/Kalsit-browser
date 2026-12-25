@@ -1271,19 +1271,6 @@ fn main() -> gtk::glib::ExitCode {
             popover_for_stop.popdown();
         });
 
-        let window_for_fullscreen = window.downgrade();
-        let popover_for_fullscreen = main_menu.clone();
-        menu_fullscreen.connect_clicked(move |_| {
-            if let Some(window) = window_for_fullscreen.upgrade() {
-                if window.is_fullscreen() {
-                    window.unfullscreen();
-                } else {
-                    window.fullscreen();
-                }
-            }
-            popover_for_fullscreen.popdown();
-        });
-
         let app_for_quit = app.clone();
         menu_quit.connect_clicked(move |_| app_for_quit.quit());
 
@@ -1376,6 +1363,19 @@ fn main() -> gtk::glib::ExitCode {
         let window = gtk::ApplicationWindow::builder()
             .application(app).title("Kalsit").default_width(1100)
             .default_height(760).child(&root).build();
+
+        let window_for_fullscreen = window.downgrade();
+        let popover_for_fullscreen = main_menu.clone();
+        menu_fullscreen.connect_clicked(move |_| {
+            if let Some(window) = window_for_fullscreen.upgrade() {
+                if window.is_fullscreen() {
+                    window.unfullscreen();
+                } else {
+                    window.fullscreen();
+                }
+            }
+            popover_for_fullscreen.popdown();
+        });
 
         let style = gtk::CssProvider::new();
         style.load_from_data(
