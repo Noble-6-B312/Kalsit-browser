@@ -10,6 +10,7 @@ mod downloads;
 mod history;
 mod navigation;
 mod settings;
+mod tab_strip;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -17,6 +18,7 @@ use std::rc::{Rc, Weak};
 
 use history::VisitHistory;
 use navigation::NavigationTarget;
+use tab_strip::TabStrip;
 use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
 use rhovian_browser::permission_store::PermissionManager;
 use rhovian_browser::profile;
@@ -69,6 +71,7 @@ type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
 struct BrowserController {
     window: gtk::ApplicationWindow,
     notebook: gtk::Notebook,
+    tab_strip: Rc<RefCell<TabStrip>>,
     tabs: Tabs,
     session: webkit6::NetworkSession,
     web_context: webkit6::WebContext,
@@ -99,7 +102,7 @@ impl BrowserController {
             view
         } else {
             let (view, _) = append_tab(
-                &self.notebook, &self.tabs, &self.session, &self.web_context, &self.permission_manager,
+                &self.notebook, &self.tab_strip, &self.tabs, &self.session, &self.web_context, &self.permission_manager,
                 &self.active_id, &self.next_id, &self.controls,
                 Some(&self.history), &self.history_list, None, false,
             );
@@ -433,7 +436,7 @@ fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>
     }
 }
 
-fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
+fn close_tab(notebook: &gtk::Notebook, tab_strip: &Rc<RefCell<TabStrip>>, page: &gtk::Box, tabs: &Tabs,
              session: &webkit6::NetworkSession, web_context: &webkit6::WebContext,
              permission_manager: &Rc<RefCell<PermissionManager>>,
              active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
@@ -442,12 +445,13 @@ fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
         .find_map(|(id, tab)| (tab.page == *page).then_some(*id));
     if let Some(index) = notebook.page_num(page) { notebook.remove_page(Some(index)); }
     if let Some(id) = removed_id {
+        tab_strip.borrow_mut().remove_tab(id);
         permission_manager.borrow_mut().clear_tab(u64::from(id));
         tabs.borrow_mut().remove(&id);
     }
 
     if notebook.n_pages() == 0 {
-        append_tab(notebook, tabs, session, web_context, permission_manager, active_id, next_id, controls, Some(history), history_list, None, false);
+        append_tab(notebook, tab_strip, tabs, session, web_context, permission_manager, active_id, next_id, controls, Some(history), history_list, None, false);
     } else if let Some(index) = notebook.current_page() {
         if let Some(current) = notebook.nth_page(Some(index)) {
             let selected = tabs.borrow().iter()
@@ -460,7 +464,7 @@ fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
     }
 }
 
-fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkSession,
+fn append_tab(notebook: &gtk::Notebook, tab_strip: &Rc<RefCell<TabStrip>>, tabs: &Tabs, session: &webkit6::NetworkSession,
               web_context: &webkit6::WebContext,
               permission_manager: &Rc<RefCell<PermissionManager>>, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
               history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box,
@@ -520,10 +524,6 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     page.set_hexpand(true);
     page.set_vexpand(true);
     page.append(&stack);
-    let tab_label = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    let title = gtk::Label::new(Some(START_TITLE));
-    title.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    title.set_max_width_chars(22);
     let capture_indicator = gtk::Label::new(None);
     capture_indicator.add_css_class("dim-label");
     capture_indicator.set_tooltip_text(Some(
@@ -539,16 +539,25 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let close = gtk::Button::with_label("×");
     close.set_tooltip_text(Some("Cerrar pestaña"));
     close.add_css_class("flat");
-    tab_label.append(&title);
-    tab_label.append(&capture_indicator);
-    tab_label.append(&stop_capture);
-    tab_label.append(&close);
 
     tabs.borrow_mut().insert(id, TabRecord {
         page: page.clone(), stack: stack.clone(), web_view: web_view.clone(),
         load_failure: None, process_failure: None, _session: session.clone(),
     });
-    notebook.append_page(&page, Some(&tab_label));
+    let weak_notebook_for_select = notebook.downgrade();
+    let weak_page_for_select = page.downgrade();
+    tab_strip.borrow_mut().add_tab(
+        id, START_TITLE, &capture_indicator, &stop_capture, &close,
+        move || {
+            if let (Some(notebook), Some(page)) =
+                (weak_notebook_for_select.upgrade(), weak_page_for_select.upgrade()) {
+                if let Some(index) = notebook.page_num(&page) {
+                    notebook.set_current_page(Some(index));
+                }
+            }
+        },
+    );
+    notebook.append_page(&page, None::<&gtk::Widget>);
     notebook.set_tab_reorderable(&page, true);
     if defer_presentation {
         page.set_visible(false);
@@ -668,7 +677,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         }
     });
 
-    let title_ref = title.downgrade();
+    let weak_tab_strip_for_title = Rc::downgrade(tab_strip);
     let weak_tabs = Rc::downgrade(tabs);
     let active_for_title = Rc::clone(active_id);
     let controls_for_title = controls.clone();
@@ -676,13 +685,14 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         let value = view.title().map(|value| value.to_string())
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| START_TITLE.to_string());
-        if let Some(label) = title_ref.upgrade() { label.set_text(&value); }
+        if let Some(tab_strip) = weak_tab_strip_for_title.upgrade() { tab_strip.borrow().set_title(id, &value); }
         refresh_active(id, &weak_tabs, &active_for_title, &controls_for_title);
     });
 
     let weak_notebook = notebook.downgrade();
     let weak_page = page.downgrade();
     let weak_tabs = Rc::downgrade(tabs);
+    let weak_tab_strip = Rc::downgrade(tab_strip);
     let session_for_close = session.clone();
     let web_context_for_close = web_context.clone();
     let permission_manager_for_close = Rc::clone(permission_manager);
@@ -692,11 +702,11 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let history_list_for_close = history_list.downgrade();
     let history_for_close = history.cloned();
     close.connect_clicked(move |_| {
-        if let (Some(notebook), Some(page), Some(tabs)) =
-            (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
+        if let (Some(notebook), Some(page), Some(tabs), Some(tab_strip)) =
+            (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade(), weak_tab_strip.upgrade()) {
             if let (Some(history_list), Some(history)) =
                 (history_list_for_close.upgrade(), history_for_close.as_ref()) {
-                close_tab(&notebook, &page, &tabs, &session_for_close, &web_context_for_close, &permission_manager_for_close,
+                close_tab(&notebook, &tab_strip, &page, &tabs, &session_for_close, &web_context_for_close, &permission_manager_for_close,
                           &active_for_close, &next_for_close, &controls_for_close,
                           history, &history_list);
             }
@@ -720,7 +730,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
             (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
             if let (Some(history_list), Some(history)) =
                 (history_list_for_web_close.upgrade(), history_for_web_close.as_ref()) {
-                close_tab(&notebook, &page, &tabs, &session_for_web_close, &web_context_for_web_close, &permission_manager_for_web_close,
+                close_tab(&notebook, &tab_strip, &page, &tabs, &session_for_web_close, &web_context_for_web_close, &permission_manager_for_web_close,
                           &active_for_web_close, &next_for_web_close,
                           &controls_for_web_close, history, &history_list);
             }
@@ -729,6 +739,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
 
     // A page may request a related browsing context via target=_blank/window.open().
     let weak_notebook_for_create = notebook.downgrade();
+    let weak_tab_strip_for_create = Rc::downgrade(tab_strip);
     let weak_tabs_for_create = Rc::downgrade(tabs);
     let session_for_create = session.clone();
     let web_context_for_create = web_context.clone();
@@ -744,8 +755,9 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
             return None;
         }
 
-        let (Some(notebook), Some(tabs), Some(history), Some(history_list)) = (
+        let (Some(notebook), Some(tab_strip), Some(tabs), Some(history), Some(history_list)) = (
             weak_notebook_for_create.upgrade(),
+            weak_tab_strip_for_create.upgrade(),
             weak_tabs_for_create.upgrade(),
             history_for_create.as_ref(),
             history_list_for_create.upgrade(),
@@ -754,7 +766,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         };
 
         let popup = append_tab(
-            &notebook, &tabs, &session_for_create, &web_context_for_create, &permission_manager_for_create,
+            &notebook, &tab_strip, &tabs, &session_for_create, &web_context_for_create, &permission_manager_for_create,
             &active_for_create, &next_for_create, &controls_for_create,
             Some(history), &history_list, Some(source_view), true,
         );
@@ -1020,6 +1032,8 @@ fn main() -> gtk::glib::ExitCode {
 
         let notebook = gtk::Notebook::new();
         notebook.set_scrollable(true);
+        notebook.set_show_tabs(false);
+        let tab_strip = Rc::new(RefCell::new(TabStrip::new()));
         notebook.add_css_class("kalsit-notebook");
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
 
@@ -1138,6 +1152,7 @@ fn main() -> gtk::glib::ExitCode {
         });
 
         let notebook_for_new_tab = notebook.clone();
+        let tab_strip_for_new_tab = Rc::clone(&tab_strip);
         let tabs_for_new_tab = Rc::clone(&tabs);
         let session_for_new_tab = session.clone();
         let context_for_new_tab = web_context.clone();
@@ -1150,6 +1165,7 @@ fn main() -> gtk::glib::ExitCode {
         new_tab.connect_clicked(move |_| {
             append_tab(
                 &notebook_for_new_tab,
+                &tab_strip_for_new_tab,
                 &tabs_for_new_tab,
                 &session_for_new_tab,
                 &context_for_new_tab,
@@ -1167,6 +1183,7 @@ fn main() -> gtk::glib::ExitCode {
         let tabs_for_switch = Rc::clone(&tabs);
         let active_for_switch = Rc::clone(&active_id);
         let controls_for_switch = controls.clone();
+        let weak_tab_strip_for_switch = Rc::downgrade(&tab_strip);
         notebook.connect_switch_page(move |_notebook, page, _page_num| {
             let selected = page.downcast_ref::<gtk::Box>().and_then(|page| {
                 tabs_for_switch.borrow().iter().find_map(|(id, tab)| {
@@ -1174,6 +1191,7 @@ fn main() -> gtk::glib::ExitCode {
                 })
             });
             if let Some(id) = selected {
+                if let Some(tab_strip) = weak_tab_strip_for_switch.upgrade() { tab_strip.borrow().set_active(id); }
                 active_for_switch.set(id);
                 refresh_active(
                     id,
@@ -1185,6 +1203,7 @@ fn main() -> gtk::glib::ExitCode {
         });
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        root.append(tab_strip.borrow().widget());
         root.append(&toolbar);
         root.append(&notebook);
         root.append(&status);
@@ -1218,6 +1237,7 @@ fn main() -> gtk::glib::ExitCode {
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let address_for_keys = address.clone();
         let notebook_for_keys = notebook.clone();
+        let tab_strip_for_keys = Rc::clone(&tab_strip);
         let tabs_for_keys = Rc::clone(&tabs);
         let session_for_keys = session.clone();
         let context_for_keys = web_context.clone();
@@ -1239,7 +1259,7 @@ fn main() -> gtk::glib::ExitCode {
                 }
                 gtk::gdk::Key::t => {
                     append_tab(
-                        &notebook_for_keys, &tabs_for_keys, &session_for_keys,
+                        &notebook_for_keys, &tab_strip_for_keys, &tabs_for_keys, &session_for_keys,
                         &context_for_keys, &permissions_for_keys, &active_for_keys,
                         &next_for_keys, &controls_for_keys, Some(&history_for_keys),
                         &history_list_for_keys, None, false,
@@ -1255,7 +1275,7 @@ fn main() -> gtk::glib::ExitCode {
                         if let Some(page) = notebook_for_keys.nth_page(Some(index)) {
                             if let Some(page) = page.downcast_ref::<gtk::Box>() {
                                 close_tab(
-                                    &notebook_for_keys, page, &tabs_for_keys,
+                                    &notebook_for_keys, &tab_strip_for_keys, page, &tabs_for_keys,
                                     &session_for_keys, &context_for_keys,
                                     &permissions_for_keys, &active_for_keys,
                                     &next_for_keys, &controls_for_keys,
@@ -1274,6 +1294,7 @@ fn main() -> gtk::glib::ExitCode {
 
         append_tab(
             &notebook,
+            &tab_strip,
             &tabs,
             &session,
             &web_context,
@@ -1295,7 +1316,7 @@ fn main() -> gtk::glib::ExitCode {
 
         window.present();
         *controller.borrow_mut() = Some(BrowserController {
-            window, notebook, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list,
+            window, notebook, tab_strip, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list,
         });
         });
     }
