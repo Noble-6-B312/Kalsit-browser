@@ -932,6 +932,7 @@ fn main() -> gtk::glib::ExitCode {
         let tab_bar = adw::TabBar::new();
         tab_bar.set_view(Some(&tab_view));
         tab_bar.set_autohide(false);
+        tab_bar.set_expand_tabs(false);
         tab_bar.add_css_class("inline");
         tab_bar.set_end_action_widget(Some(&new_tab));
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
