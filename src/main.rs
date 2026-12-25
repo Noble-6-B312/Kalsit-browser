@@ -935,22 +935,16 @@ fn main() -> gtk::glib::ExitCode {
         // overrides are intentionally excluded because this API is process-scoped.
         let manager_for_notifications = Rc::clone(&permission_manager);
         web_context.connect_initialize_notification_permissions(move |context| {
-            let mut allowed = Vec::new();
-            let mut disallowed = Vec::new();
-            {
+            let (allowed_uris, disallowed_uris) = {
                 let manager = manager_for_notifications.borrow();
-                for entry in &manager.document().entries {
-                    if entry.capability != Capability::Notifications {
-                        continue;
-                    }
-                    let origin = webkit6::SecurityOrigin::for_uri(&entry.origin);
-                    match entry.decision {
-                        Decision::Allow => allowed.push(origin),
-                        Decision::Deny => disallowed.push(origin),
-                        Decision::Ask => {}
-                    }
-                }
-            }
+                manager.document().notification_origins()
+            };
+            let allowed: Vec<_> = allowed_uris.iter()
+                .map(|uri| webkit6::SecurityOrigin::for_uri(uri))
+                .collect();
+            let disallowed: Vec<_> = disallowed_uris.iter()
+                .map(|uri| webkit6::SecurityOrigin::for_uri(uri))
+                .collect();
 
             let allowed_refs: Vec<&webkit6::SecurityOrigin> = allowed.iter().collect();
             let disallowed_refs: Vec<&webkit6::SecurityOrigin> = disallowed.iter().collect();
