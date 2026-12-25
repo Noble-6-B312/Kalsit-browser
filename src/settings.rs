@@ -1,5 +1,6 @@
-use std::fs;
-use std::io::Read;
+use std::fs::{self, OpenOptions};
+use std::io::{Read, Write};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::path::Path;
 
 use webkit6::gtk::glib;
@@ -9,6 +10,7 @@ use crate::profile;
 
 const MAX_SETTINGS_BYTES: u64 = 16 * 1024;
 const SETTINGS_GROUP: &str = "search";
+static SETTINGS_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BrowserSettings {
@@ -120,24 +122,54 @@ impl BrowserSettings {
             "provider-template",
             &self.search_provider.template,
         );
-        key_file
-            .save_to_file(path)
-            .map_err(|error| error.to_string())?;
-        set_private_file_permissions(path)
+        write_settings_atomically(path, key_file.to_data().as_bytes())
     }
 }
 
-#[cfg(unix)]
-fn set_private_file_permissions(path: &Path) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
+fn write_settings_atomically(path: &Path, contents: &[u8]) -> Result<(), String> {
+    let parent = path.parent().ok_or_else(|| "La configuración no tiene directorio padre.".to_string())?;
+    let filename = path.file_name().ok_or_else(|| "La configuración no tiene nombre de archivo.".to_string())?;
+    let mut temporary = None;
 
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-        .map_err(|error| error.to_string())
-}
+    for _ in 0..32 {
+        let sequence = SETTINGS_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let mut temporary_name = filename.to_os_string();
+        temporary_name.push(format!(".{}.{}.tmp", std::process::id(), sequence));
+        let candidate = parent.join(temporary_name);
+        match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+            Ok(file) => {
+                temporary = Some((candidate, file));
+                break;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error.to_string()),
+        }
+    }
 
-#[cfg(not(unix))]
-fn set_private_file_permissions(_path: &Path) -> Result<(), String> {
-    Ok(())
+    let (temporary_path, mut file) = temporary
+        .ok_or_else(|| "No se pudo reservar un archivo temporal para la configuración.".to_string())?;
+
+    let write_result = (|| {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(fs::Permissions::from_mode(0o600))
+                .map_err(|error| error.to_string())?;
+        }
+        file.write_all(contents).map_err(|error| error.to_string())?;
+        file.sync_all().map_err(|error| error.to_string())?;
+        drop(file);
+        fs::rename(&temporary_path, path).map_err(|error| error.to_string())?;
+        if let Ok(directory) = OpenOptions::new().read(true).open(parent) {
+            let _ = directory.sync_all();
+        }
+        Ok(())
+    })();
+
+    if write_result.is_err() {
+        let _ = fs::remove_file(&temporary_path);
+    }
+    write_result
 }
 
 #[cfg(test)]
