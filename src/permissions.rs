@@ -171,6 +171,27 @@ impl PermissionDocument {
         }
     }
 
+    /// Return only persistent notification decisions suitable for WebKit's
+    /// process-wide initialization API. Temporary per-tab decisions are not
+    /// represented in this document and Ask is the implicit default.
+    pub fn notification_origins(&self) -> (Vec<String>, Vec<String>) {
+        let mut allowed = Vec::new();
+        let mut disallowed = Vec::new();
+
+        for entry in &self.entries {
+            if entry.capability != Capability::Notifications {
+                continue;
+            }
+            match entry.decision {
+                Decision::Allow => allowed.push(entry.origin.clone()),
+                Decision::Deny => disallowed.push(entry.origin.clone()),
+                Decision::Ask => {}
+            }
+        }
+
+        (allowed, disallowed)
+    }
+
     pub fn decision(
         &self,
         origin: &OriginKey,
@@ -352,6 +373,32 @@ mod tests {
             document.validate(),
             Err(DocumentError::InvalidOrigin(OriginError::NonCanonical))
         );
+    }
+
+    #[test]
+    fn notification_origins_include_only_persistent_notification_allow_and_deny() {
+        let mut document = PermissionDocument::default();
+        document.entries = vec![
+            StoredPermission {
+                origin: "https://allow.example".to_string(),
+                capability: Capability::Notifications,
+                decision: Decision::Allow,
+            },
+            StoredPermission {
+                origin: "https://deny.example".to_string(),
+                capability: Capability::Notifications,
+                decision: Decision::Deny,
+            },
+            StoredPermission {
+                origin: "https://camera.example".to_string(),
+                capability: Capability::Camera,
+                decision: Decision::Allow,
+            },
+        ];
+
+        let (allowed, disallowed) = document.notification_origins();
+        assert_eq!(allowed, vec!["https://allow.example"]);
+        assert_eq!(disallowed, vec!["https://deny.example"]);
     }
 
     #[test]
