@@ -16,7 +16,6 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
-use adw::prelude::*;
 use history::VisitHistory;
 use navigation::NavigationTarget;
 use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
@@ -59,6 +58,7 @@ fn choose_alert(
 
 struct TabRecord {
     page: gtk::Box,
+    tab_page: adw::TabPage,
     stack: gtk::Stack,
     web_view: webkit6::WebView,
     load_failure: Option<String>,
@@ -312,11 +312,7 @@ fn capture_state_text(
     }
 }
 
-fn refresh_capture_indicator(
-    view: &webkit6::WebView,
-    indicator: &gtk::Label,
-    stop: &gtk::Button,
-) {
+fn refresh_capture_indicator(view: &webkit6::WebView, tab_page: &adw::TabPage) {
     let mut active = Vec::new();
 
     if let Some(value) = capture_state_text(
@@ -335,9 +331,16 @@ fn refresh_capture_indicator(
         active.push(value);
     }
 
-    indicator.set_text(&active.join(" · "));
-    indicator.set_visible(!active.is_empty());
-    stop.set_visible(!active.is_empty());
+    if active.is_empty() {
+        tab_page.set_indicator_icon(None::<&gtk::gio::ThemedIcon>);
+        tab_page.set_indicator_tooltip("");
+        tab_page.set_indicator_activatable(false);
+    } else {
+        let icon = gtk::gio::ThemedIcon::new("camera-video-symbolic");
+        tab_page.set_indicator_icon(Some(&icon));
+        tab_page.set_indicator_tooltip(&format!("Captura activa: {}", active.join(" · ")));
+        tab_page.set_indicator_activatable(true);
+    }
 }
 
 fn active_view(tabs: &Tabs, active_id: &Cell<u32>) -> Option<webkit6::WebView> {
