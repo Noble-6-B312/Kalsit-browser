@@ -6,6 +6,7 @@ pub mod threat_service;
 pub mod threat_guard;
 pub mod threat_update;
 pub mod threat_worker;
+mod bookmarks;
 mod downloads;
 mod history;
 mod navigation;
