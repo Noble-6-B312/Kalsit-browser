@@ -15,6 +15,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
+use adw::prelude::*;
 use history::VisitHistory;
 use navigation::NavigationTarget;
 use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
@@ -868,6 +869,12 @@ fn main() -> gtk::glib::ExitCode {
         .flags(gtk::gio::ApplicationFlags::HANDLES_OPEN)
         .build();
     let controller: Rc<RefCell<Option<BrowserController>>> = Rc::new(RefCell::new(None));
+
+    app.connect_startup(|_| {
+        if let Err(error) = adw::init() {
+            eprintln!("No se pudo inicializar libadwaita: {error}");
+        }
+    });
 
     {
         let controller = Rc::clone(&controller);
