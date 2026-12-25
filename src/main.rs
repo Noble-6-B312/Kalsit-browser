@@ -486,6 +486,37 @@ fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>
     }
 }
 
+fn refresh_bookmark_bar(
+    container: &gtk::Box,
+    store: &Rc<RefCell<Option<bookmarks::BookmarkStore>>>,
+    tabs: &Tabs,
+    active_id: &Rc<Cell<u32>>,
+) {
+    while let Some(child) = container.first_child() { container.remove(&child); }
+    let entries = store.borrow().as_ref().map(|store| store.entries().to_vec()).unwrap_or_default();
+    if entries.is_empty() {
+        let empty = gtk::Label::new(Some("Tus marcadores aparecerán aquí"));
+        empty.add_css_class("kalsit-bookmark-empty");
+        container.append(&empty);
+        return;
+    }
+    for bookmark in entries {
+        let button = gtk::Button::with_label(&bookmark.title);
+        button.set_tooltip_text(Some(&bookmark.url));
+        button.add_css_class("kalsit-bookmark-item");
+        let tabs_for_click = tabs.clone();
+        let active_for_click = Rc::clone(active_id);
+        let url = bookmark.url.clone();
+        button.connect_clicked(move |_| {
+            if let Some(tab) = tabs_for_click.borrow().get(&active_for_click.get()) {
+                tab.stack.set_visible_child_name("web");
+                tab.web_view.load_uri(&url);
+            }
+        });
+        container.append(&button);
+    }
+}
+
 fn close_tab(tab_view: &adw::TabView, page: &gtk::Box) {
     let tab_page = tab_view.page(page);
     tab_view.close_page(&tab_page);
@@ -963,6 +994,7 @@ fn main() -> gtk::glib::ExitCode {
         let active_id = Rc::new(Cell::new(0_u32));
         let next_id = Rc::new(Cell::new(1_u32));
         let history = Rc::new(RefCell::new(VisitHistory::new(30)));
+        let bookmarks = Rc::new(RefCell::new(bookmarks::BookmarkStore::load().ok()));
 
         let home = icon_button("go-home-symbolic", "Inicio");
         let back = icon_button("go-previous-symbolic", "Atrás");
@@ -1001,6 +1033,7 @@ fn main() -> gtk::glib::ExitCode {
         history_list.set_margin_end(8);
         history_popover.set_child(Some(&history_list));
         history_button.set_popover(Some(&history_popover));
+        let bookmark_button = icon_button("star-new-symbolic", "Guardar esta página en marcadores");
         let address = gtk::Entry::new();
         address.add_css_class("kalsit-address");
         address.set_placeholder_text(Some("Buscar o escribir una dirección"));
@@ -1037,6 +1070,7 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&reload);
         toolbar.append(&stop);
         toolbar.append(&address);
+        toolbar.append(&bookmark_button);
         // Adapt the toolbar to the actual allocated width, not just the window's
         // configured default size. Secondary actions remain available in the app menu.
         let home_for_layout = home.clone();
@@ -1158,6 +1192,34 @@ fn main() -> gtk::glib::ExitCode {
         main_menu.set_child(Some(&menu_content));
         menu_button.set_popover(Some(&main_menu));
         toolbar.append(&menu_button);
+
+        let bookmarks_for_button = Rc::clone(&bookmarks);
+        let tabs_for_bookmark_button = Rc::clone(&tabs);
+        let active_for_bookmark_button = Rc::clone(&active_id);
+        let bookmark_bar_for_button = bookmark_bar.clone();
+        let status_for_bookmark_button = status.downgrade();
+        bookmark_button.connect_clicked(move |_| {
+            let current = tabs_for_bookmark_button.borrow().get(&active_for_bookmark_button.get())
+                .map(|tab| (tab.web_view.clone(), tab.stack.clone()));
+            let Some((view, _stack)) = current else { return };
+            let Some(uri) = view.uri().map(|uri| uri.to_string()) else {
+                if let Some(status) = status_for_bookmark_button.upgrade() { status.set_text("No hay una página web que guardar."); }
+                return;
+            };
+            let title = view.title().map(|title| title.to_string())
+                .filter(|title| !title.trim().is_empty()).unwrap_or_else(|| uri.clone());
+            let result = bookmarks_for_button.borrow_mut().as_mut()
+                .ok_or_else(|| "No se pudo cargar el almacén de marcadores.".to_string())
+                .and_then(|store| store.add(&title, &uri));
+            if let Some(status) = status_for_bookmark_button.upgrade() {
+                match result {
+                    Ok(()) => status.set_text("Página guardada en marcadores."),
+                    Err(error) => status.set_text(&format!("No se pudo guardar el marcador: {error}")),
+                }
+            }
+            refresh_bookmark_bar(&bookmark_bar_for_button, &bookmarks_for_button,
+                &tabs_for_bookmark_button, &active_for_bookmark_button);
+        });
 
         let tabs_for_address = Rc::clone(&tabs);
         let active_for_address = Rc::clone(&active_id);
@@ -1392,9 +1454,16 @@ fn main() -> gtk::glib::ExitCode {
             }
         });
 
+        let bookmark_bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        bookmark_bar.add_css_class("kalsit-bookmark-bar");
+        bookmark_bar.set_margin_start(10);
+        bookmark_bar.set_margin_end(10);
+        refresh_bookmark_bar(&bookmark_bar, &bookmarks, &tabs, &active_id);
+
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.append(&tab_bar);
         root.append(&toolbar);
+        root.append(&bookmark_bar);
         root.append(&tab_view);
         root.append(&status);
 
@@ -1435,7 +1504,11 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-toolbar-compact { padding-left: 5px; padding-right: 5px; }\
              .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
              .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 38px; min-width: 38px; border-radius: 11px; padding-left: 9px; padding-right: 9px; }\
-             .kalsit-nav-button image { -gtk-icon-size: 18px; }\
+             .kalsit-nav-button image { -gtk-icon-size: 18px; }\\
+             .kalsit-bookmark-bar { min-height: 38px; padding: 3px 6px; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.94); }\\
+             .kalsit-bookmark-item { min-height: 29px; border-radius: 8px; padding: 2px 10px; }\\
+             .kalsit-bookmark-item:hover { background: alpha(@accent_bg_color, 0.18); }\\
+             .kalsit-bookmark-empty { opacity: 0.48; padding: 4px 8px; font-size: 0.86em; }\
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
              .kalsit-menu-trigger { min-width: 42px; min-height: 40px; border-radius: 12px; }\
              .kalsit-menu-trigger image { -gtk-icon-size: 20px; }\
