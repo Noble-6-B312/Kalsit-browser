@@ -1004,7 +1004,11 @@ fn main() -> gtk::glib::ExitCode {
         let address = gtk::Entry::new();
         address.add_css_class("kalsit-address");
         address.set_placeholder_text(Some("Buscar o escribir una dirección"));
-        address.set_hexpand(true);
+        // Keep the omnibox close to the familiar proportions used by desktop browsers.
+        // It should not consume every remaining pixel in the toolbar.
+        address.set_width_chars(42);
+        address.set_max_width_chars(52);
+        address.set_hexpand(false);
         let new_tab = gtk::Button::new();
         new_tab.set_child(Some(&gtk::Image::from_icon_name("list-add-symbolic")));
         new_tab.set_tooltip_text(Some("Nueva pestaña"));
@@ -1304,13 +1308,9 @@ fn main() -> gtk::glib::ExitCode {
 
         let tabs_for_close = Rc::clone(&tabs);
         let permissions_for_close = Rc::clone(&permission_manager);
-        let session_for_close = session.clone();
-        let context_for_close = web_context.clone();
         let active_for_close = Rc::clone(&active_id);
-        let next_for_close = Rc::clone(&next_id);
         let controls_for_close = controls.clone();
-        let history_for_close = Rc::clone(&history);
-        let history_list_for_close = history_list.clone();
+        let app_for_close = app.clone();
         tab_view.connect_close_page(move |view, tab_page| {
             let child = tab_page.child();
             let closing_page = child.downcast::<gtk::Box>().ok();
@@ -1325,13 +1325,10 @@ fn main() -> gtk::glib::ExitCode {
                 }
             }
 
+            // Closing the final tab closes the browser instead of silently
+            // creating a replacement start tab.
             if view.n_pages() == 0 {
-                append_tab(
-                    view, &tabs_for_close, &session_for_close, &context_for_close,
-                    &permissions_for_close, &active_for_close, &next_for_close,
-                    &controls_for_close, Some(&history_for_close), &history_list_for_close,
-                    None, false,
-                );
+                app_for_close.quit();
             } else if let Some(selected_page) = view.selected_page() {
                 let child = selected_page.child();
                 if let Ok(page) = child.downcast::<gtk::Box>() {
