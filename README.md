@@ -6,12 +6,12 @@ Kalsit is a lightweight, privacy-focused desktop web browser for Linux, built wi
 
 > **Estado / Status:** prototipo funcional en desarrollo / working prototype in development. La aplicación tiene navegación básica, historial en memoria, pestañas GTK con una vista WebKit por pestaña y una sesión normal compartida. El código aún no se ha compilado ni probado en una sesión de escritorio.
 >
-> The application has basic navigation, in-memory history, GTK tabs with one WebKit view per tab, and a shared normal session. The code has not yet been compiled or tested in a desktop session.
+> The application has basic navigation, in-memory history, dynamic AdwTabView tabs with one WebKit view per tab, and a shared normal session. The code has not yet been compiled or tested in a desktop session.
 
 ## Alcance actual / Current scope
 
 - Escritorio Linux; inicialmente Debian 13. / Linux desktop; initially Debian 13.
-- Interfaz nativa GTK 4. / Native GTK 4 interface.
+- Interfaz nativa GTK 4. / Native GTK 4 interface with libadwaita's dynamic tab widgets.
 - WebKitGTK 6.0 como motor inicial candidato. / WebKitGTK 6.0 as the initial engine candidate.
 - Página de inicio local, sin solicitudes de red al abrir la aplicación. / Local start page with no network request on application launch.
 - Barra de dirección reutilizada para búsquedas y navegación desde cualquier página. / One address bar reused for search and navigation from any page.
@@ -40,7 +40,7 @@ The engine remains subject to compatibility testing before it is treated as a fi
 Instala los paquetes de desarrollo nativos / Install the native development packages:
 
 ```sh
-sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev
 ```
 
 Instala una versión de Rust que cumpla los requisitos del proyecto y ejecuta / Install a Rust toolchain that satisfies the project requirements, then run:
