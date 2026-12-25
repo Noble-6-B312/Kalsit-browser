@@ -1111,6 +1111,9 @@ fn main() -> gtk::glib::ExitCode {
         let menu_fullscreen = menu_action_button("view-fullscreen-symbolic", "Pantalla completa");
         menu_content.append(&menu_fullscreen);
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        menu_content.append(&menu_section_label("Ayuda"));
+        let menu_about = menu_action_button("help-about-symbolic", "Acerca de Kalsit");
+        menu_content.append(&menu_about);
         let menu_quit = menu_action_button("application-exit-symbolic", "Salir de Kalsit");
         menu_content.append(&menu_quit);
 
@@ -1379,6 +1382,19 @@ fn main() -> gtk::glib::ExitCode {
                 }
             }
             popover_for_fullscreen.popdown();
+        });
+
+        let window_for_about = window.clone();
+        let popover_for_about = main_menu.clone();
+        menu_about.connect_clicked(move |_| {
+            let about = gtk::AboutDialog::builder()
+                .program_name("Kalsit")
+                .comments("Navegador web de escritorio basado en GTK y WebKit.")
+                .modal(true)
+                .transient_for(&window_for_about)
+                .build();
+            about.present();
+            popover_for_about.popdown();
         });
 
         let style = gtk::CssProvider::new();
