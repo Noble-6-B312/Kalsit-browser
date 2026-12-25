@@ -238,6 +238,9 @@ impl PermissionPolicy {
     }
 
     pub fn set_persistent(&mut self, key: PermissionKey, decision: Decision) {
+        // A new persistent choice must not remain shadowed by an older
+        // per-tab override for the same origin and capability.
+        self.temporary.retain(|(_, temporary_key), _| temporary_key != &key);
         self.persistent.set(key.origin, key.capability, decision);
     }
 
@@ -327,6 +330,21 @@ mod tests {
         assert_eq!(policy.decide(8, &permission), Decision::Deny);
         policy.clear_tab(7);
         assert_eq!(policy.decide(7, &permission), Decision::Deny);
+    }
+
+    #[test]
+    fn persistent_decision_replaces_temporary_overrides_for_same_permission() {
+        let mut policy = PermissionPolicy::default();
+        let permission = key("https://example.com", Capability::Camera);
+        policy.set_temporary(3, permission.clone(), Decision::Allow);
+        policy.set_temporary(8, permission.clone(), Decision::Deny);
+
+        policy.set_persistent(permission.clone(), Decision::Deny);
+
+        assert_eq!(policy.decide(3, &permission), Decision::Deny);
+        assert_eq!(policy.decide(8, &permission), Decision::Deny);
+        assert_eq!(policy.decide(12, &permission), Decision::Deny);
+        assert!(policy.temporary.is_empty());
     }
 
     #[test]
