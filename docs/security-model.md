@@ -31,6 +31,25 @@ El inventario de conexiones iniciadas por la aplicación, las consultas al busca
 - Conservar el sandbox obligatorio del proceso web y el aislamiento/cambio de proceso gestionado por WebKit.
 - Tratar el proceso web como no confiable: no concederle acceso directo a directorios de perfil ni a capacidades del sistema fuera de las APIs controladas por WebKit.
 - Una pestaña no equivale necesariamente a un proceso. La gestión de procesos queda en WebKit.
+- En la base de Debian 13 usada como objetivo (WebKitGTK 2.54.x), el modelo de procesos ya no es una preferencia que la aplicación deba activar: desde WebKit 2.26 solo se permite `MULTIPLE_SECONDARY_PROCESSES`, y `set_process_model()` quedó obsoleto y sin efecto en 2.40. Los bindings Rust `webkit6 0.6.1` tampoco exponen ese setter. No añadir llamadas FFI ni código de configuración para forzar un modo que el motor ya impone.
+- WebKit describe procesos WebContent separados del proceso de interfaz y del proceso de red; el contenido web está restringido por el sandbox y las solicitudes a archivos/dispositivos se median mediante la aplicación. Las vistas pueden compartir proceso cuando la arquitectura lo requiere (por ejemplo, vistas relacionadas), por lo que no prometer aislamiento estricto uno-a-uno entre pestañas.
+- Caldris debe observar y gestionar `web-process-terminated` por pestaña, ofrecer recuperación/reload cuando sea seguro y no asumir que un fallo de una vista implica que toda la sesión terminó.
+
+### Patrones de otros navegadores que sí encajan
+
+- **Permisos de Firefox:** su Permission Manager combina decisiones persistentes por origen con permisos temporales ligados a una pestaña, que no se escriben en disco y se eliminan al cerrarla. Caldris ya sigue este patrón en su modelo; conviene conservar esa separación y añadir más adelante una vista de permisos del sitio que permita revisar y revocar decisiones persistentes.
+- **Panel de permisos de Firefox:** muestra un indicador cuando un sitio tiene permisos especiales y permite limpiar cada decisión. Es un patrón de interfaz útil para evitar que los permisos queden ocultos en un menú general. La UI de Caldris aún no ofrece esa gestión completa.
+- **Brave Shields:** sus controles por sitio separan bloqueo de anuncios/rastreadores, cookies de terceros, scripts, HTTPS y fingerprinting. La lección útil es exponer controles comprensibles y reversibles por sitio; no copiar todos los bloqueos por defecto ni introducirlos antes de contar con un punto de interceptación de recursos fiable en WebKitGTK.
+- **adblock-rust de Brave:** es una biblioteca Rust reutilizable que implementa filtros de red y cosméticos, reemplazos de recursos y sintaxis de listas populares. Es candidata para una evaluación futura, no una dependencia aprobada: primero hay que demostrar cómo conectar sus decisiones con las solicitudes de recursos de WebKitGTK 6.0 sin bloquear incorrectamente documentos principales, iframes o recursos legítimos.
+
+Referencias técnicas consultadas:
+- [WebKit: arquitectura multiproceso](https://docs.webkit.org/Deep%20Dive/Architecture/WebKit2.html)
+- [WebKitGTK 2.54: WebContext](https://fossies.org/linux/www/webkitgtk-2.54.3.tar.xz/webkitgtk-2.54.3/Documentation/webkitgtk-6.0/class.WebContext.html)
+- [WebKitGTK: obsolescencia de set_process_model desde 2.40](https://webkitgtk.org/reference/webkit2gtk/stable/method.WebContext.set_process_model.html)
+- [Firefox: Permission Manager](https://source.firefox.dev/docs/permissions/manager.html)
+- [Firefox: panel de permisos del sitio](https://support.mozilla.org/en-US/kb/site-permissions-panel)
+- [Brave: política y técnicas de bloqueo](https://github.com/brave/brave-browser/wiki/Blocking-goals-and-policy)
+- [Brave: adblock-rust](https://github.com/brave/adblock-rust)
 
 ### 2. Descargas y archivos
 
