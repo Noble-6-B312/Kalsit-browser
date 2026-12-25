@@ -1505,9 +1505,9 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
              .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 38px; min-width: 38px; border-radius: 11px; padding-left: 9px; padding-right: 9px; }\
              .kalsit-nav-button image { -gtk-icon-size: 18px; }\\
-             .kalsit-bookmark-bar { min-height: 38px; padding: 3px 6px; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.94); }\\
-             .kalsit-bookmark-item { min-height: 29px; border-radius: 8px; padding: 2px 10px; }\\
-             .kalsit-bookmark-item:hover { background: alpha(@accent_bg_color, 0.18); }\\
+             .kalsit-bookmark-bar { min-height: 38px; padding: 3px 6px; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.94); }\
+             .kalsit-bookmark-item { min-height: 29px; border-radius: 8px; padding: 2px 10px; }\
+             .kalsit-bookmark-item:hover { background: alpha(@accent_bg_color, 0.18); }\
              .kalsit-bookmark-empty { opacity: 0.48; padding: 4px 8px; font-size: 0.86em; }\
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
              .kalsit-menu-trigger { min-width: 42px; min-height: 40px; border-radius: 12px; }\
