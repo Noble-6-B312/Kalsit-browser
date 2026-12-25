@@ -34,6 +34,34 @@ fn icon_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     button
 }
 
+fn menu_action_button(icon_name: &str, label: &str) -> gtk::Button {
+    let button = gtk::Button::new();
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    content.set_margin_top(5);
+    content.set_margin_bottom(5);
+    content.set_margin_start(8);
+    content.set_margin_end(8);
+    let image = gtk::Image::from_icon_name(icon_name);
+    image.set_pixel_size(18);
+    let text = gtk::Label::new(Some(label));
+    text.set_xalign(0.0);
+    text.set_hexpand(true);
+    content.append(&image);
+    content.append(&text);
+    button.set_child(Some(&content));
+    button.add_css_class("flat");
+    button.add_css_class("kalsit-menu-item");
+    button
+}
+
+fn menu_section_label(label: &str) -> gtk::Label {
+    let heading = gtk::Label::new(Some(label));
+    heading.set_xalign(0.0);
+    heading.add_css_class("heading");
+    heading.add_css_class("kalsit-menu-section");
+    heading
+}
+
 fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
     gtk::AlertDialog::builder()
         .message(message)
@@ -1004,8 +1032,7 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&reload);
         toolbar.append(&stop);
         toolbar.append(&address);
-        toolbar.append(&history_button);
-        toolbar.append(&downloads_button);
+        // History and downloads live in the main application menu, not the always-visible toolbar.
 
         let search_menu_button = gtk::MenuButton::new();
         let search_provider_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -1039,7 +1066,53 @@ fn main() -> gtk::glib::ExitCode {
                 &search_menu_button,
             );
         }
-        toolbar.append(&search_menu_button);
+
+        let menu_button = gtk::MenuButton::new();
+        menu_button.set_child(Some(&gtk::Image::from_icon_name("open-menu-symbolic")));
+        menu_button.set_tooltip_text(Some("Menú de Kalsit"));
+        menu_button.add_css_class("kalsit-menu-trigger");
+
+        let main_menu = gtk::Popover::new();
+        let menu_content = gtk::Box::new(gtk::Orientation::Vertical, 5);
+        menu_content.set_margin_top(10);
+        menu_content.set_margin_bottom(10);
+        menu_content.set_margin_start(10);
+        menu_content.set_margin_end(10);
+        menu_content.set_width_request(270);
+
+        menu_content.append(&menu_section_label("Pestañas"));
+        let menu_new_tab = menu_action_button("tab-new-symbolic", "Nueva pestaña");
+        menu_content.append(&menu_new_tab);
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+
+        menu_content.append(&menu_section_label("Página actual"));
+        let menu_home = menu_action_button("go-home-symbolic", "Inicio");
+        let menu_reload = menu_action_button("view-refresh-symbolic", "Recargar página");
+        let menu_stop = menu_action_button("process-stop-symbolic", "Detener carga");
+        menu_content.append(&menu_home);
+        menu_content.append(&menu_reload);
+        menu_content.append(&menu_stop);
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+
+        menu_content.append(&menu_section_label("Biblioteca"));
+        menu_content.append(&history_button);
+        menu_content.append(&downloads_button);
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+
+        menu_content.append(&menu_section_label("Búsqueda"));
+        menu_content.append(&search_menu_button);
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+
+        menu_content.append(&menu_section_label("Ventana"));
+        let menu_fullscreen = menu_action_button("view-fullscreen-symbolic", "Pantalla completa");
+        menu_content.append(&menu_fullscreen);
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        let menu_quit = menu_action_button("application-exit-symbolic", "Salir de Kalsit");
+        menu_content.append(&menu_quit);
+
+        main_menu.set_child(Some(&menu_content));
+        menu_button.set_popover(Some(&main_menu));
+        toolbar.append(&menu_button);
 
         let tabs_for_address = Rc::clone(&tabs);
         let active_for_address = Rc::clone(&active_id);
@@ -1140,6 +1213,80 @@ fn main() -> gtk::glib::ExitCode {
             );
         });
 
+        let tab_view_for_menu = tab_view.clone();
+        let tabs_for_menu = Rc::clone(&tabs);
+        let session_for_menu = session.clone();
+        let context_for_menu = web_context.clone();
+        let permissions_for_menu = Rc::clone(&permission_manager);
+        let active_for_menu = Rc::clone(&active_id);
+        let next_for_menu = Rc::clone(&next_id);
+        let controls_for_menu = controls.clone();
+        let history_for_menu = Rc::clone(&history);
+        let history_list_for_menu = history_list.clone();
+        let menu_popover_for_new_tab = main_menu.clone();
+        menu_new_tab.connect_clicked(move |_| {
+            append_tab(
+                &tab_view_for_menu, &tabs_for_menu, &session_for_menu, &context_for_menu,
+                &permissions_for_menu, &active_for_menu, &next_for_menu, &controls_for_menu,
+                Some(&history_for_menu), &history_list_for_menu, None, false,
+            );
+            menu_popover_for_new_tab.popdown();
+        });
+
+        let tabs_for_menu_home = Rc::clone(&tabs);
+        let active_for_menu_home = Rc::clone(&active_id);
+        let controls_for_menu_home = controls.clone();
+        let popover_for_home = main_menu.clone();
+        menu_home.connect_clicked(move |_| {
+            if let Some(tab) = tabs_for_menu_home.borrow().get(&active_for_menu_home.get()) {
+                tab.web_view.stop_loading();
+                tab.stack.set_visible_child_name("start");
+                refresh_active(
+                    active_for_menu_home.get(),
+                    &Rc::downgrade(&tabs_for_menu_home),
+                    &active_for_menu_home,
+                    &controls_for_menu_home,
+                );
+            }
+            popover_for_home.popdown();
+        });
+
+        let tabs_for_menu_reload = Rc::clone(&tabs);
+        let active_for_menu_reload = Rc::clone(&active_id);
+        let popover_for_reload = main_menu.clone();
+        menu_reload.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_menu_reload, &active_for_menu_reload) {
+                view.reload();
+            }
+            popover_for_reload.popdown();
+        });
+
+        let tabs_for_menu_stop = Rc::clone(&tabs);
+        let active_for_menu_stop = Rc::clone(&active_id);
+        let popover_for_stop = main_menu.clone();
+        menu_stop.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_menu_stop, &active_for_menu_stop) {
+                view.stop_loading();
+            }
+            popover_for_stop.popdown();
+        });
+
+        let window_for_fullscreen = window.downgrade();
+        let popover_for_fullscreen = main_menu.clone();
+        menu_fullscreen.connect_clicked(move |_| {
+            if let Some(window) = window_for_fullscreen.upgrade() {
+                if window.is_fullscreen() {
+                    window.unfullscreen();
+                } else {
+                    window.fullscreen();
+                }
+            }
+            popover_for_fullscreen.popdown();
+        });
+
+        let app_for_quit = app.clone();
+        menu_quit.connect_clicked(move |_| app_for_quit.quit());
+
         let tabs_for_switch = Rc::clone(&tabs);
         let active_for_switch = Rc::clone(&active_id);
         let controls_for_switch = controls.clone();
@@ -1237,6 +1384,11 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 38px; min-width: 38px; border-radius: 11px; padding-left: 9px; padding-right: 9px; }\
              .kalsit-nav-button image { -gtk-icon-size: 18px; }\
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
+             .kalsit-menu-trigger { min-width: 42px; min-height: 40px; border-radius: 12px; }\
+             .kalsit-menu-trigger image { -gtk-icon-size: 20px; }\
+             .kalsit-menu-item { min-height: 38px; border-radius: 9px; }\
+             .kalsit-menu-item:hover { background: alpha(@accent_bg_color, 0.20); }\
+             .kalsit-menu-section { padding: 5px 8px 2px; opacity: 0.72; font-size: 0.82em; }\
              .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
              .kalsit-address:focus { border-color: @accent_color; }\
              .kalsit-start { padding: 56px 24px; background: radial-gradient(ellipse at 16% 18%, alpha(@accent_bg_color, 0.34), transparent 48%), radial-gradient(ellipse at 86% 78%, alpha(@accent_color, 0.22), transparent 44%), linear-gradient(135deg, @theme_bg_color, alpha(@accent_bg_color, 0.10) 52%, @theme_base_color); }\
