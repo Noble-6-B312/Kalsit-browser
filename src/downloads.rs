@@ -348,7 +348,7 @@ fn safe_filename(suggested: &str) -> String {
 }
 
 fn trim_completed_rows(list: &gtk::Box, max_rows: usize) {
-    let mut count = 0;
+    let mut count: usize = 0;
     let mut child = list.first_child();
     let mut completed = Vec::new();
 
