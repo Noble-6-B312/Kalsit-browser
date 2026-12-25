@@ -59,9 +59,18 @@ fn read_history_file(path: &Path) -> Result<Vec<DownloadRecord>, String> {
     serde_json::from_slice(&bytes).map_err(|error| format!("Historial de descargas inválido: {error}"))
 }
 
-fn load_history() -> Vec<DownloadRecord> {
-    let Some(path) = history_path() else { return Vec::new() };
-    let Ok(mut records) = read_history_file(&path) else { return Vec::new() };
+fn load_history() -> Result<Vec<DownloadRecord>, String> {
+    let Some(path) = history_path() else {
+        return Err("No se pudo localizar el archivo del historial".to_string());
+    };
+    match fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(Vec::new());
+        }
+        Err(error) => return Err(format!("No se pudo inspeccionar el historial: {error}")),
+        Ok(_) => {}
+    }
+    let mut records = read_history_file(&path)?;
 
     records.retain(|record| {
         let filename = safe_filename(&record.filename);
@@ -71,7 +80,7 @@ fn load_history() -> Vec<DownloadRecord> {
                 .unwrap_or(false)
     });
     records.truncate(MAX_HISTORY);
-    records
+    Ok(records)
 }
 
 fn save_history(records: &[DownloadRecord]) -> Result<(), String> {
@@ -398,7 +407,11 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         Rc::new(std::cell::RefCell::new(HashMap::new()));
     let next_id = Rc::new(Cell::new(1_u64));
     let weak_list = list.downgrade();
-    let history = Rc::new(RefCell::new(load_history()));
+    let loaded_history = load_history();
+    if let Err(error) = &loaded_history {
+        show_history_error(error);
+    }
+    let history = Rc::new(RefCell::new(loaded_history.unwrap_or_default()));
     for record in history.borrow().iter() {
         append_history_row(list, record, &history);
     }
