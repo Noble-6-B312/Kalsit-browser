@@ -1,12 +1,12 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use webkit6::gtk::glib;
 
 use crate::navigation::SearchProvider;
+use crate::profile;
 
-const CONFIG_DIRECTORY: &str = "rhovian-browser";
-const CONFIG_FILE: &str = "settings.ini";
+const MAX_SETTINGS_BYTES: u64 = 16 * 1024;
 const SETTINGS_GROUP: &str = "search";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,19 +26,32 @@ impl BrowserSettings {
     /// Load settings from the user's XDG configuration directory.
     /// A missing file uses defaults; invalid files are reported to the caller.
     pub fn load() -> Result<Self, String> {
-        Self::load_from_path(&config_path())
+        let path = profile::settings_path()?;
+        Self::load_from_path(&path)
     }
 
     pub fn load_from_path(path: &Path) -> Result<Self, String> {
-        match path.try_exists() {
-            Ok(true) => {}
-            Ok(false) => return Ok(Self::default()),
+        let metadata = match fs::symlink_metadata(path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Self::default());
+            }
             Err(error) => return Err(error.to_string()),
+        };
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err("La configuración no es un archivo regular seguro.".to_string());
+        }
+        if metadata.len() > MAX_SETTINGS_BYTES {
+            return Err("El archivo de configuración supera 16 KiB.".to_string());
         }
 
+        let contents = fs::read_to_string(path).map_err(|error| error.to_string())?;
+        if contents.len() as u64 > MAX_SETTINGS_BYTES {
+            return Err("El archivo de configuración supera 16 KiB.".to_string());
+        }
         let key_file = glib::KeyFile::new();
         key_file
-            .load_from_file(path, glib::KeyFileFlags::NONE)
+            .load_from_data(&contents, glib::KeyFileFlags::NONE)
             .map_err(|error| error.to_string())?;
 
         let id = key_file
@@ -62,7 +75,8 @@ impl BrowserSettings {
     }
 
     pub fn save(&self) -> Result<(), String> {
-        self.save_to_path(&config_path())
+        let path = profile::settings_path()?;
+        self.save_to_path(&path)
     }
 
     pub fn save_to_path(&self, path: &Path) -> Result<(), String> {
@@ -70,8 +84,10 @@ impl BrowserSettings {
             .build_search_url("validation")
             .map_err(|error| error.to_string())?;
 
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        if let Ok(metadata) = fs::symlink_metadata(path) {
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err("Se rechazó reemplazar una ruta de configuración no regular.".to_string());
+            }
         }
 
         let key_file = glib::KeyFile::new();
@@ -84,14 +100,22 @@ impl BrowserSettings {
         );
         key_file
             .save_to_file(path)
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        set_private_file_permissions(path)
     }
 }
 
-fn config_path() -> PathBuf {
-    glib::user_config_dir()
-        .join(CONFIG_DIRECTORY)
-        .join(CONFIG_FILE)
+#[cfg(unix)]
+fn set_private_file_permissions(path: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(not(unix))]
+fn set_private_file_permissions(_path: &Path) -> Result<(), String> {
+    Ok(())
 }
 
 #[cfg(test)]
