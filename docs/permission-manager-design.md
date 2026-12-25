@@ -1,6 +1,6 @@
 # Diseño del gestor de permisos
 
-Estado: modelo puro implementado; integración WebKit, persistencia en disco e interfaz pendientes. No representa permisos persistentes activos ni autorizaciones efectivas.
+Estado: modelo puro y almacenamiento local implementados; integración WebKit e interfaz pendientes. No representa permisos persistentes activos ni autorizaciones efectivas.
 
 ## Objetivo
 
@@ -72,7 +72,7 @@ El módulo `src/permissions.rs` implementa el modelo independiente de WebKit: or
 
 1. **Contexto explícito (implementado, pendiente de prueba local)**: conservar un único `WebContext::default()` en `BrowserController`, asignarlo explícitamente a las vistas normales y mantener `related_view(source)` para ventanas emergentes. La `NetworkSession` persistente permanece sin cambios.
 2. **Modelo puro y pruebas (implementado, pendiente de ejecutar)**: `src/permissions.rs` define origen canónico, capacidades admitidas, decisiones y precedencia temporal/persistente. Incluye pruebas para puertos, esquemas, IDN, subdominios, duplicados, versiones y capacidades desconocidas.
-3. **Persistencia**: archivo versionado en el perfil privado, límites de tamaño, validación estricta y reemplazo atómico. No guardar decisiones de capacidades cuyo origen no sea fiable.
+3. **Persistencia (implementada, pendiente de prueba local)**: `src/permission_store.rs` guarda el documento versionado en el directorio privado de datos de Caldris. Limita el archivo a 256 KiB, rechaza enlaces simbólicos y archivos no regulares, valida el esquema y los campos, y reemplaza mediante temporal en el mismo directorio, `fsync` y `rename`. Los archivos nuevos se restringen a `0600` y el directorio a `0700` en Unix. Si la lectura falla o el documento está corrupto, devuelve un error; no lo sobrescribe automáticamente. No guardar decisiones de capacidades cuyo origen no sea fiable.
 4. **Consultas de estado**: integrar `query-permission-state` usando el origen que entrega WebKit y responder según el modelo.
 5. **Notificaciones**: aplicar decisiones durante `initialize-notification-permissions`, teniendo en cuenta procesos web existentes y nuevos.
 6. **Solicitudes efectivas y revocación**: conectar solo los tipos cuya atribución de origen sea demostrablemente correcta; conservar `Ask` para el resto.
