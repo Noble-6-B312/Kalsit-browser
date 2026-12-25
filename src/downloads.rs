@@ -219,7 +219,7 @@ fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
     list.append(&row);
 }
 
-/// Treat downloaded files as regular directory entries; do not follow symlinks. 
+/// Treat downloaded files as regular directory entries; do not follow symlinks.
 fn is_regular_file(path: &Path) -> bool {
     fs::symlink_metadata(path)
         .map(|metadata| metadata.file_type().is_file())
@@ -597,6 +597,39 @@ mod tests {
 
         assert!(read_history_file(&link).is_err());
         assert_eq!(std::fs::read(&target).unwrap(), b"[]");
+
+        std::fs::remove_file(link).unwrap();
+        std::fs::remove_file(target).unwrap();
+    }
+
+    #[test]
+    fn regular_download_check_accepts_files_and_rejects_directories() {
+        let directory = std::env::temp_dir().join(format!(
+            "caldris-download-entry-{}",
+            gtk::glib::uuid_string_random()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let file = directory.join("manual.pdf");
+        std::fs::write(&file, b"content").unwrap();
+
+        assert!(is_regular_file(&file));
+        assert!(!is_regular_file(&directory));
+
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn regular_download_check_rejects_symlinks() {
+        use std::os::unix::fs::symlink;
+
+        let target = temporary_history_path();
+        let link = temporary_history_path();
+        std::fs::write(&target, b"content").unwrap();
+        symlink(&target, &link).unwrap();
+
+        assert!(!is_regular_file(&link));
+        assert!(is_regular_file(&target));
 
         std::fs::remove_file(link).unwrap();
         std::fs::remove_file(target).unwrap();
