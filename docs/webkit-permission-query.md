@@ -39,7 +39,7 @@ Esta conexión solo responde a consultas de estado. No guarda nuevas decisiones,
 
 Las notificaciones requieren además `WebContext::connect_initialize_notification_permissions` y `WebContext::initialize_notification_permissions`. Esta conexión ya está instalada sobre el `WebContext` compartido después de abrir y validar el `PermissionManager`, y antes de crear la primera pestaña.
 
-En cada señal, Caldris lee el documento persistido y construye las listas de `SecurityOrigin` permitidos y denegados usando `SecurityOrigin::for_uri()`. Solo incorpora entradas `Notifications` con decisión persistente `Allow` o `Deny`; las decisiones temporales por pestaña no se incluyen porque la API de WebKit aplica la precarga al proceso web, no a una pestaña individual. La lista se pasa a `initialize_notification_permissions()` incluso cuando está vacía, para mantener sincronizado el estado inicial del proceso.
+En cada señal, Caldris lee el documento persistido y usa `PermissionDocument::notification_origins()` para obtener las listas de orígenes permitidos y denegados. Ese método puro solo incluye entradas `Notifications` con decisión persistente `Allow` o `Deny`; las decisiones temporales por pestaña no se incluyen porque la API de WebKit aplica la precarga al proceso web, no a una pestaña individual. Hay una prueba unitaria para verificar que no se filtren permisos de otras capacidades. La lista se pasa a `initialize_notification_permissions()` incluso cuando está vacía, para mantener sincronizado el estado inicial del proceso.
 
 Esta precarga tiene dos consecuencias importantes:
 
