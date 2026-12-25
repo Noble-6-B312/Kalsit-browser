@@ -554,13 +554,18 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     let tabs_for_history = Rc::downgrade(tabs);
     let active_for_history = Rc::clone(active_id);
     web_view.connect_load_changed(move |view, event| {
-        if event == LoadEvent::Started {
+        if event == LoadEvent::Started || event == LoadEvent::Finished {
             if let Some(tabs) = weak_tabs.upgrade() {
                 if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
-                    tab.load_failure = None;
-                    tab.process_failure = None;
+                    tab.tab_page.set_loading(event == LoadEvent::Started);
+                    if event == LoadEvent::Started {
+                        tab.load_failure = None;
+                        tab.process_failure = None;
+                    }
                 }
             }
+        }
+        if event == LoadEvent::Started {
             if let Some(stack) = stack_for_load.upgrade() { stack.set_visible_child_name("web"); }
         }
         if event == LoadEvent::Committed {
