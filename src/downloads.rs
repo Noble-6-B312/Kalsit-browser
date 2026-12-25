@@ -182,7 +182,11 @@ fn confirm_and_open_file(path: PathBuf) {
     });
     dialog.present();
 }
-fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
+fn append_history_row(
+    list: &gtk::Box,
+    record: &DownloadRecord,
+    history: &Rc<RefCell<Vec<DownloadRecord>>>,
+) {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     row.set_margin_top(4);
     row.set_margin_bottom(4);
@@ -212,10 +216,28 @@ fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
             move |result| { if let Err(error) = result { show_open_error(error); } },
         );
     });
+    let remove = gtk::Button::with_label("Quitar");
+    remove.add_css_class("flat");
+    let history_for_remove = Rc::clone(history);
+    let filename_for_remove = record.filename.clone();
+    let row_for_remove = row.downgrade();
+    remove.connect_clicked(move |_| {
+        let mut records = history_for_remove.borrow_mut();
+        records.retain(|entry| entry.filename != filename_for_remove);
+        save_history(&records);
+        drop(records);
+        if let Some(row) = row_for_remove.upgrade() {
+            if let Some(parent) = row.parent().and_downcast::<gtk::Box>() {
+                parent.remove(&row);
+            }
+        }
+    });
     row.add_css_class("download-finished");
+    row.add_css_class("download-history-row");
     row.append(&label);
     row.append(&open);
     row.append(&folder);
+    row.append(&remove);
     list.append(&row);
 }
 
@@ -339,8 +361,47 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
     let weak_list = list.downgrade();
     let history = Rc::new(RefCell::new(load_history()));
     for record in history.borrow().iter() {
-        append_history_row(list, record);
+        append_history_row(list, record, &history);
     }
+
+    let clear_history = gtk::Button::with_label("Borrar historial de descargas");
+    clear_history.add_css_class("flat");
+    clear_history.set_halign(gtk::Align::End);
+    let list_for_clear = list.downgrade();
+    let history_for_clear = Rc::clone(&history);
+    clear_history.connect_clicked(move |button| {
+        let dialog = gtk::MessageDialog::builder()
+            .message_type(gtk::MessageType::Warning)
+            .buttons(gtk::ButtonsType::YesNo)
+            .text("¿Borrar el historial de descargas?")
+            .secondary_text("Solo se eliminarán los registros de Caldris. Los archivos descargados permanecerán en tu carpeta Descargas.")
+            .modal(true)
+            .build();
+        let list_for_response = list_for_clear.clone();
+        let history_for_response = Rc::clone(&history_for_clear);
+        dialog.connect_response(move |dialog, response| {
+            dialog.close();
+            if response != gtk::ResponseType::Yes {
+                return;
+            }
+            history_for_response.borrow_mut().clear();
+            save_history(&history_for_response.borrow());
+            if let Some(list) = list_for_response.upgrade() {
+                let mut child = list.first_child();
+                while let Some(widget) = child {
+                    let next = widget.next_sibling();
+                    if widget.has_css_class("download-history-row") {
+                        list.remove(&widget);
+                    }
+                    child = next;
+                }
+            }
+        });
+        dialog.present();
+        button.set_sensitive(false);
+        button.set_sensitive(true);
+    });
+    list.prepend(&clear_history);
 
     session.connect_download_started(move |_session, download| {
         let id = next_id.get();
