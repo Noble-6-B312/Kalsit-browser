@@ -999,6 +999,11 @@ fn main() -> gtk::glib::ExitCode {
         status.set_xalign(0.0);
         status.set_margin_start(8);
         status.set_margin_end(8);
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        root.append(&toolbar);
+        root.append(&notebook);
+        root.append(&status);
+
         let window = gtk::ApplicationWindow::builder()
             .application(app).title("Caldris").default_width(1100)
             .default_height(760).child(&root).build();
