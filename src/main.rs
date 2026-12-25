@@ -999,6 +999,166 @@ fn main() -> gtk::glib::ExitCode {
         status.set_xalign(0.0);
         status.set_margin_start(8);
         status.set_margin_end(8);
+
+        let notebook = gtk::Notebook::new();
+        notebook.set_scrollable(true);
+        let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
+
+        let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        toolbar.append(&home);
+        toolbar.append(&back);
+        toolbar.append(&forward);
+        toolbar.append(&reload);
+        toolbar.append(&stop);
+        toolbar.append(&history_button);
+        toolbar.append(&downloads_button);
+        toolbar.append(&address);
+
+        let search_menu_button = gtk::MenuButton::new();
+        search_menu_button.set_label(&settings.borrow().search_provider.name);
+        search_menu_button.set_tooltip_text(Some("Cambiar buscador"));
+        let search_popover = gtk::Popover::new();
+        let search_options = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        search_options.set_margin_top(8);
+        search_options.set_margin_bottom(8);
+        search_options.set_margin_start(8);
+        search_options.set_margin_end(8);
+        search_popover.set_child(Some(&search_options));
+        search_menu_button.set_popover(Some(&search_popover));
+        let providers = navigation::SearchProvider::built_in_providers();
+        for provider in providers.iter().cloned() {
+            add_search_provider_option(
+                provider, &search_options, &settings, &status, &search_menu_button,
+            );
+        }
+        if !providers.iter().any(|provider| {
+            provider.id == settings.borrow().search_provider.id
+        }) {
+            add_search_provider_option(
+                settings.borrow().search_provider.clone(),
+                &search_options,
+                &settings,
+                &status,
+                &search_menu_button,
+            );
+        }
+        toolbar.append(&search_menu_button);
+        toolbar.append(&new_tab);
+
+        let tabs_for_address = Rc::clone(&tabs);
+        let active_for_address = Rc::clone(&active_id);
+        let settings_for_address = Rc::clone(&settings);
+        let status_for_address = status.downgrade();
+        address.connect_activate(move |entry| {
+            let input = entry.text().to_string();
+            let provider = settings_for_address.borrow().search_provider.clone();
+            match navigation::resolve_input_with_provider(&input, &provider) {
+                Ok(target) => {
+                    let url = match target {
+                        NavigationTarget::Url(url) | NavigationTarget::Search(url) => url,
+                    };
+                    if let Some(tabs) = tabs_for_address.borrow().get(&active_for_address.get()) {
+                        tabs.stack.set_visible_child_name("web");
+                        tabs.web_view.load_uri(url.as_str());
+                    }
+                }
+                Err(error) => {
+                    if let Some(status) = status_for_address.upgrade() {
+                        status.set_text(&error.to_string());
+                    }
+                }
+            }
+        });
+
+        let tabs_for_back = Rc::clone(&tabs);
+        let active_for_back = Rc::clone(&active_id);
+        back.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_back, &active_for_back) {
+                if view.can_go_back() { view.go_back(); }
+            }
+        });
+        let tabs_for_forward = Rc::clone(&tabs);
+        let active_for_forward = Rc::clone(&active_id);
+        forward.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_forward, &active_for_forward) {
+                if view.can_go_forward() { view.go_forward(); }
+            }
+        });
+        let tabs_for_reload = Rc::clone(&tabs);
+        let active_for_reload = Rc::clone(&active_id);
+        reload.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_reload, &active_for_reload) {
+                view.reload();
+            }
+        });
+        let tabs_for_stop = Rc::clone(&tabs);
+        let active_for_stop = Rc::clone(&active_id);
+        stop.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_stop, &active_for_stop) {
+                view.stop_loading();
+            }
+        });
+        let tabs_for_home = Rc::clone(&tabs);
+        let active_for_home = Rc::clone(&active_id);
+        home.connect_clicked(move |_| {
+            if let Some(tab) = tabs_for_home.borrow().get(&active_for_home.get()) {
+                tab.web_view.stop_loading();
+                tab.stack.set_visible_child_name("start");
+            }
+        });
+
+        let notebook_for_new_tab = notebook.clone();
+        let tabs_for_new_tab = Rc::clone(&tabs);
+        let session_for_new_tab = session.clone();
+        let context_for_new_tab = web_context.clone();
+        let permissions_for_new_tab = Rc::clone(&permission_manager);
+        let active_for_new_tab = Rc::clone(&active_id);
+        let next_for_new_tab = Rc::clone(&next_id);
+        let controls_for_new_tab = controls.clone();
+        let history_for_new_tab = Rc::clone(&history);
+        let history_list_for_new_tab = history_list.clone();
+        new_tab.connect_clicked(move |_| {
+            append_tab(
+                &notebook_for_new_tab,
+                &tabs_for_new_tab,
+                &session_for_new_tab,
+                &context_for_new_tab,
+                &permissions_for_new_tab,
+                &active_for_new_tab,
+                &next_for_new_tab,
+                &controls_for_new_tab,
+                Some(&history_for_new_tab),
+                &history_list_for_new_tab,
+                None,
+                false,
+            );
+        });
+
+        let tabs_for_switch = Rc::clone(&tabs);
+        let active_for_switch = Rc::clone(&active_id);
+        let controls_for_switch = controls.clone();
+        notebook.connect_switch_page(move |notebook, page, _page_num| {
+            let selected = tabs_for_switch.borrow().iter().find_map(|(id, tab)| {
+                (tab.page == *page).then_some(*id)
+            });
+            if let Some(id) = selected {
+                active_for_switch.set(id);
+                refresh_active(
+                    id,
+                    &Rc::downgrade(&tabs_for_switch),
+                    &active_for_switch,
+                    &controls_for_switch,
+                );
+            }
+            let _ = notebook;
+        });
+
+        if let Some(error) = settings_error {
+            status.set_text(&format!(
+                "No se pudo cargar la configuración del buscador; se usará DuckDuckGo: {error}"
+            ));
+        }
+
         let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
         root.append(&toolbar);
         root.append(&notebook);
