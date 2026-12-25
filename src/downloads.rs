@@ -108,7 +108,14 @@ fn save_history(records: &[DownloadRecord]) -> Result<(), String> {
         let mut name = filename.to_os_string();
         name.push(format!(".{}.{}.tmp", std::process::id(), sequence));
         let candidate = parent.join(name);
-        match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        match options.open(&candidate) {
             Ok(file) => {
                 temporary = Some((candidate, file));
                 break;
