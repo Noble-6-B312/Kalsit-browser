@@ -980,7 +980,13 @@ fn main() -> gtk::glib::ExitCode {
         let history_button = gtk::MenuButton::new();
         history_button.set_label("Historial");
         let downloads_button = gtk::MenuButton::new();
-        downloads_button.set_label("Descargas");
+        let downloads_indicator = gtk::Spinner::new();
+        downloads_indicator.set_spinning(false);
+        let downloads_label = gtk::Label::new(Some("Descargas"));
+        let downloads_content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        downloads_content.append(&downloads_indicator);
+        downloads_content.append(&downloads_label);
+        downloads_button.set_child(Some(&downloads_content));
         let downloads_popover = gtk::Popover::new();
         let downloads_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
         downloads_list.set_margin_top(8);
@@ -989,7 +995,7 @@ fn main() -> gtk::glib::ExitCode {
         downloads_list.set_margin_end(8);
         downloads_popover.set_child(Some(&downloads_list));
         downloads_button.set_popover(Some(&downloads_popover));
-        downloads::attach(&session, &downloads_list);
+        downloads::attach(&session, &downloads_list, &downloads_indicator, &downloads_label, &downloads_popover);
         let history_popover = gtk::Popover::new();
         let history_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
         history_list.set_margin_top(8);
