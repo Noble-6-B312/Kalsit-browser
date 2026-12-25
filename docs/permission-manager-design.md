@@ -58,7 +58,7 @@ WebKit 6 separa `WebContext` y `NetworkSession`:
 - `WebView` expone getters para consultar su contexto y sesión.
 - El builder de `WebView` permite asignar explícitamente `web_context` y `network_session`.
 
-Caldris ya crea una `NetworkSession` persistente compartida entre pestañas. Las vistas normales usan esa sesión y las ventanas emergentes se crean como vistas relacionadas. Antes de conectar un gestor global, el siguiente cambio de arquitectura debe hacer explícito y único el `WebContext` usado por las vistas normales, conservando la sesión persistente actual y la relación de las ventanas emergentes. No se debe sustituir la sesión ni crear contextos distintos por pestaña como efecto colateral.
+Caldris crea una `NetworkSession` persistente compartida entre pestañas. Desde el commit `fe4bb900d29433a6429324b39df15e5f7ef9f181`, también obtiene una sola vez `WebContext::default()` y lo conserva en `BrowserController`; cada vista normal se construye con ese contexto explícito y con la `NetworkSession` persistente existente. Las ventanas emergentes siguen usando `related_view(source)` para conservar la relación con la vista que las abrió. No se crea un contexto por pestaña ni se sustituye la sesión de red. El uso explícito del contexto predeterminado busca hacer visible la arquitectura que antes dependía de la selección implícita de WebKit, sin cambiar el perfil a uno nuevo.
 
 ## Referencias de diseño de otros navegadores
 
@@ -68,7 +68,7 @@ Caldris ya crea una `NetworkSession` persistente compartida entre pestañas. Las
 
 ## Fases previstas
 
-1. **Contexto explícito**: centralizar el `WebContext` sin alterar la `NetworkSession` persistente ni las vistas relacionadas.
+1. **Contexto explícito (implementado, pendiente de prueba local)**: conservar un único `WebContext::default()` en `BrowserController`, asignarlo explícitamente a las vistas normales y mantener `related_view(source)` para ventanas emergentes. La `NetworkSession` persistente permanece sin cambios.
 2. **Modelo puro y pruebas**: definir origen canónico, capacidades admitidas, decisiones y precedencia entre temporal/persistente; probar puertos, esquemas, IDN, subdominios y valores desconocidos.
 3. **Persistencia**: archivo versionado en el perfil privado, límites de tamaño, validación estricta y reemplazo atómico. No guardar decisiones de capacidades cuyo origen no sea fiable.
 4. **Consultas de estado**: integrar `query-permission-state` usando el origen que entrega WebKit y responder según el modelo.
