@@ -1,6 +1,6 @@
 # Diseño del gestor de permisos
 
-Estado: diseño técnico; todavía no implementado. No representa permisos persistentes activos ni una interfaz terminada.
+Estado: modelo puro implementado; integración WebKit, persistencia en disco e interfaz pendientes. No representa permisos persistentes activos ni autorizaciones efectivas.
 
 ## Objetivo
 
@@ -66,10 +66,12 @@ Caldris crea una `NetworkSession` persistente compartida entre pestañas. Desde 
 - **Brave**: ofrece controles generales y controles por sitio desde la interfaz de información del sitio.
 - **Caldris**: adopta la separación entre origen/capacidad/decisión y el alcance temporal, pero no copia el almacenamiento interno ni la implementación de otro navegador.
 
+El módulo `src/permissions.rs` implementa el modelo independiente de WebKit: origen exacto normalizado, capacidades explícitas, decisiones persistentes, precedencia de decisiones temporales por pestaña y validación del documento versionado. No realiza I/O y todavía no se conecta a `permission-request` ni a `query-permission-state`. El mapeo de nombres para consultas se limita a los descriptores conocidos `camera`, `microphone`, `geolocation`, `notifications` y `clipboard-read`; nombres no reconocidos permanecen fuera del modelo. Fullscreen y pointer lock siguen siendo eventos de solicitud, no se presumen descriptores consultables.
+
 ## Fases previstas
 
 1. **Contexto explícito (implementado, pendiente de prueba local)**: conservar un único `WebContext::default()` en `BrowserController`, asignarlo explícitamente a las vistas normales y mantener `related_view(source)` para ventanas emergentes. La `NetworkSession` persistente permanece sin cambios.
-2. **Modelo puro y pruebas**: definir origen canónico, capacidades admitidas, decisiones y precedencia entre temporal/persistente; probar puertos, esquemas, IDN, subdominios y valores desconocidos.
+2. **Modelo puro y pruebas (implementado, pendiente de ejecutar)**: `src/permissions.rs` define origen canónico, capacidades admitidas, decisiones y precedencia temporal/persistente. Incluye pruebas para puertos, esquemas, IDN, subdominios, duplicados, versiones y capacidades desconocidas.
 3. **Persistencia**: archivo versionado en el perfil privado, límites de tamaño, validación estricta y reemplazo atómico. No guardar decisiones de capacidades cuyo origen no sea fiable.
 4. **Consultas de estado**: integrar `query-permission-state` usando el origen que entrega WebKit y responder según el modelo.
 5. **Notificaciones**: aplicar decisiones durante `initialize-notification-permissions`, teniendo en cuenta procesos web existentes y nuevos.
