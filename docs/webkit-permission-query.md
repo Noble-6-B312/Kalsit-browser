@@ -28,7 +28,7 @@ WebKit indica que una consulta no atendida termina en `Prompt`. El callback pued
 
 ## Integración actual
 
-Cada `WebView` conecta `query-permission-state` al mismo `PermissionManager` compartido. El callback solo responde a los cinco nombres reconocidos por `Capability::from_webkit_name` y a un `SecurityOrigin` que pueda normalizarse como origen HTTP(S) válido. Los casos ausentes, desconocidos o inválidos devuelven `false`, dejando que WebKit aplique `Prompt`. Para los casos reconocidos, `Ask` se convierte en `Prompt`, `Allow` en `Granted` y `Deny` en `Denied`.
+Cada `WebView` conecta `query-permission-state` al mismo `PermissionManager` compartido. El callback solo responde a los cuatro nombres reconocidos por `Capability::from_webkit_name` y a un `SecurityOrigin` que pueda normalizarse como origen HTTP(S) válido. Los casos ausentes, desconocidos o inválidos devuelven `false`, dejando que WebKit aplique `Prompt`. Para los casos reconocidos, `Ask` se convierte en `Prompt`, `Allow` en `Granted` y `Deny` en `Denied`. `notifications` se excluye temporalmente del callback: su estado se integrará mediante la precarga de `WebContext`, no como una consulta ordinaria.
 
 El gestor se abre antes de crear la primera pestaña. Si la ruta no puede prepararse o el documento existente no supera la validación, Caldris muestra un error y no arranca con una política vacía; el archivo existente no se sustituye. Al cerrar una pestaña se limpian sus decisiones temporales.
 
