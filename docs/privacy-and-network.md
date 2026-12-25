@@ -34,22 +34,16 @@ La barra de direcciones usa DuckDuckGo por defecto. El código también ofrece G
 - La consulta no se envía a un servidor de Caldris ni se comparte con todos los buscadores a la vez.
 - Cambiar el proveedor cambia el destinatario de las consultas futuras. No convierte al proveedor elegido en un servicio anónimo.
 
-### 3. Actualización de la lista antiphishing
+### 3. Lista antiphishing (sin conexión automática)
 
-El prototipo actual inicia una operación de actualización de PhishDestroy Primary al abrir la ventana. La operación solo consulta la red si no hay una caché válida o si la política de antigüedad determina que debe renovarse; una caché reciente de menos de seis horas evita la solicitud.
+El prototipo conserva código para descargar y verificar PhishDestroy Primary, pero **la aplicación no lo inicia al abrirse**. No hay una actualización automática ni una consulta por cada visita. La lista tampoco está conectada al bloqueo de navegación, por lo que no debe presentarse como protección antiphishing activa.
 
-Los dos destinos están fijados en el código:
+Los destinos que usa el módulo de actualización, si una futura acción explícita llega a habilitarlo, están fijados en el código:
 
 - Catálogo: `https://api.destroy.tools/v1/feeds`
 - Feed Primary: `https://api.destroy.tools/v1/feed/primary.json`
 
-La petición usa HTTPS, desactiva redirecciones y compresión, limita el tamaño de respuesta y envía el User-Agent `Caldris/versión`.
-
-**Datos que el proveedor puede observar:** la IP pública de origen, el momento de la solicitud, el User-Agent y los metadatos normales de una conexión HTTPS. El proveedor no recibe por esta operación la URL que el usuario está visitando, sus términos de búsqueda, el historial, cookies de sitios ni el contenido de las páginas.
-
-La actualización es una solicitud de mantenimiento del navegador, no una comprobación por cada visita. El feed todavía no está conectado al bloqueo de navegación; la descarga no significa que Caldris ya esté protegiendo frente al phishing.
-
-Esta actualización automática es una conexión externa real y debe permanecer claramente documentada. Una futura interfaz de privacidad debe permitir consultar su estado y decidir si se mantiene activada.
+Actualmente esos destinos no reciben solicitudes de Caldris durante el arranque ni la navegación. Antes de habilitar una actualización manual o automática, la interfaz deberá explicar el proveedor, los datos de conexión que puede observar (incluidos IP pública, momento y User-Agent), y permitir al usuario decidir. La descarga seguirá sin equivaler a protección hasta que exista una integración de navegación revisada y probada.
 
 ### 4. Enlaces a aplicaciones externas
 
