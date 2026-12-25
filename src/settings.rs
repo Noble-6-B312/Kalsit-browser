@@ -84,10 +84,13 @@ impl BrowserSettings {
             .build_search_url("validation")
             .map_err(|error| error.to_string())?;
 
-        if let Ok(metadata) = fs::symlink_metadata(path) {
-            if metadata.file_type().is_symlink() || !metadata.is_file() {
+        match fs::symlink_metadata(path) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
                 return Err("Se rechazó reemplazar una ruta de configuración no regular.".to_string());
             }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
         }
 
         let key_file = glib::KeyFile::new();
@@ -165,6 +168,49 @@ mod tests {
         std::fs::write(&path, "[broken\\n").unwrap();
 
         assert!(BrowserSettings::load_from_path(&path).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn oversized_configuration_is_rejected() {
+        let path = temporary_path();
+        std::fs::write(&path, vec![b'x'; 16 * 1024 + 1]).unwrap();
+
+        assert!(BrowserSettings::load_from_path(&path).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn configuration_symlink_is_rejected_without_reading_target() {
+        use std::os::unix::fs::symlink;
+
+        let path = temporary_path();
+        let target = temporary_path().with_extension("target");
+        std::fs::write(&target, b"[search]").unwrap();
+        symlink(&target, &path).unwrap();
+
+        assert!(BrowserSettings::load_from_path(&path).is_err());
+
+        let settings = BrowserSettings::default();
+        assert!(settings.save_to_path(&path).is_err());
+        assert_eq!(std::fs::read(&target).unwrap(), b"[search]");
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&target);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saved_configuration_has_private_file_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let path = temporary_path();
+        BrowserSettings::default().save_to_path(&path).unwrap();
+
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         let _ = std::fs::remove_file(&path);
     }
 
