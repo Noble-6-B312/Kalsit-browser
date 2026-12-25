@@ -235,7 +235,11 @@ mod tests {
         std::fs::write(&path, original).unwrap();
 
         let replacement = BrowserSettings {
-            search_provider: SearchProvider::google(),
+            search_provider: SearchProvider::new(
+                "google",
+                "Google",
+                "https://www.google.com/search?q=%s",
+            ),
         };
         assert!(replacement.save_to_path(&path).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), original);
