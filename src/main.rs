@@ -1185,8 +1185,8 @@ fn main() -> gtk::glib::ExitCode {
         });
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        root.append(&notebook);
         root.append(&toolbar);
+        root.append(&notebook);
         root.append(&status);
 
         let window = gtk::ApplicationWindow::builder()
