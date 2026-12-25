@@ -500,13 +500,15 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     let start = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    start.add_css_class("kalsit-start");
     start.set_halign(gtk::Align::Center);
     start.set_valign(gtk::Align::Center);
-    let heading = gtk::Label::new(Some("Caldris"));
-    heading.add_css_class("title-1");
+    let heading = gtk::Label::new(Some("Kalsit"));
+    heading.add_css_class("kalsit-start-title");
     let message = gtk::Label::new(Some(
         "Tu espacio para explorar la web.\nBusca o escribe una dirección en la barra superior.",
     ));
+    message.add_css_class("kalsit-start-subtitle");
     message.set_justify(gtk::Justification::Center);
     start.append(&heading);
     start.append(&message);
@@ -1018,6 +1020,7 @@ fn main() -> gtk::glib::ExitCode {
 
         let notebook = gtk::Notebook::new();
         notebook.set_scrollable(true);
+        notebook.add_css_class("kalsit-notebook");
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
 
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -1027,9 +1030,9 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&forward);
         toolbar.append(&reload);
         toolbar.append(&stop);
+        toolbar.append(&address);
         toolbar.append(&history_button);
         toolbar.append(&downloads_button);
-        toolbar.append(&address);
 
         let search_menu_button = gtk::MenuButton::new();
         search_menu_button.set_label(&settings.borrow().search_provider.name);
@@ -1181,9 +1184,9 @@ fn main() -> gtk::glib::ExitCode {
             }
         });
 
-        let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        root.append(&toolbar);
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.append(&notebook);
+        root.append(&toolbar);
         root.append(&status);
 
         let window = gtk::ApplicationWindow::builder()
@@ -1192,10 +1195,16 @@ fn main() -> gtk::glib::ExitCode {
 
         let style = gtk::CssProvider::new();
         style.load_from_data(
-            ".kalsit-toolbar { padding: 8px 10px; border-bottom: 1px solid alpha(@theme_fg_color, 0.12); }\
-             .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 34px; border-radius: 9px; }\
-             .kalsit-address { min-height: 36px; border-radius: 10px; padding-left: 12px; padding-right: 12px; }\
-             .kalsit-status { padding: 5px 10px; opacity: 0.78; font-size: 0.9em; }"
+            ".kalsit-toolbar { padding: 8px 12px; border-top: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.96); }\
+             .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 36px; min-width: 36px; border-radius: 10px; padding-left: 9px; padding-right: 9px; }\
+             .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
+             .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
+             .kalsit-address:focus { border-color: @accent_color; }\
+             notebook.kalsit-notebook > header { padding: 5px 8px 0; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); }\
+             .kalsit-start { padding: 48px 24px; }\
+             .kalsit-start-title { font-size: 32px; font-weight: 700; }\
+             .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.72; }\
+             .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }"
         );
         gtk::style_context_add_provider_for_display(
             &gtk::prelude::WidgetExt::display(&window),
