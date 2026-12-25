@@ -221,29 +221,14 @@ fn append_history_row(
     let history_for_remove = Rc::clone(history);
     let filename_for_remove = record.filename.clone();
     let list_for_remove = list.downgrade();
+    let row_for_remove = row.downgrade();
     remove.connect_clicked(move |_| {
         let mut records = history_for_remove.borrow_mut();
         records.retain(|entry| entry.filename != filename_for_remove);
         save_history(&records);
         drop(records);
-        if let Some(list) = list_for_remove.upgrade() {
-            let mut child = list.first_child();
-            while let Some(widget) = child {
-                let next = widget.next_sibling();
-                if widget.has_css_class("download-history-row")
-                    && widget.first_child().is_some()
-                {
-                    let matches = widget
-                        .first_child()
-                        .and_downcast::<gtk::Label>()
-                        .is_some_and(|label| label.text().starts_with(&format!("{filename_for_remove} — ")));
-                    if matches {
-                        list.remove(&widget);
-                        break;
-                    }
-                }
-                child = next;
-            }
+        if let (Some(list), Some(row)) = (list_for_remove.upgrade(), row_for_remove.upgrade()) {
+            list.remove(&row);
         }
     });
     row.add_css_class("download-finished");
