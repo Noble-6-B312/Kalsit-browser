@@ -548,6 +548,53 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
 mod tests {
     use super::*;
 
+    fn temporary_history_path() -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "caldris-download-history-{}-{}.json",
+            std::process::id(),
+            gtk::glib::uuid_string_random()
+        ))
+    }
+
+    #[test]
+    fn reads_only_regular_history_files() {
+        let path = temporary_history_path();
+        let records = vec![DownloadRecord {
+            filename: "manual.pdf".to_string(),
+            bytes: 123,
+        }];
+        std::fs::write(&path, serde_json::to_vec(&records).unwrap()).unwrap();
+
+        assert_eq!(read_history_file(&path).unwrap(), records);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn rejects_oversized_history_files() {
+        let path = temporary_history_path();
+        std::fs::write(&path, vec![b' '; MAX_HISTORY_BYTES as usize + 1]).unwrap();
+
+        assert!(read_history_file(&path).is_err());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_history_symlinks_without_touching_the_target() {
+        use std::os::unix::fs::symlink;
+
+        let target = temporary_history_path();
+        let link = temporary_history_path();
+        std::fs::write(&target, b"[]").unwrap();
+        symlink(&target, &link).unwrap();
+
+        assert!(read_history_file(&link).is_err());
+        assert_eq!(std::fs::read(&target).unwrap(), b"[]");
+
+        std::fs::remove_file(link).unwrap();
+        std::fs::remove_file(target).unwrap();
+    }
+
     #[test]
     fn download_history_serializes_only_filename_and_size() {
         let record = DownloadRecord {
