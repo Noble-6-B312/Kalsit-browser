@@ -74,22 +74,34 @@ fn load_history() -> Vec<DownloadRecord> {
     records
 }
 
-fn save_history(records: &[DownloadRecord]) {
-    let Some(path) = history_path() else { return };
-    let Ok(contents) = serde_json::to_vec_pretty(records) else { return };
-    if contents.len() as u64 > MAX_HISTORY_BYTES { return; }
+fn save_history(records: &[DownloadRecord]) -> Result<(), String> {
+    let Some(path) = history_path() else {
+        return Err("No se pudo localizar el archivo del historial".to_string());
+    };
+    let contents = serde_json::to_vec_pretty(records).map_err(|error| error.to_string())?;
+    if contents.len() as u64 > MAX_HISTORY_BYTES {
+        return Err("El historial supera el límite de 64 KiB".to_string());
+    }
 
     // Never replace a symlink, special file, or malformed history silently.
     match fs::symlink_metadata(&path) {
-        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => return,
-        Ok(_) if read_history_file(&path).is_err() => return,
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+            return Err("El historial no es un archivo regular seguro".to_string());
+        }
+        Ok(_) if read_history_file(&path).is_err() => {
+            return Err("El historial existente es inválido y se conserva sin sobrescribirlo".to_string());
+        }
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(_) => return,
+        Err(error) => return Err(error.to_string()),
     }
 
-    let Some(parent) = path.parent() else { return };
-    let Some(filename) = path.file_name() else { return };
+    let Some(parent) = path.parent() else {
+        return Err("No se pudo localizar la carpeta del historial".to_string());
+    };
+    let Some(filename) = path.file_name() else {
+        return Err("La ruta del historial no tiene nombre de archivo".to_string());
+    };
     let mut temporary = None;
     for _ in 0..32 {
         let sequence = HISTORY_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
@@ -102,35 +114,38 @@ fn save_history(records: &[DownloadRecord]) {
                 break;
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(_) => return,
+            Err(error) => return Err(error.to_string()),
         }
     }
-    let Some((temporary_path, mut file)) = temporary else { return };
+    let Some((temporary_path, mut file)) = temporary else {
+        return Err("No se pudo crear un archivo temporal para el historial".to_string());
+    };
 
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         if file.set_permissions(fs::Permissions::from_mode(0o600)).is_err() {
             let _ = fs::remove_file(&temporary_path);
-            return;
+            return Err("No se pudieron establecer permisos privados para el historial".to_string());
         }
     }
 
     if file.write_all(&contents).is_err() || file.sync_all().is_err() {
         let _ = fs::remove_file(&temporary_path);
-        return;
+        return Err("No se pudo escribir o sincronizar el historial".to_string());
     }
     drop(file);
 
     // Rename replaces the directory entry atomically; it does not follow a
     // destination symlink if one appears after the validation above.
-    if fs::rename(&temporary_path, &path).is_err() {
+    if let Err(error) = fs::rename(&temporary_path, &path) {
         let _ = fs::remove_file(&temporary_path);
-        return;
+        return Err(format!("No se pudo publicar el historial: {error}"));
     }
     if let Ok(directory) = OpenOptions::new().read(true).open(parent) {
         let _ = directory.sync_all();
     }
+    Ok(())
 }
 
 fn remember_download(
@@ -143,7 +158,19 @@ fn remember_download(
     records.retain(|record| record.filename != filename);
     records.insert(0, DownloadRecord { filename, bytes });
     records.truncate(MAX_HISTORY);
-    save_history(&records);
+    let _ = save_history(&records);
+}
+
+fn show_history_error(error: &str) {
+    let dialog = gtk::MessageDialog::builder()
+        .message_type(gtk::MessageType::Error)
+        .buttons(gtk::ButtonsType::Close)
+        .text("No se pudo actualizar el historial de descargas")
+        .secondary_text(error)
+        .modal(true)
+        .build();
+    dialog.connect_response(|dialog, _| dialog.close());
+    dialog.present();
 }
 
 fn show_open_error(error: gtk::glib::Error) {
@@ -223,12 +250,16 @@ fn append_history_row(
     let list_for_remove = list.downgrade();
     let row_for_remove = row.downgrade();
     remove.connect_clicked(move |_| {
-        let mut records = history_for_remove.borrow_mut();
-        records.retain(|entry| entry.filename != filename_for_remove);
-        save_history(&records);
-        drop(records);
-        if let (Some(list), Some(row)) = (list_for_remove.upgrade(), row_for_remove.upgrade()) {
-            list.remove(&row);
+        let mut updated = history_for_remove.borrow().clone();
+        updated.retain(|entry| entry.filename != filename_for_remove);
+        match save_history(&updated) {
+            Ok(()) => {
+                *history_for_remove.borrow_mut() = updated;
+                if let (Some(list), Some(row)) = (list_for_remove.upgrade(), row_for_remove.upgrade()) {
+                    list.remove(&row);
+                }
+            }
+            Err(error) => show_history_error(&error),
         }
     });
     row.add_css_class("download-finished");
@@ -383,17 +414,21 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
             if response != gtk::ResponseType::Yes {
                 return;
             }
-            history_for_response.borrow_mut().clear();
-            save_history(&history_for_response.borrow());
-            if let Some(list) = list_for_response.upgrade() {
-                let mut child = list.first_child();
-                while let Some(widget) = child {
-                    let next = widget.next_sibling();
-                    if widget.has_css_class("download-history-row") {
-                        list.remove(&widget);
+            match save_history(&[]) {
+                Ok(()) => {
+                    history_for_response.borrow_mut().clear();
+                    if let Some(list) = list_for_response.upgrade() {
+                        let mut child = list.first_child();
+                        while let Some(widget) = child {
+                            let next = widget.next_sibling();
+                            if widget.has_css_class("download-history-row") {
+                                list.remove(&widget);
+                            }
+                            child = next;
+                        }
                     }
-                    child = next;
                 }
+                Err(error) => show_history_error(&error),
             }
         });
         dialog.present();
