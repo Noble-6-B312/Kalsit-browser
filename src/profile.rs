@@ -87,6 +87,14 @@ fn path_as_utf8(path: &Path) -> Result<&str, String> {
     })
 }
 
+
+/// Prepare the private directory used for download history.
+pub fn download_history_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir().join("rhovian-browser");
+    prepare_directory(&directory)?;
+    Ok(directory.join("download-history.json"))
+}
+
 /// Prepare the private directory used for verified local threat-feed snapshots.
 pub fn threat_cache_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let directory = glib::user_data_dir()
