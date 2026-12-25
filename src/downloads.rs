@@ -152,13 +152,15 @@ fn remember_download(
     records: &Rc<RefCell<Vec<DownloadRecord>>>,
     filename: String,
     bytes: u64,
-) {
+) -> Result<(), String> {
     let filename = safe_filename(&filename);
-    let mut records = records.borrow_mut();
-    records.retain(|record| record.filename != filename);
-    records.insert(0, DownloadRecord { filename, bytes });
-    records.truncate(MAX_HISTORY);
-    let _ = save_history(&records);
+    let mut updated = records.borrow().clone();
+    updated.retain(|record| record.filename != filename);
+    updated.insert(0, DownloadRecord { filename, bytes });
+    updated.truncate(MAX_HISTORY);
+    save_history(&updated)?;
+    *records.borrow_mut() = updated;
+    Ok(())
 }
 
 fn show_history_error(error: &str) {
@@ -608,11 +610,13 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                 }
                 if let Some(path) = destination.as_ref().filter(|path| is_regular_file(path)) {
                     if let Some(filename) = path.file_name().and_then(|name| name.to_str()) {
-                        remember_download(
+                        if let Err(error) = remember_download(
                             &history_for_finish,
                             filename.to_string(),
                             download.received_data_length(),
-                        );
+                        ) {
+                            show_history_error(&error);
+                        }
                         if let Some(name) = name_for_finish.upgrade() {
                             name.set_text(&format!("{filename} — Completada"));
                         }
