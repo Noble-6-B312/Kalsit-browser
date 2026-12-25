@@ -84,7 +84,11 @@ pub fn save(document: &PermissionDocument, destination: &Path) -> Result<(), Str
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
             return Err("Se rechazó el destino de permisos porque no es un archivo regular".to_string());
         }
-        Ok(_) => {}
+        Ok(_) => {
+            // Do not silently replace data that this version cannot read.
+            // A future explicit recovery/reset flow may offer that operation.
+            load(destination)?;
+        }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(format!("No se pudo inspeccionar el destino de permisos: {error}")),
     }
@@ -189,10 +193,11 @@ mod tests {
     fn rejects_corrupt_and_unknown_field_documents_without_overwriting() {
         let directory = temporary_directory();
         let path = directory.join("permissions.json");
-        fs::write(&path, br#"{ "schema_version": 1, "entries": [], "unexpected": true }"#)
-            .expect("corrupt document written");
+        let corrupt = br#"{ "schema_version": 1, "entries": [], "unexpected": true }"#;
+        fs::write(&path, corrupt).expect("corrupt document written");
         assert!(load(&path).is_err());
-        assert!(save(&PermissionDocument::default(), &path).is_ok());
+        assert!(save(&PermissionDocument::default(), &path).is_err());
+        assert_eq!(fs::read(&path).expect("corrupt file remains"), corrupt);
         fs::remove_dir_all(directory).expect("directory removed");
     }
 
