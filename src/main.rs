@@ -1168,7 +1168,8 @@ fn main() -> gtk::glib::ExitCode {
 
         let style = gtk::CssProvider::new();
         style.load_from_data(
-            ".kalsit-toolbar { padding: 8px 12px; border-top: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.96); }\
+            "tabbar.inline { padding: 4px 8px; border-bottom: 1px solid alpha(@theme_fg_color, 0.12); }\\
+             .kalsit-toolbar { padding: 8px 12px; border-top: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.96); }\
              .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 36px; min-width: 36px; border-radius: 10px; padding-left: 9px; padding-right: 9px; }\
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
              .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
