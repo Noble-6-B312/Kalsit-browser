@@ -1,6 +1,6 @@
 # Diseño del gestor de permisos
 
-Estado: modelo puro y almacenamiento local implementados; integración WebKit e interfaz pendientes. No representa permisos persistentes activos ni autorizaciones efectivas.
+Estado: modelo puro, almacenamiento local y respuesta a consultas `query-permission-state` implementados; interfaz, precarga especial de notificaciones y autorización efectiva persistente pendientes. No representa un gestor de permisos completo.
 
 ## Objetivo
 
@@ -66,17 +66,17 @@ Caldris crea una `NetworkSession` persistente compartida entre pestañas. Desde 
 - **Brave**: ofrece controles generales y controles por sitio desde la interfaz de información del sitio.
 - **Caldris**: adopta la separación entre origen/capacidad/decisión y el alcance temporal, pero no copia el almacenamiento interno ni la implementación de otro navegador.
 
-El módulo `src/permissions.rs` implementa el modelo independiente de WebKit: origen exacto normalizado, capacidades explícitas, decisiones persistentes, precedencia de decisiones temporales por pestaña y validación del documento versionado. No realiza I/O y todavía no se conecta a `permission-request` ni a `query-permission-state`. El mapeo de nombres para consultas se limita a los descriptores conocidos `camera`, `microphone`, `geolocation`, `notifications` y `clipboard-read`; nombres no reconocidos permanecen fuera del modelo. Fullscreen y pointer lock siguen siendo eventos de solicitud, no se presumen descriptores consultables.
+El módulo `src/permissions.rs` implementa el modelo independiente de WebKit: origen exacto normalizado, capacidades explícitas, decisiones persistentes, precedencia de decisiones temporales por pestaña y validación del documento versionado. `src/permission_store.rs` aporta el gestor y almacenamiento transaccional. Desde el commit `64ab2f0`, cada `WebView` conecta `query-permission-state` a ese gestor: el callback usa el `SecurityOrigin` de la consulta, solo resuelve descriptores reconocidos y deja el resto en el `Prompt` predeterminado. Al cerrar una pestaña limpia sus decisiones temporales. El gestor se carga antes de crear la primera vista; un documento corrupto o una ruta insegura impiden iniciar el navegador, en lugar de sustituir la política por una vacía. Esta integración no crea ni revoca decisiones desde la UI y no concede por sí misma acceso efectivo a cámara, micrófono u otros recursos. El mapeo de nombres para consultas se limita a los descriptores conocidos `camera`, `microphone`, `geolocation`, `notifications` y `clipboard-read`; nombres no reconocidos permanecen fuera del modelo. Fullscreen y pointer lock siguen siendo eventos de solicitud, no se presumen descriptores consultables.
 
 ## Fases previstas
 
 1. **Contexto explícito (implementado, pendiente de prueba local)**: conservar un único `WebContext::default()` en `BrowserController`, asignarlo explícitamente a las vistas normales y mantener `related_view(source)` para ventanas emergentes. La `NetworkSession` persistente permanece sin cambios.
 2. **Modelo puro y pruebas (implementado, pendiente de ejecutar)**: `src/permissions.rs` define origen canónico, capacidades admitidas, decisiones y precedencia temporal/persistente. Incluye pruebas para puertos, esquemas, IDN, subdominios, duplicados, versiones y capacidades desconocidas.
 3. **Persistencia y gestor transaccional (implementados, pendientes de prueba local)**: `src/permission_store.rs` guarda el documento versionado en el directorio privado de datos de Caldris y expone `PermissionManager`: carga la política, mantiene las decisiones temporales en memoria y solo publica una decisión persistente después de que el guardado termina correctamente. Limita el archivo a 256 KiB, rechaza enlaces simbólicos y archivos no regulares, valida el esquema y los campos, y reemplaza mediante temporal en el mismo directorio, `fsync` y `rename`. Los archivos nuevos se restringen a `0600` y el directorio a `0700` en Unix. Si la lectura falla o el documento está corrupto, devuelve un error; no lo sobrescribe automáticamente. No guardar decisiones de capacidades cuyo origen no sea fiable.
-4. **Consultas de estado**: integrar `query-permission-state` usando el origen que entrega WebKit y responder según el modelo.
+4. **Consultas de estado (integradas, pendientes de prueba local)**: `query-permission-state` usa el origen que entrega WebKit y responde según el modelo; los nombres desconocidos permanecen en `Prompt`.
 5. **Notificaciones**: aplicar decisiones durante `initialize-notification-permissions`, teniendo en cuenta procesos web existentes y nuevos.
 6. **Solicitudes efectivas y revocación**: conectar solo los tipos cuya atribución de origen sea demostrablemente correcta; conservar `Ask` para el resto.
-7. **Interfaz**: panel de permisos del sitio, lista global de permisos guardados, revocación, y limpieza automática de decisiones temporales al cerrar pestaña.
+7. **Interfaz**: panel de permisos del sitio, lista global de permisos guardados y revocación. La limpieza de decisiones temporales al cerrar pestaña ya está conectada.
 
 No se debe presentar el gestor como completo hasta comprobar los flujos con procesos web nuevos y existentes en Debian 13.
 
