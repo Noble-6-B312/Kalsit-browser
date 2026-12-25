@@ -451,6 +451,8 @@ pub fn attach(
     let indicator_for_start = indicator.clone();
     let label_for_start = label.clone();
     let popover_for_start = popover.clone();
+    let indicator_for_finish = indicator.clone();
+    let label_for_finish = label.clone();
     let loaded_history = load_history();
     if let Err(error) = &loaded_history {
         show_history_error(error);
@@ -668,8 +670,8 @@ pub fn attach(
         let row_for_finish = row.downgrade();
         let list_for_finish = weak_list.clone();
         let active_for_finish = Rc::clone(&active);
-        let indicator_for_finish = indicator.clone();
-        let label_for_finish = label.clone();
+        let indicator_for_finish = indicator_for_finish.clone();
+        let label_for_finish = label_for_finish.clone();
         let history_for_finish = Rc::clone(&history);
         download.connect_finished(move |download| {
             active_for_finish.borrow_mut().remove(&id);
