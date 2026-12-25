@@ -85,7 +85,7 @@ pub fn load(path: &Path) -> Result<PermissionDocument, String> {
         Ok(_) => {}
     }
 
-    let mut file = File::open(path)
+    let file = File::open(path)
         .map_err(|error| format!("No se pudo abrir el archivo de permisos: {error}"))?;
     let opened_metadata = file.metadata()
         .map_err(|error| format!("No se pudo verificar el archivo de permisos: {error}"))?;
