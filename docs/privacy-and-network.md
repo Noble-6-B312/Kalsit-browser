@@ -25,6 +25,12 @@ Cuando el usuario abre una página, WebKitGTK realiza las solicitudes necesarias
 - Caldris no convierte esas solicitudes en telemetría propia ni las envía a un servidor central de Caldris.
 - La privacidad frente al propio sitio depende también de sus prácticas, de las cookies y del contenido de terceros.
 
+### 2. Política local de cookies y rastreo
+
+La sesión WebKit normal activa ITP explícitamente y desactiva el almacenamiento persistente de credenciales de autenticación HTTP. ITP mantiene estadísticas locales del comportamiento de carga de recursos para aplicar la prevención de rastreo; no añade una conexión a un servicio de Caldris ni transmite por sí mismo un historial de navegación a un proveedor remoto. Las cookies no efímeras no se guardan entre sesiones porque Caldris no configura almacenamiento persistente de cookies.
+
+ITP puede afectar integraciones incrustadas y servicios que dependen de cookies de terceros. La configuración está en el código, pero queda pendiente validarla con sitios reales en Debian 13 antes de declarar estable su compatibilidad.
+
 ### 2. Consultas del buscador
 
 La barra de direcciones usa DuckDuckGo por defecto. El código también ofrece Google y Bing y permite guardar una plantilla HTTPS de búsqueda.
