@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use webkit6::gtk;
 use webkit6::prelude::*;
@@ -10,27 +9,19 @@ struct TabWidgets {
     title: gtk::Label,
 }
 
-/// A visual tab strip kept separate from GtkNotebook's page container.
-/// The notebook remains the source of truth for page order and selection.
+/// Visual tab strip. GtkNotebook remains responsible for page ownership,
+/// ordering and selection; this widget only represents each tab.
 pub struct TabStrip {
     container: gtk::Box,
     tabs: HashMap<u32, TabWidgets>,
 }
 
 impl TabStrip {
-    pub fn new(
-        on_select: Rc<dyn Fn(u32)>,
-        on_close: Rc<dyn Fn(u32)>,
-    ) -> Self {
+    pub fn new() -> Self {
         let container = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         container.add_css_class("kalsit-tab-strip");
         container.set_hexpand(true);
-
-        let _ = (on_select, on_close);
-        Self {
-            container,
-            tabs: HashMap::new(),
-        }
+        Self { container, tabs: HashMap::new() }
     }
 
     pub fn widget(&self) -> &gtk::Box {
@@ -41,14 +32,16 @@ impl TabStrip {
         &mut self,
         id: u32,
         title: &str,
-        on_select: Rc<dyn Fn(u32)>,
-        on_close: Rc<dyn Fn(u32)>,
+        capture_indicator: &gtk::Label,
+        stop_capture: &gtk::Button,
+        on_select: impl Fn() + 'static,
+        on_close: impl Fn() + 'static,
     ) {
         if self.tabs.contains_key(&id) {
             return;
         }
 
-        let item = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        let item = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         item.add_css_class("kalsit-tab");
 
         let tab_button = gtk::Button::new();
@@ -60,25 +53,21 @@ impl TabStrip {
         label.set_max_width_chars(24);
         label.set_xalign(0.0);
         tab_button.set_child(Some(&label));
-
-        let select = Rc::clone(&on_select);
-        tab_button.connect_clicked(move |_| select(id));
+        tab_button.connect_clicked(move |_| on_select());
 
         let close_button = gtk::Button::with_label("×");
         close_button.add_css_class("flat");
         close_button.add_css_class("kalsit-tab-close");
         close_button.set_tooltip_text(Some("Cerrar pestaña"));
-        close_button.connect_clicked(move |_| on_close(id));
+        close_button.connect_clicked(move |_| on_close());
 
         item.append(&tab_button);
+        item.append(capture_indicator);
+        item.append(stop_capture);
         item.append(&close_button);
         self.container.append(&item);
 
-        self.tabs.insert(id, TabWidgets {
-            item,
-            tab_button,
-            title: label,
-        });
+        self.tabs.insert(id, TabWidgets { item, tab_button, title: label });
     }
 
     pub fn set_title(&self, id: u32, title: &str) {
@@ -91,10 +80,10 @@ impl TabStrip {
         for (id, tab) in &self.tabs {
             if *id == active_id {
                 tab.item.add_css_class("selected");
-                tab.tab_button.add_css_class("suggested-action");
+                tab.tab_button.add_css_class("selected");
             } else {
                 tab.item.remove_css_class("selected");
-                tab.tab_button.remove_css_class("suggested-action");
+                tab.tab_button.remove_css_class("selected");
             }
         }
     }
