@@ -437,11 +437,20 @@ fn absolute_download_destination(directory: &Path, suggested: &str) -> Result<Pa
 ///
 /// The manager retains active WebKit Download objects independently of their
 /// originating WebViews. Closing a tab therefore does not cancel its transfer.
-pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
+pub fn attach(
+    session: &webkit6::NetworkSession,
+    list: &gtk::Box,
+    indicator: &gtk::Spinner,
+    label: &gtk::Label,
+    popover: &gtk::Popover,
+) {
     let active: Rc<std::cell::RefCell<HashMap<u64, webkit6::Download>>> =
         Rc::new(std::cell::RefCell::new(HashMap::new()));
     let next_id = Rc::new(Cell::new(1_u64));
     let weak_list = list.downgrade();
+    let indicator_for_start = indicator.clone();
+    let label_for_start = label.clone();
+    let popover_for_start = popover.clone();
     let loaded_history = load_history();
     if let Err(error) = &loaded_history {
         show_history_error(error);
@@ -489,9 +498,15 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
     list.prepend(&clear_history);
 
     session.connect_download_started(move |_session, download| {
+        let was_idle = active.borrow().is_empty();
         let id = next_id.get();
         next_id.set(id.saturating_add(1));
         active.borrow_mut().insert(id, download.clone());
+        if was_idle {
+            indicator_for_start.start();
+            label_for_start.set_text("Descargando");
+            popover_for_start.popup();
+        }
 
         let row = gtk::Box::new(gtk::Orientation::Vertical, 4);
         row.set_margin_top(6);
@@ -653,9 +668,15 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         let row_for_finish = row.downgrade();
         let list_for_finish = weak_list.clone();
         let active_for_finish = Rc::clone(&active);
+        let indicator_for_finish = indicator.clone();
+        let label_for_finish = label.clone();
         let history_for_finish = Rc::clone(&history);
         download.connect_finished(move |download| {
             active_for_finish.borrow_mut().remove(&id);
+            if active_for_finish.borrow().is_empty() {
+                indicator_for_finish.stop();
+                label_for_finish.set_text("Descargas");
+            }
             if !failed.get() {
                 // WebKitDownload::destination() returns the filesystem path
                 // configured by set_destination(), not a file:// URI.
