@@ -11,6 +11,10 @@ Referencias comparadas:
 - Brave: usa Safe Browsing para sitios y descargas. Su documentación explica que en escritorio usa un proxy para evitar compartir la IP directamente con Google y que su comprobación de reputación de descargas evita enviar nombre y URLs, a cambio de una detección de archivos maliciosos menos completa que Chrome/Firefox.
 - Chromium: documenta el aislamiento de procesos y el sandbox como defensas en profundidad; Safe Browsing es una capa adicional, no sustituto del aislamiento.
 
+## Privacidad y conexiones de red
+
+El inventario de conexiones iniciadas por la aplicación, las consultas al buscador, la actualización de PhishDestroy y el compromiso de no incluir telemetría propia están documentados en [privacy-and-network.md](privacy-and-network.md). Este inventario distingue las conexiones necesarias para cargar sitios de las conexiones de mantenimiento del navegador y aclara los límites de lo que se ha auditado.
+
 ## Decisiones para Caldris
 
 ### 1. Aislamiento y motor
