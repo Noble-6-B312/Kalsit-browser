@@ -1,6 +1,6 @@
 # Integración de consultas de permisos WebKit
 
-Estado: señal conectada a cada vista y al gestor local; la precarga especial de notificaciones y la autorización efectiva siguen pendientes. No implica que la UI permita guardar nuevas decisiones.
+Estado: consultas de estado conectadas a cada vista y precarga de decisiones persistentes de notificaciones conectada al `WebContext`; la UI y la autorización efectiva persistente siguen pendientes. No implica que la UI permita guardar nuevas decisiones.
 
 ## API Rust confirmada
 
@@ -11,6 +11,7 @@ En `webkit6 0.6.1` existen los siguientes elementos públicos:
 - `PermissionStateQuery::security_origin()`: devuelve `Option<SecurityOrigin>`.
 - `PermissionStateQuery::finish(PermissionState)`: completa la consulta.
 - `SecurityOrigin::to_str()`: representación del origen; también expone `protocol()`, `host()` y `port()`.
+- `SecurityOrigin::for_uri()`: construye el objeto que WebKit necesita para precargar permisos de notificaciones desde un origen ya validado.
 - `PermissionState`: variantes `Granted`, `Denied` y `Prompt` (enum no exhaustivo).
 
 La señal está disponible desde WebKit 2.40, por lo que forma parte de la API de WebKitGTK 6.0 y de la versión 2.54.x usada como objetivo de Debian 13.
@@ -36,22 +37,22 @@ Esta conexión solo responde a consultas de estado. No guarda nuevas decisiones,
 
 ## Notificaciones: camino separado
 
-Las notificaciones requieren además `WebContext::connect_initialize_notification_permissions` y `WebContext::initialize_notification_permissions`.
+Las notificaciones requieren además `WebContext::connect_initialize_notification_permissions` y `WebContext::initialize_notification_permissions`. Esta conexión ya está instalada sobre el `WebContext` compartido después de abrir y validar el `PermissionManager`, y antes de crear la primera pestaña.
 
-La señal se emite antes de crear un nuevo proceso web. En ese momento, la aplicación debe construir las listas de `SecurityOrigin` permitidos y denegados a partir de las decisiones persistentes validadas y pasarlas a `initialize_notification_permissions()`.
+En cada señal, Caldris lee el documento persistido y construye las listas de `SecurityOrigin` permitidos y denegados usando `SecurityOrigin::for_uri()`. Solo incorpora entradas `Notifications` con decisión persistente `Allow` o `Deny`; las decisiones temporales por pestaña no se incluyen porque la API de WebKit aplica la precarga al proceso web, no a una pestaña individual. La lista se pasa a `initialize_notification_permissions()` incluso cuando está vacía, para mantener sincronizado el estado inicial del proceso.
 
 Esta precarga tiene dos consecuencias importantes:
 
 - Para los orígenes incluidos en las listas, WebKit no emitirá después `NotificationPermissionRequest`.
 - Solo afecta a procesos web que todavía no se han creado; no revoca ni reconfigura retroactivamente procesos existentes.
 
-Por tanto, la integración debe conservar un único `WebContext` compartido, consultar la política actual dentro de la señal de inicialización y no simular revocación inmediata. Guardar o cambiar una decisión de notificaciones deberá esperar al siguiente proceso web para tener efecto garantizado.
+Por tanto, la integración debe conservar un único `WebContext` compartido, consultar la política actual dentro de la señal de inicialización y no simular revocación inmediata. Guardar o cambiar una decisión de notificaciones deberá esperar al siguiente proceso web para tener efecto garantizado. Los procesos ya existentes no se reconfiguran retroactivamente. `notifications` sigue excluido de `Capability::from_webkit_name`: no se debe reflejar una decisión temporal en una consulta de estado cuando la precarga efectiva solo conoce las decisiones persistentes.
 
 ## Orden de implementación
 
 1. ~~Conectar las consultas de estado con el gestor local compartido.~~ Hecho en `src/main.rs`; pendiente de compilación y pruebas locales.
 2. Añadir pruebas de la conversión entre `Decision` y `PermissionState`, así como del rechazo de origen ausente/no canónico.
-3. Conectar la precarga de notificaciones en el `WebContext` compartido.
+3. ~~Conectar la precarga de notificaciones en el `WebContext` compartido.~~ Hecho en `src/main.rs`; pendiente de compilación y prueba con procesos web nuevos.
 4. Diseñar cómo las decisiones nuevas se reflejan en procesos web ya existentes, sin afirmar que la precarga los revoca.
 5. Mantener `permission-request` en modo conservador hasta que el origen iniciador de cada subtipo pueda atribuirse con fiabilidad.
 
