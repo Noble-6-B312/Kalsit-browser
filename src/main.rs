@@ -717,6 +717,7 @@ fn append_tab(notebook: &gtk::Notebook, tab_strip: &Rc<RefCell<TabStrip>>, tabs:
     let weak_notebook = notebook.downgrade();
     let weak_page = page.downgrade();
     let weak_tabs = Rc::downgrade(tabs);
+    let weak_tab_strip = Rc::downgrade(tab_strip);
     let session_for_web_close = session.clone();
     let web_context_for_web_close = web_context.clone();
     let permission_manager_for_web_close = Rc::clone(permission_manager);
@@ -726,8 +727,8 @@ fn append_tab(notebook: &gtk::Notebook, tab_strip: &Rc<RefCell<TabStrip>>, tabs:
     let history_list_for_web_close = history_list.downgrade();
     let history_for_web_close = history.cloned();
     web_view.connect_close(move |_| {
-        if let (Some(notebook), Some(page), Some(tabs)) =
-            (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
+        if let (Some(notebook), Some(page), Some(tabs), Some(tab_strip)) =
+            (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade(), weak_tab_strip.upgrade()) {
             if let (Some(history_list), Some(history)) =
                 (history_list_for_web_close.upgrade(), history_for_web_close.as_ref()) {
                 close_tab(&notebook, &tab_strip, &page, &tabs, &session_for_web_close, &web_context_for_web_close, &permission_manager_for_web_close,
