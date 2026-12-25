@@ -266,7 +266,7 @@ fn attach_permission_policy(web_view: &webkit6::WebView) {
             .buttons(gtk::ButtonsType::YesNo)
             .text("Solicitud de permiso")
             .secondary_text(format!(
-                "Pestaña: {tab_origin}. Permiso solicitado: {permission}. WebKit no proporciona a esta solicitud un origen fiable del frame que la inició; si la página contiene contenido incrustado, la petición podría proceder de ese contenido. Permite solo si confías en la página y esperabas esta función."
+                "Pestaña: {tab_origin}. Permiso solicitado: {permission}. Esta respuesta solo resuelve la solicitud actual; todavía no se guarda como preferencia permanente ni temporal. WebKit no proporciona a esta solicitud un origen fiable del frame que la inició; si la página contiene contenido incrustado, la petición podría proceder de ese contenido. Permite solo si confías en la página y esperabas esta función."
             ))
             .modal(true)
             .build();
