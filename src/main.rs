@@ -1035,6 +1035,7 @@ fn main() -> gtk::glib::ExitCode {
         notebook.set_scrollable(true);
         notebook.set_show_tabs(false);
         let tab_strip = Rc::new(RefCell::new(TabStrip::new()));
+        tab_strip.borrow().set_new_tab_button(&new_tab);
         notebook.add_css_class("kalsit-notebook");
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
 
@@ -1078,7 +1079,6 @@ fn main() -> gtk::glib::ExitCode {
             );
         }
         toolbar.append(&search_menu_button);
-        toolbar.append(&new_tab);
 
         let tabs_for_address = Rc::clone(&tabs);
         let active_for_address = Rc::clone(&active_id);
