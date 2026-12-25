@@ -908,9 +908,14 @@ fn main() -> gtk::glib::ExitCode {
         status.set_margin_start(8);
         status.set_margin_end(8);
 
-        let notebook = gtk::Notebook::new();
-        notebook.set_scrollable(true);
-        notebook.add_css_class("kalsit-notebook");
+        let tab_view = adw::TabView::new();
+        tab_view.set_hexpand(true);
+        tab_view.set_vexpand(true);
+        let tab_bar = adw::TabBar::new();
+        tab_bar.set_view(&tab_view);
+        tab_bar.set_autohide(false);
+        tab_bar.add_css_class("inline");
+        tab_bar.set_end_action_widget(Some(&new_tab));
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
 
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -953,7 +958,6 @@ fn main() -> gtk::glib::ExitCode {
             );
         }
         toolbar.append(&search_menu_button);
-        toolbar.append(&new_tab);
 
         let tabs_for_address = Rc::clone(&tabs);
         let active_for_address = Rc::clone(&active_id);
@@ -1027,7 +1031,7 @@ fn main() -> gtk::glib::ExitCode {
             }
         });
 
-        let notebook_for_new_tab = notebook.clone();
+        let tab_view_for_new_tab = tab_view.clone();
         let tabs_for_new_tab = Rc::clone(&tabs);
         let session_for_new_tab = session.clone();
         let context_for_new_tab = web_context.clone();
@@ -1039,7 +1043,7 @@ fn main() -> gtk::glib::ExitCode {
         let history_list_for_new_tab = history_list.clone();
         new_tab.connect_clicked(move |_| {
             append_tab(
-                &notebook_for_new_tab,
+                &tab_view_for_new_tab,
                 &tabs_for_new_tab,
                 &session_for_new_tab,
                 &context_for_new_tab,
@@ -1075,8 +1079,9 @@ fn main() -> gtk::glib::ExitCode {
         });
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        root.append(&tab_bar);
         root.append(&toolbar);
-        root.append(&notebook);
+        root.append(&tab_view);
         root.append(&status);
 
         let window = gtk::ApplicationWindow::builder()
@@ -1185,7 +1190,7 @@ fn main() -> gtk::glib::ExitCode {
 
         window.present();
         *controller.borrow_mut() = Some(BrowserController {
-            window, notebook, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list,
+            window, tab_view, tab_bar, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list,
         });
         });
     }
