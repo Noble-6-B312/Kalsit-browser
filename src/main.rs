@@ -1100,10 +1100,17 @@ fn main() -> gtk::glib::ExitCode {
         });
         let tabs_for_home = Rc::clone(&tabs);
         let active_for_home = Rc::clone(&active_id);
+        let controls_for_home = controls.clone();
         home.connect_clicked(move |_| {
             if let Some(tab) = tabs_for_home.borrow().get(&active_for_home.get()) {
                 tab.web_view.stop_loading();
                 tab.stack.set_visible_child_name("start");
+                refresh_active(
+                    active_for_home.get(),
+                    &Rc::downgrade(&tabs_for_home),
+                    &active_for_home,
+                    &controls_for_home,
+                );
             }
         });
 
