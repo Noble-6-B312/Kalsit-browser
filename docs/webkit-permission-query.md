@@ -1,6 +1,6 @@
 # Integración de consultas de permisos WebKit
 
-Estado: investigación de API completada; la señal todavía no está conectada al navegador. Este documento no implica que los permisos persistentes estén activos.
+Estado: señal conectada a cada vista y al gestor local; la precarga especial de notificaciones y la autorización efectiva siguen pendientes. No implica que la UI permita guardar nuevas decisiones.
 
 ## API Rust confirmada
 
@@ -21,10 +21,18 @@ La señal está disponible desde WebKit 2.40, por lo que forma parte de la API d
 2. Si falta el nombre, el origen o el descriptor no está en la lista explícita de capacidades, no se debe inventar una equivalencia. Se deja que WebKit aplique el comportamiento predeterminado `Prompt`.
 3. Para una consulta reconocida, se convierte el origen proporcionado por WebKit a `OriginKey` mediante la validación canónica ya existente. No se usa `WebView::uri()` como sustituto del origen de la consulta.
 4. `Ask` se traduce a `PermissionState::Prompt`, nunca a `Granted`.
-5. `Allow` y `Deny` reflejan exclusivamente una decisión explícita que ya fue guardada correctamente. Una decisión temporal puede afectar la consulta de la pestaña correspondiente una vez que la integración pueda asociar de forma segura el identificador de pestaña.
+5. `Allow` y `Deny` reflejan exclusivamente una decisión explícita que ya fue guardada correctamente. La integración actual asocia la consulta a la pestaña que contiene el `WebView`; el gestor conserva el alcance temporal por ID de pestaña, aunque todavía no hay UI para crear esas decisiones.
 6. La consulta de estado no concede por sí misma el acceso al dispositivo o capacidad. La autorización efectiva sigue dependiendo del flujo `permission-request` y de las limitaciones de atribución de origen documentadas en `permission-manager-design.md`.
 
 WebKit indica que una consulta no atendida termina en `Prompt`. El callback puede finalizarla sincrónicamente con `finish()`; la API también permite retener la consulta para una respuesta asíncrona, pero Caldris no necesita esa complejidad para leer una política local en memoria.
+
+## Integración actual
+
+Cada `WebView` conecta `query-permission-state` al mismo `PermissionManager` compartido. El callback solo responde a los cinco nombres reconocidos por `Capability::from_webkit_name` y a un `SecurityOrigin` que pueda normalizarse como origen HTTP(S) válido. Los casos ausentes, desconocidos o inválidos devuelven `false`, dejando que WebKit aplique `Prompt`. Para los casos reconocidos, `Ask` se convierte en `Prompt`, `Allow` en `Granted` y `Deny` en `Denied`.
+
+El gestor se abre antes de crear la primera pestaña. Si la ruta no puede prepararse o el documento existente no supera la validación, Caldris muestra un error y no arranca con una política vacía; el archivo existente no se sustituye. Al cerrar una pestaña se limpian sus decisiones temporales.
+
+Esta conexión solo responde a consultas de estado. No guarda nuevas decisiones, no concede por sí misma permisos a dispositivos y no cambia el diálogo genérico `permission-request`. La interfaz para crear/revocar decisiones y la coordinación especial de notificaciones siguen pendientes.
 
 ## Notificaciones: camino separado
 
@@ -41,7 +49,7 @@ Por tanto, la integración debe conservar un único `WebContext` compartido, con
 
 ## Orden de implementación
 
-1. Conectar las consultas de estado con el gestor local compartido. Resolver solo capacidades y orígenes reconocidos; dejar el resto en `Prompt`.
+1. ~~Conectar las consultas de estado con el gestor local compartido.~~ Hecho en `src/main.rs`; pendiente de compilación y pruebas locales.
 2. Añadir pruebas de la conversión entre `Decision` y `PermissionState`, así como del rechazo de origen ausente/no canónico.
 3. Conectar la precarga de notificaciones en el `WebContext` compartido.
 4. Diseñar cómo las decisiones nuevas se reflejan en procesos web ya existentes, sin afirmar que la precarga los revoca.
