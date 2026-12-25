@@ -205,7 +205,7 @@ El diseño detallado, las fases y las limitaciones de atribución están en [per
 
 - El perfil persistente vive en rutas XDG y en Unix sus directorios se restringen a 0700.
 - Antes de ajustar permisos, la aplicación inspecciona el componente final de cada directorio de perfil con `symlink_metadata` y rechaza enlaces simbólicos o rutas que no sean directorios. Esto evita seguir un enlace simbólico final preexistente y cambiar accidentalmente los permisos de su destino. No elimina todas las carreras TOCTOU ni valida cada componente padre; el directorio XDG debe seguir siendo controlado por el usuario.
-- El historial de descargas guarda solo nombre y tamaño; no URL ni ruta absoluta. El JSON se restringe a 0600.
+- El historial de descargas guarda solo nombre y tamaño; no URL ni ruta absoluta. Su lectura rechaza enlaces simbólicos, archivos no regulares y documentos mayores de 64 KiB. La escritura usa un temporal exclusivo, permisos Unix `0600`, sincronización y reemplazo atómico; un historial existente malformado no se sobrescribe automáticamente.
 - El historial de navegación actual es temporal y elimina credenciales, query y fragmentos.
 - No introducir sincronización, cuenta obligatoria ni telemetría propia.
 
