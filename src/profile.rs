@@ -88,6 +88,13 @@ fn path_as_utf8(path: &Path) -> Result<&str, String> {
 }
 
 
+/// Prepare the private directory used for browser configuration.
+pub fn settings_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_config_dir().join("rhovian-browser");
+    prepare_directory(&directory)?;
+    Ok(directory.join("settings.ini"))
+}
+
 /// Prepare the private directory used for download history.
 pub fn download_history_path() -> Result<std::path::PathBuf, String> {
     let directory = glib::user_data_dir().join("rhovian-browser");
