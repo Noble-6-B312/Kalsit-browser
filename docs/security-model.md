@@ -15,28 +15,24 @@ Referencias comparadas:
 
 El inventario de conexiones iniciadas por la aplicación, las consultas al buscador, la actualización de PhishDestroy y el compromiso de no incluir telemetría propia están documentados en [privacy-and-network.md](privacy-and-network.md). Este inventario distingue las conexiones necesarias para cargar sitios de las conexiones de mantenimiento del navegador y aclara los límites de lo que se ha auditado.
 
-## Estado real de cookies y prevención de rastreo en WebKitGTK 2.54
+## Política de cookies y prevención de rastreo en WebKitGTK 2.54
 
-La sesión persistente de Caldris se crea en `src/profile.rs` con `NetworkSession::new(data_directory, cache_directory)`. La aplicación no configura actualmente ITP, almacenamiento persistente de cookies ni almacenamiento persistente de credenciales HTTP. Es importante no deducir el comportamiento de una opción a partir de que el perfil WebKit tenga directorios persistentes: cada mecanismo tiene su propia política.
+La sesión persistente de Caldris se crea en `src/profile.rs` con directorios de datos y caché separados. La política de privacidad de esa sesión se configura explícitamente:
 
-- **ITP (Intelligent Tracking Prevention): desactivado actualmente.** La implementación de WebKit usa un valor predeterminado condicionado por plataforma: en Cocoa puede seguir la configuración del navegador, pero en otras plataformas devuelve `false`. Caldris no llama a `set_itp_enabled`, por lo que no debe afirmar que bloquea cookies de terceros. La API pública sí está disponible en WebKitGTK 2.54 y en `webkit6 0.6.1`. Al activarla, WebKit recopila estadísticas locales de carga de recursos y las usa para decidir sobre cookies de terceros y prevención de rastreo; la política de aceptación de cookies `NoThirdParty` queda subordinada a ITP. El comportamiento completo incluye restricciones de almacenamiento y posibles efectos de compatibilidad descritos por WebKit.
-- **Cookies no efímeras: no se persisten por defecto.** La documentación de `CookieManager::set_persistent_storage` dice que, si no se configura esa función, el gestor no guarda las cookies no efímeras entre sesiones. Caldris no la llama. Por tanto, la existencia de una sesión persistente no implica que los inicios de sesión basados en cookies sobrevivan al cierre del navegador.
-- **Credenciales de autenticación HTTP: persistencia habilitada por defecto en sesiones no efímeras.** WebKit documenta ese valor predeterminado para `NetworkSession`; Caldris no lo desactiva ni presenta todavía una opción propia. Esto se refiere a credenciales de autenticación HTTP gestionadas por WebKit, no equivale a un gestor de contraseñas para formularios web.
+- **ITP activado.** `NetworkSession::set_itp_enabled(true)` activa la prevención inteligente de rastreo de WebKit. WebKit recopila estadísticas locales de carga de recursos y las usa para decidir sobre cookies de terceros y otras medidas de prevención. Es una protección integrada del motor, no un bloqueador general de anuncios ni un sustituto de un filtro de solicitudes. Algunos flujos que dependen de cookies de terceros o contenido incrustado pueden comportarse de forma distinta; debe comprobarse en la alfa.
+- **Cookies no efímeras no persistidas entre sesiones.** Caldris no llama a `CookieManager::set_persistent_storage`; por tanto, las cookies normales no se guardan en un archivo para reutilizarlas al reiniciar. La persistencia de datos del perfil WebKit no implica persistencia automática de cookies.
+- **Credenciales de autenticación HTTP no persistidas.** `NetworkSession::set_persistent_credential_storage_enabled(false)` desactiva el almacenamiento persistente de credenciales HTTP que WebKit habilita por defecto en sesiones no efímeras. Esto puede requerir volver a autenticarse en servidores que usan HTTP authentication. No es un gestor de contraseñas para formularios web.
 
-**Decisiones pendientes antes de cambiar estos valores:**
+Las estadísticas de ITP permanecen en el perfil local de WebKit; esta opción no añade un proveedor remoto ni envía a Caldris un registro de navegación. Las páginas y sus recursos siguen pudiendo realizar las conexiones normales necesarias para funcionar.
 
-1. Evaluar activar ITP como valor predeterminado de privacidad, explicando que puede afectar cookies de terceros, integraciones incrustadas y algunos flujos de inicio de sesión. No describirlo como un bloqueador general de rastreadores: no reemplaza Shields ni un filtro de solicitudes.
-2. Decidir explícitamente si las cookies persistentes deben seguir desactivadas o guardarse en un archivo del perfil con controles de permisos y una futura función para borrar datos por sitio. No activar persistencia accidentalmente solo para que los inicios de sesión duren más.
-3. Evaluar desactivar la persistencia de credenciales HTTP hasta que exista una decisión visible para el usuario. No confundirla con contraseñas de formularios.
-4. Verificar los tres comportamientos en Debian 13/WebKitGTK 2.54.3 y probar sitios reales antes de declarar la política estable.
+**Validación pendiente:** estas opciones están configuradas en el código, pero todavía no se han compilado ni probado en Debian 13/WebKitGTK 2.54.3. Antes de declarar estable la política, comprobar inicio de sesión en servicios comunes, contenido incrustado que dependa de cookies de terceros, reinicio de sesión y ausencia de persistencia de credenciales HTTP.
 
 Referencias de API y comportamiento:
 - WebKitGTK 2.54, `NetworkSession::set_itp_enabled`: https://fossies.org/linux/www/webkitgtk-2.54.3.tar.xz/webkitgtk-2.54.3/Documentation/webkitgtk-6.0/method.NetworkSession.set_itp_enabled.html
 - WebKit, política de Intelligent Tracking Prevention: https://webkit.org/tracking-prevention/
 - WebKitGTK 2.54, persistencia de cookies: https://fossies.org/linux/www/webkitgtk-2.54.3.tar.xz/webkitgtk-2.54.3/Documentation/webkitgtk-6.0/method.CookieManager.set_persistent_storage.html
 - WebKitGTK 2.54, credenciales persistentes de NetworkSession: https://fossies.org/linux/www/webkitgtk-2.54.3.tar.xz/webkitgtk-2.54.3/Documentation/webkitgtk-6.0/method.NetworkSession.set_persistent_credential_storage_enabled.html
-- WebKit, valor predeterminado de ITP condicionado por plataforma en `WebsiteDataStore::defaultTrackingPreventionEnabled()`: https://github.com/WebKit/WebKit/blob/main/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStore.cpp
-- Rust `webkit6 0.6.1`, métodos ITP de `NetworkSession`: https://docs.rs/webkit6/0.6.1/webkit6/struct.NetworkSession.html
+- Rust `webkit6 0.6.1`, métodos de `NetworkSession`: https://docs.rs/webkit6/0.6.1/webkit6/struct.NetworkSession.html
 
 ## Almacenamiento local de la aplicación
 
