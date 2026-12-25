@@ -67,7 +67,7 @@ fn load_history() -> Vec<DownloadRecord> {
         let filename = safe_filename(&record.filename);
         filename == record.filename
             && downloads_directory()
-                .map(|directory| directory.join(&filename).is_file())
+                .map(|directory| is_regular_file(&directory.join(&filename)))
                 .unwrap_or(false)
     });
     records.truncate(MAX_HISTORY);
@@ -159,7 +159,7 @@ fn show_open_error(error: gtk::glib::Error) {
 }
 
 fn confirm_and_open_file(path: PathBuf) {
-    if !path.is_file() { return; }
+    if !is_regular_file(&path) { return; }
     let filename = path.file_name().and_then(|value| value.to_str()).unwrap_or("archivo descargado").to_string();
     let dialog = gtk::MessageDialog::builder()
         .message_type(gtk::MessageType::Warning)
@@ -170,7 +170,7 @@ fn confirm_and_open_file(path: PathBuf) {
         .build();
     dialog.connect_response(move |dialog, response| {
         dialog.close();
-        if response == gtk::ResponseType::Yes && path.is_file() {
+        if response == gtk::ResponseType::Yes && is_regular_file(&path) {
             let uri = gtk::gio::File::for_path(&path).uri();
             gtk::gio::AppInfo::launch_default_for_uri_async(
                 uri.as_str(),
@@ -194,7 +194,7 @@ fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
     open.add_css_class("flat");
     let filename = record.filename.clone();
     let open_filename = filename.clone();
-    open.set_sensitive(downloads_directory().is_some_and(|directory| directory.join(&filename).is_file()));
+    open.set_sensitive(downloads_directory().is_some_and(|directory| is_regular_file(&directory.join(&filename))));
     open.connect_clicked(move |_| {
         let Some(directory) = downloads_directory() else { return };
         confirm_and_open_file(directory.join(&open_filename));
@@ -203,7 +203,7 @@ fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
     folder.add_css_class("flat");
     folder.connect_clicked(move |_| {
         let Some(directory) = downloads_directory() else { return };
-        if !directory.join(&filename).is_file() { return; }
+        if !is_regular_file(&directory.join(&filename)) { return; }
         let uri = gtk::gio::File::for_path(&directory).uri();
         gtk::gio::AppInfo::launch_default_for_uri_async(
             uri.as_str(),
@@ -217,6 +217,13 @@ fn append_history_row(list: &gtk::Box, record: &DownloadRecord) {
     row.append(&open);
     row.append(&folder);
     list.append(&row);
+}
+
+/// Treat downloaded files as regular directory entries; do not follow symlinks. 
+fn is_regular_file(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|metadata| metadata.file_type().is_file())
+        .unwrap_or(false)
 }
 
 fn downloads_directory() -> Option<PathBuf> {
@@ -488,7 +495,7 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                 let destination = download.destination()
                     .and_then(|value| gtk::gio::File::for_uri(value.as_str()).path());
                 if let Some(path) = destination.as_ref() {
-                    if path.is_file() {
+                    if is_regular_file(path) {
                         *file_for_finish.borrow_mut() = Some(path.clone());
                         if let Some(button) = open_file_for_finish.upgrade() {
                             button.set_sensitive(true);
@@ -501,7 +508,7 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
                         }
                     }
                 }
-                if let Some(path) = destination.as_ref().filter(|path| path.is_file()) {
+                if let Some(path) = destination.as_ref().filter(|path| is_regular_file(path)) {
                     if let Some(filename) = path.file_name().and_then(|name| name.to_str()) {
                         remember_download(
                             &history_for_finish,
