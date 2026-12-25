@@ -539,9 +539,18 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
             };
 
             let destination = available_destination(&directory, suggested);
-            let file_uri = gtk::gio::File::for_path(&destination).uri();
+            let Some(destination_path) = destination.to_str() else {
+                failed_for_destination.set(true);
+                if let Some(name) = name_for_destination.upgrade() {
+                    name.set_text("La ruta de descarga no es válida para WebKit");
+                }
+                download.cancel();
+                return true;
+            };
+            // WebKitDownload::set_destination expects an absolute filesystem
+            // path, not a file:// URI.
             download.set_allow_overwrite(false);
-            download.set_destination(file_uri.as_str());
+            download.set_destination(destination_path);
             if let Some(name) = name_for_destination.upgrade() {
                 name.set_text(
                     destination.file_name()
