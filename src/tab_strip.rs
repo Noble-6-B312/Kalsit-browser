@@ -13,6 +13,7 @@ struct TabWidgets {
 /// ordering and selection; this widget only represents each tab.
 pub struct TabStrip {
     container: gtk::Box,
+    scroller: gtk::ScrolledWindow,
     tabs: HashMap<u32, TabWidgets>,
 }
 
@@ -21,11 +22,15 @@ impl TabStrip {
         let container = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         container.add_css_class("kalsit-tab-strip");
         container.set_hexpand(true);
-        Self { container, tabs: HashMap::new() }
+        let scroller = gtk::ScrolledWindow::new();
+        scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
+        scroller.set_hexpand(true);
+        scroller.set_child(Some(&container));
+        Self { container, scroller, tabs: HashMap::new() }
     }
 
-    pub fn widget(&self) -> &gtk::Box {
-        &self.container
+    pub fn widget(&self) -> &gtk::ScrolledWindow {
+        &self.scroller
     }
 
     pub fn add_tab(
