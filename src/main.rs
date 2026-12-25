@@ -930,6 +930,33 @@ fn main() -> gtk::glib::ExitCode {
                 return;
             }
         };
+        // WebKit needs notification decisions before each new web process starts.
+        // The manager has already validated the persisted document; temporary tab
+        // overrides are intentionally excluded because this API is process-scoped.
+        let manager_for_notifications = Rc::clone(&permission_manager);
+        web_context.connect_initialize_notification_permissions(move |context| {
+            let mut allowed = Vec::new();
+            let mut disallowed = Vec::new();
+            {
+                let manager = manager_for_notifications.borrow();
+                for entry in &manager.document().entries {
+                    if entry.capability != Capability::Notifications {
+                        continue;
+                    }
+                    let origin = webkit6::SecurityOrigin::for_uri(&entry.origin);
+                    match entry.decision {
+                        Decision::Allow => allowed.push(origin),
+                        Decision::Deny => disallowed.push(origin),
+                        Decision::Ask => {}
+                    }
+                }
+            }
+
+            let allowed_refs: Vec<&webkit6::SecurityOrigin> = allowed.iter().collect();
+            let disallowed_refs: Vec<&webkit6::SecurityOrigin> = disallowed.iter().collect();
+            context.initialize_notification_permissions(&allowed_refs, &disallowed_refs);
+        });
+
         let settings_result = settings::BrowserSettings::load();
         let settings_error = settings_result.as_ref().err().cloned();
         let settings = Rc::new(RefCell::new(settings_result.unwrap_or_default()));
