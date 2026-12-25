@@ -1415,7 +1415,7 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-address:focus { border-color: @accent_color; }\
              .kalsit-start { padding: 56px 24px; background: radial-gradient(ellipse at 16% 18%, alpha(@accent_bg_color, 0.34), transparent 48%), radial-gradient(ellipse at 86% 78%, alpha(@accent_color, 0.22), transparent 44%), linear-gradient(135deg, @theme_bg_color, alpha(@accent_bg_color, 0.10) 52%, @theme_base_color); }\
              .kalsit-start-title { font-size: 38px; font-weight: 700; letter-spacing: 1.4px; }\
-             .kalsit-start-search { min-height: 52px; min-width: 320px; max-width: 620px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
+             .kalsit-start-search { min-height: 52px; min-width: 320px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
              .kalsit-start-search:focus { border-color: @accent_color; }\
              .kalsit-shortcut { min-height: 48px; min-width: 142px; border-radius: 15px; padding: 0 18px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\
              .kalsit-shortcut image { -gtk-icon-size: 18px; }\
