@@ -162,7 +162,8 @@ impl fmt::Display for AddressError {
 
 impl std::error::Error for AddressError {}
 
-/// Resolve input using the initial DuckDuckGo provider.
+/// Test helper for the initial DuckDuckGo provider.
+#[cfg(test)]
 pub fn resolve_input(input: &str) -> Result<NavigationTarget, AddressError> {
     resolve_input_with_provider(input, &SearchProvider::duckduckgo())
 }
