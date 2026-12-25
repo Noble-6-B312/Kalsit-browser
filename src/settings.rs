@@ -46,7 +46,7 @@ impl BrowserSettings {
             return Err("El archivo de configuración supera 16 KiB.".to_string());
         }
 
-        let mut file = fs::File::open(path).map_err(|error| error.to_string())?;
+        let file = fs::File::open(path).map_err(|error| error.to_string())?;
         let opened_metadata = file.metadata().map_err(|error| error.to_string())?;
         if !opened_metadata.is_file() || opened_metadata.len() > MAX_SETTINGS_BYTES {
             return Err("El archivo de configuración no es regular o supera 16 KiB.".to_string());
