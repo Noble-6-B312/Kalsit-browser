@@ -197,10 +197,12 @@ fn write_and_replace(
 
     fs::rename(temporary, destination)
         .map_err(|error| format!("No se pudo instalar el documento de permisos: {error}"))?;
-    let directory = OpenOptions::new().read(true).open(parent)
-        .map_err(|error| format!("No se pudo abrir el directorio de permisos: {error}"))?;
-    directory.sync_all()
-        .map_err(|error| format!("No se pudo sincronizar el directorio de permisos: {error}"))?;
+    // The rename has already published the new document. Directory fsync is
+    // a durability enhancement, not a transactional step: reporting failure
+    // here would leave disk updated while PermissionManager keeps old memory.
+    if let Ok(directory) = OpenOptions::new().read(true).open(parent) {
+        let _ = directory.sync_all();
+    }
     Ok(())
 }
 
