@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
+use adw::prelude::*;
 use history::VisitHistory;
 use navigation::NavigationTarget;
 use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
@@ -69,7 +70,8 @@ type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
 
 struct BrowserController {
     window: gtk::ApplicationWindow,
-    notebook: gtk::Notebook,
+    tab_view: adw::TabView,
+    tab_bar: adw::TabBar,
     tabs: Tabs,
     session: webkit6::NetworkSession,
     web_context: webkit6::WebContext,
@@ -100,7 +102,7 @@ impl BrowserController {
             view
         } else {
             let (view, _) = append_tab(
-                &self.notebook, &self.tabs, &self.session, &self.web_context, &self.permission_manager,
+                &self.tab_view, &self.tabs, &self.session, &self.web_context, &self.permission_manager,
                 &self.active_id, &self.next_id, &self.controls,
                 Some(&self.history), &self.history_list, None, false,
             );
@@ -434,34 +436,12 @@ fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>
     }
 }
 
-fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
-             session: &webkit6::NetworkSession, web_context: &webkit6::WebContext,
-             permission_manager: &Rc<RefCell<PermissionManager>>,
-             active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
-             history: &Rc<RefCell<VisitHistory>>, history_list: &gtk::Box) {
-    let removed_id = tabs.borrow().iter()
-        .find_map(|(id, tab)| (tab.page == *page).then_some(*id));
-    if let Some(index) = notebook.page_num(page) { notebook.remove_page(Some(index)); }
-    if let Some(id) = removed_id {
-        permission_manager.borrow_mut().clear_tab(u64::from(id));
-        tabs.borrow_mut().remove(&id);
-    }
-
-    if notebook.n_pages() == 0 {
-        append_tab(notebook, tabs, session, web_context, permission_manager, active_id, next_id, controls, Some(history), history_list, None, false);
-    } else if let Some(index) = notebook.current_page() {
-        if let Some(current) = notebook.nth_page(Some(index)) {
-            let selected = tabs.borrow().iter()
-                .find_map(|(id, tab)| (tab.page == current).then_some(*id));
-            if let Some(id) = selected {
-                active_id.set(id);
-                refresh_active(id, &Rc::downgrade(tabs), active_id, controls);
-            }
-        }
-    }
+fn close_tab(tab_view: &adw::TabView, page: &gtk::Box) {
+    let tab_page = tab_view.page(page);
+    tab_view.close_page(&tab_page);
 }
 
-fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkSession,
+fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSession,
               web_context: &webkit6::WebContext,
               permission_manager: &Rc<RefCell<PermissionManager>>, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
               history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box,
@@ -549,12 +529,12 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         page: page.clone(), stack: stack.clone(), web_view: web_view.clone(),
         load_failure: None, process_failure: None, _session: session.clone(),
     });
-    notebook.append_page(&page, Some(&tab_label));
-    notebook.set_tab_reorderable(&page, true);
+    let tab_page = tab_view.append(&page);
+    tab_page.set_title(START_TITLE);
     if defer_presentation {
         page.set_visible(false);
     } else {
-        if let Some(index) = notebook.page_num(&page) { notebook.set_current_page(Some(index)); }
+        tab_view.set_selected_page(&tab_page);
         active_id.set(id);
     }
 
