@@ -16,6 +16,7 @@ A lightweight, privacy-focused desktop web browser for Linux, built with Rust, G
 - Página de inicio local, sin solicitudes de red al abrir la aplicación. / Local start page with no network request on application launch.
 - Barra de dirección reutilizada para búsquedas y navegación desde cualquier página. / One address bar reused for search and navigation from any page.
 - Navegación atrás/adelante, inicio, recarga y detener carga. / Back/forward navigation, home, reload, and stop loading.
+- Atajos de teclado básicos: `Ctrl+L` enfoca y selecciona la barra de direcciones, `Ctrl+T` abre una pestaña, `Ctrl+W` cierra la pestaña actual y `Ctrl+R` recarga. / Basic keyboard shortcuts: `Ctrl+L` focuses and selects the address bar, `Ctrl+T` opens a tab, `Ctrl+W` closes the current tab, and `Ctrl+R` reloads.
 - **Historial** compartido entre pestañas, limitado a las últimas 30 direcciones confirmadas durante la sesión, con opción **Borrar historial reciente**. / Shared **history** across tabs, limited to the last 30 committed session addresses, with a **Clear history** action.
 - Pestañas GTK: crear, seleccionar, cerrar, reordenar y reemplazar la última pestaña cerrada. / GTK tabs: create, select, close, reorder, and replace the final closed tab.
 - Una vista WebKit por pestaña; las pestañas normales comparten una sesión de red. / One WebKit view per tab; ordinary tabs share one network session.
