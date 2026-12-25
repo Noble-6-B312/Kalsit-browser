@@ -510,6 +510,10 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     let search = gtk::Entry::new();
     search.add_css_class("kalsit-start-search");
     search.set_placeholder_text(Some("Buscar en la web o escribir una dirección"));
+    search.set_icon_from_icon_name(
+        gtk::EntryIconPosition::Primary,
+        Some("system-search-symbolic"),
+    );
     search.set_width_chars(42);
     search.set_max_width_chars(52);
     search.set_halign(gtk::Align::Center);
@@ -525,12 +529,19 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     }
     let shortcuts = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     shortcuts.set_halign(gtk::Align::Center);
-    for (label, uri) in [
-        ("DuckDuckGo", "https://duckduckgo.com/"),
-        ("Wikipedia", "https://www.wikipedia.org/"),
-        ("YouTube", "https://www.youtube.com/"),
+    for (label, icon_name, uri) in [
+        ("DuckDuckGo", "system-search-symbolic", "https://duckduckgo.com/"),
+        ("Wikipedia", "accessories-dictionary-symbolic", "https://www.wikipedia.org/"),
+        ("YouTube", "media-playback-start-symbolic", "https://www.youtube.com/"),
     ] {
-        let shortcut = gtk::Button::with_label(label);
+        let shortcut = gtk::Button::new();
+        let shortcut_content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let shortcut_icon = gtk::Image::from_icon_name(icon_name);
+        shortcut_icon.set_pixel_size(18);
+        let shortcut_label = gtk::Label::new(Some(label));
+        shortcut_content.append(&shortcut_icon);
+        shortcut_content.append(&shortcut_label);
+        shortcut.set_child(Some(&shortcut_content));
         shortcut.add_css_class("kalsit-shortcut");
         let tabs_for_shortcut = Rc::downgrade(tabs);
         shortcut.connect_clicked(move |_| {
@@ -543,7 +554,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
         });
         shortcuts.append(&shortcut);
     }
-    let message = gtk::Label::new(Some("Tu espacio para explorar la web."));
+    let message = gtk::Label::new(Some("Un espacio tranquilo para explorar, descubrir y seguir tu camino."));
     message.add_css_class("kalsit-start-subtitle");
     message.set_justify(gtk::Justification::Center);
     start.append(&heading);
@@ -757,7 +768,10 @@ fn add_search_provider_option(
         }
 
         if let Some(button) = menu_button_for_click.upgrade() {
-            button.set_label(&provider_for_click.name);
+            let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
+            content.append(&gtk::Label::new(Some(&provider_for_click.name)));
+            button.set_child(Some(&content));
         }
         status.set_text(&format!("Buscador cambiado a {}", provider_for_click.name));
     });
@@ -927,12 +941,17 @@ fn main() -> gtk::glib::ExitCode {
         let reload = icon_button("view-refresh-symbolic", "Recargar");
         let stop = icon_button("process-stop-symbolic", "Detener");
         let history_button = gtk::MenuButton::new();
-        history_button.set_label("Historial");
+        let history_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        history_content.append(&gtk::Image::from_icon_name("document-open-recent-symbolic"));
+        history_content.append(&gtk::Label::new(Some("Historial")));
+        history_button.set_child(Some(&history_content));
+        history_button.add_css_class("kalsit-toolbar-menu");
         let downloads_button = gtk::MenuButton::new();
         let downloads_indicator = gtk::Spinner::new();
         downloads_indicator.stop();
         let downloads_label = gtk::Label::new(Some("Descargas"));
         let downloads_content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        downloads_content.append(&gtk::Image::from_icon_name("folder-download-symbolic"));
         downloads_content.append(&downloads_indicator);
         downloads_content.append(&downloads_label);
         downloads_button.set_child(Some(&downloads_content));
@@ -989,7 +1008,11 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&downloads_button);
 
         let search_menu_button = gtk::MenuButton::new();
-        search_menu_button.set_label(&settings.borrow().search_provider.name);
+        let search_provider_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        search_provider_content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
+        search_provider_content.append(&gtk::Label::new(Some(&settings.borrow().search_provider.name)));
+        search_menu_button.set_child(Some(&search_provider_content));
+        search_menu_button.add_css_class("kalsit-toolbar-menu");
         search_menu_button.set_tooltip_text(Some("Cambiar buscador"));
         let search_popover = gtk::Popover::new();
         let search_options = gtk::Box::new(gtk::Orientation::Vertical, 4);
@@ -1216,12 +1239,14 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
              .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
              .kalsit-address:focus { border-color: @accent_color; }\
-             .kalsit-start { padding: 48px 24px; background: radial-gradient(ellipse at 50% 38%, alpha(@accent_bg_color, 0.22), transparent 58%), linear-gradient(145deg, @theme_bg_color, alpha(@theme_base_color, 0.94)); }\
-             .kalsit-start-title { font-size: 36px; font-weight: 700; letter-spacing: 1px; }\
-             .kalsit-start-search { min-height: 48px; min-width: 460px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
+             .kalsit-start { padding: 56px 24px; background: radial-gradient(ellipse at 16% 18%, alpha(@accent_bg_color, 0.34), transparent 48%), radial-gradient(ellipse at 86% 78%, alpha(@accent_color, 0.22), transparent 44%), linear-gradient(135deg, @theme_bg_color, alpha(@accent_bg_color, 0.10) 52%, @theme_base_color); }\
+             .kalsit-start-title { font-size: 40px; font-weight: 750; letter-spacing: 1.4px; }\
+             .kalsit-start-search { min-height: 52px; min-width: 460px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
              .kalsit-start-search:focus { border-color: @accent_color; }\
-             .kalsit-shortcut { min-height: 38px; border-radius: 12px; padding: 0 16px; }\
-             .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.72; }\
+             .kalsit-shortcut { min-height: 48px; min-width: 142px; border-radius: 15px; padding: 0 18px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\\
+             .kalsit-shortcut image { -gtk-icon-size: 18px; }\\
+             .kalsit-shortcut:hover { background: alpha(@accent_bg_color, 0.20); border-color: alpha(@accent_color, 0.36); }\
+             .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.76; margin-top: 8px; }\
              .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }"
         );
         gtk::style_context_add_provider_for_display(
