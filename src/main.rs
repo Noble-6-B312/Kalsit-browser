@@ -539,6 +539,7 @@ fn append_tab(notebook: &gtk::Notebook, tab_strip: &Rc<RefCell<TabStrip>>, tabs:
     let close = gtk::Button::with_label("×");
     close.set_tooltip_text(Some("Cerrar pestaña"));
     close.add_css_class("flat");
+    close.add_css_class("kalsit-tab-close");
 
     tabs.borrow_mut().insert(id, TabRecord {
         page: page.clone(), stack: stack.clone(), web_view: web_view.clone(),
