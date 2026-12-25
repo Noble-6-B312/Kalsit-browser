@@ -1005,11 +1005,13 @@ fn main() -> gtk::glib::ExitCode {
         history_popover.set_child(Some(&history_list));
         history_button.set_popover(Some(&history_popover));
         let address = gtk::Entry::new();
+        address.add_css_class("kalsit-address");
         address.set_placeholder_text(Some("Buscar o escribir una dirección"));
         address.set_hexpand(true);
         let new_tab = gtk::Button::with_label("+");
         new_tab.set_tooltip_text(Some("Nueva pestaña"));
         let status = gtk::Label::new(Some("Página de inicio"));
+        status.add_css_class("kalsit-status");
         status.set_xalign(0.0);
         status.set_margin_start(8);
         status.set_margin_end(8);
@@ -1018,7 +1020,8 @@ fn main() -> gtk::glib::ExitCode {
         notebook.set_scrollable(true);
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
 
-        let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        toolbar.add_css_class("kalsit-toolbar");
         toolbar.append(&home);
         toolbar.append(&back);
         toolbar.append(&forward);
@@ -1184,8 +1187,21 @@ fn main() -> gtk::glib::ExitCode {
         root.append(&status);
 
         let window = gtk::ApplicationWindow::builder()
-            .application(app).title("Caldris").default_width(1100)
+            .application(app).title("Kalsit").default_width(1100)
             .default_height(760).child(&root).build();
+
+        let style = gtk::CssProvider::new();
+        style.load_from_data(
+            ".kalsit-toolbar { padding: 8px 10px; border-bottom: 1px solid alpha(@theme_fg_color, 0.12); }\
+             .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 34px; border-radius: 9px; }\
+             .kalsit-address { min-height: 36px; border-radius: 10px; padding-left: 12px; padding-right: 12px; }\
+             .kalsit-status { padding: 5px 10px; opacity: 0.78; font-size: 0.9em; }"
+        );
+        gtk::style_context_add_provider_for_display(
+            &window.display(),
+            &style,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
 
         // Browser-standard shortcuts: keep them on the window so they work
         // whether focus is in the page or in the toolbar.
