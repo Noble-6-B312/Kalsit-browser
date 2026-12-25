@@ -619,8 +619,12 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
         download.connect_finished(move |download| {
             active_for_finish.borrow_mut().remove(&id);
             if !failed.get() {
-                let destination = download.destination()
-                    .and_then(|value| gtk::gio::File::for_uri(value.as_str()).path());
+                // WebKitDownload::destination() returns the filesystem path
+                // configured by set_destination(), not a file:// URI.
+                let destination = download.destination().and_then(|value| {
+                    let path = PathBuf::from(value.as_str());
+                    path.is_absolute().then_some(path)
+                });
                 if let Some(path) = destination.as_ref() {
                     if is_regular_file(path) {
                         *file_for_finish.borrow_mut() = Some(path.clone());
