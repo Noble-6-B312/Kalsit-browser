@@ -39,7 +39,7 @@ fn choose_alert(
     gtk::AlertDialog::builder()
         .message(message)
         .detail(detail)
-        .buttons(buttons)
+        .buttons(buttons.to_vec())
         .default_button(0)
         .cancel_button(0)
         .modal(true)
