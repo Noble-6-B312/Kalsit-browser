@@ -21,7 +21,7 @@ const MAX_HISTORY_BYTES: u64 = 64 * 1024;
 static HISTORY_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 fn show_alert(message: &str, detail: &str) {
-    let parent = gtk::Application::default().and_then(|application| application.active_window());
+    let parent = gtk::Application::default().active_window();
     gtk::AlertDialog::builder()
         .message(message)
         .detail(detail)
@@ -36,7 +36,7 @@ fn choose_alert(
     buttons: &[&str],
     callback: impl FnOnce(Result<i32, gtk::glib::Error>) + 'static,
 ) {
-    let parent = gtk::Application::default().and_then(|application| application.active_window());
+    let parent = gtk::Application::default().active_window();
     gtk::AlertDialog::builder()
         .message(message)
         .detail(detail)
