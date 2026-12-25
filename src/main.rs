@@ -312,6 +312,18 @@ fn capture_state_text(
     }
 }
 
+fn stop_media_capture(view: &webkit6::WebView) {
+    if view.camera_capture_state() != webkit6::MediaCaptureState::None {
+        view.set_camera_capture_state(webkit6::MediaCaptureState::None);
+    }
+    if view.microphone_capture_state() != webkit6::MediaCaptureState::None {
+        view.set_microphone_capture_state(webkit6::MediaCaptureState::None);
+    }
+    if view.display_capture_state() != webkit6::MediaCaptureState::None {
+        view.set_display_capture_state(webkit6::MediaCaptureState::None);
+    }
+}
+
 fn refresh_capture_indicator(view: &webkit6::WebView, tab_page: &adw::TabPage) {
     let mut active = Vec::new();
 
@@ -1172,7 +1184,7 @@ fn main() -> gtk::glib::ExitCode {
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let address_for_keys = address.clone();
-        let notebook_for_keys = notebook.clone();
+        let tab_view_for_keys = tab_view.clone();
         let tabs_for_keys = Rc::clone(&tabs);
         let session_for_keys = session.clone();
         let context_for_keys = web_context.clone();
@@ -1194,7 +1206,7 @@ fn main() -> gtk::glib::ExitCode {
                 }
                 gtk::gdk::Key::t => {
                     append_tab(
-                        &notebook_for_keys, &tabs_for_keys, &session_for_keys,
+                        &tab_view_for_keys, &tabs_for_keys, &session_for_keys,
                         &context_for_keys, &permissions_for_keys, &active_for_keys,
                         &next_for_keys, &controls_for_keys, Some(&history_for_keys),
                         &history_list_for_keys, None, false,
@@ -1206,17 +1218,10 @@ fn main() -> gtk::glib::ExitCode {
                     }
                 }
                 gtk::gdk::Key::w => {
-                    if let Some(index) = notebook_for_keys.current_page() {
-                        if let Some(page) = notebook_for_keys.nth_page(Some(index)) {
-                            if let Some(page) = page.downcast_ref::<gtk::Box>() {
-                                close_tab(
-                                    &notebook_for_keys, page, &tabs_for_keys,
-                                    &session_for_keys, &context_for_keys,
-                                    &permissions_for_keys, &active_for_keys,
-                                    &next_for_keys, &controls_for_keys,
-                                    &history_for_keys, &history_list_for_keys,
-                                );
-                            }
+                    if let Some(tab_page) = tab_view_for_keys.selected_page() {
+                        let child = tab_page.child();
+                        if let Ok(page) = child.downcast::<gtk::Box>() {
+                            close_tab(&tab_view_for_keys, &page);
                         }
                     }
                 }
@@ -1228,7 +1233,7 @@ fn main() -> gtk::glib::ExitCode {
         window.add_controller(keys);
 
         append_tab(
-            &notebook,
+            &tab_view,
             &tabs,
             &session,
             &web_context,
