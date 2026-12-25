@@ -9,9 +9,6 @@ pub mod threat_worker;
 mod downloads;
 mod history;
 mod navigation;
-mod permissions;
-mod permission_store;
-mod profile;
 mod settings;
 
 use std::cell::{Cell, RefCell};
@@ -20,8 +17,9 @@ use std::rc::{Rc, Weak};
 
 use history::VisitHistory;
 use navigation::NavigationTarget;
-use permissions::{Capability, Decision, OriginKey, PermissionKey};
-use permission_store::PermissionManager;
+use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
+use rhovian_browser::permission_store::PermissionManager;
+use rhovian_browser::profile;
 use webkit6::{gtk, prelude::*};
 use webkit6::gtk::prelude::*;
 use webkit6::LoadEvent;
