@@ -59,6 +59,17 @@ Referencias técnicas consultadas:
 - Entregar el archivo a GIO y al manejador elegido por el usuario; Caldris no invoca shell ni ejecuta comandos propios.
 - Advertir que el contenido puede ser peligroso, sin afirmar que la confirmación lo vuelve seguro.
 - No enviar archivos, nombres ni URLs de descarga a servicios externos en el prototipo.
+- La protección de reputación de descargas está separada de la protección de navegación. Firefox en Linux (GTK) puede escribir el atributo GIO `metadata::download-uri` con la URL de origen; Firefox omite ese metadato para descargas iniciadas en ventanas privadas. Es útil para que el escritorio conozca la procedencia, pero también persiste una URL que puede revelar información sensible. Caldris no lo adopta: su historial conserva deliberadamente solo nombre y tamaño.
+- Chromium/Chrome clasifica descargas mediante señales de tipo de archivo, contexto y veredictos de Safe Browsing; no equivale a bloquear por extensión ni es una garantía que WebKitGTK proporcione automáticamente. Caldris no tiene actualmente un motor de reputación o análisis de archivos: no debe mostrar estados como «analizado», «seguro» o «limpio».
+- WebKitGTK 2.54 documenta que `allow-overwrite = false` hace fallar la descarga si el destino ya existe. La selección actual de nombres también comprueba entradas existentes, incluidos enlaces simbólicos rotos. Sin embargo, la documentación pública consultada no promete que esa comprobación previa y la creación posterior del archivo formen una reserva atómica ni describe garantías específicas frente a una sustitución por enlace simbólico entre ambas operaciones. Por tanto, no presentar la selección de nombre como protección completa frente a carreras TOCTOU; una futura mejora deberá estudiar un directorio temporal privado por descarga y una publicación final segura, sin activar sobrescrituras para sortear el problema.
+- La ausencia de comprobación de reputación es una limitación explícita del prototipo, no una señal de que los archivos descargados sean confiables. La confirmación antes de abrir reduce aperturas accidentales, pero no analiza el contenido ni sustituye las protecciones del sistema operativo.
+
+Referencias de implementación:
+- Firefox, metadatos de origen de descargas por plataforma y atributo GIO en Linux: https://source.firefox.dev/docs/toolkit/components/downloads/index.html
+- Firefox Help, protección de descargas y advertencias de archivos: https://support.mozilla.org/en-US/kb/where-find-and-manage-downloaded-files-firefox
+- Chromium, criterios de clasificación y Safe Browsing para descargas: https://github.com/chromium/chromium/blob/main/docs/security/faq.md
+- WebKitGTK 2.54, `Download:allow-overwrite`: https://fossies.org/linux/www/webkitgtk-2.54.3.tar.xz/webkitgtk-2.54.3/Documentation/webkitgtk-6.0/property.Download.allow-overwrite.html
+- WebKitGTK 2.54, `Download::decide-destination` y `set_destination()`: https://fossies.org/linux/www/webkitgtk-2.54.3.tar.xz/webkitgtk-2.54.3/Documentation/webkitgtk-6.0/method.Download.set_destination.html
 
 ### 3. Protección contra phishing y malware
 
