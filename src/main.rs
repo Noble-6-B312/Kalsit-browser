@@ -29,6 +29,35 @@ use webkit6::LoadEvent;
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_TITLE: &str = "Nueva pestaña";
 
+fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
+    gtk::AlertDialog::builder()
+        .message(message)
+        .detail(detail)
+        .modal(true)
+        .build()
+        .show(parent);
+}
+
+fn choose_alert(
+    parent: Option<&gtk::Window>,
+    message: &str,
+    detail: &str,
+    buttons: &[&str],
+    default_button: i32,
+    callback: impl FnOnce(Result<i32, gtk::glib::Error>) + 'static,
+) {
+    gtk::AlertDialog::builder()
+        .message(message)
+        .detail(detail)
+        .buttons(buttons)
+        .default_button(default_button)
+        .cancel_button(default_button)
+        .modal(true)
+        .build()
+        .choose(parent, None::<&gtk::gio::Cancellable>, callback);
+}
+
+
 struct TabRecord {
     page: gtk::Box,
     stack: gtk::Stack,
@@ -142,48 +171,37 @@ fn confirm_external_uri(
     protocol: navigation::ExternalProtocol,
 ) {
     let parent = view.root().and_then(|root| root.downcast::<gtk::Window>().ok());
-    let dialog = gtk::MessageDialog::builder()
-        .message_type(gtk::MessageType::Question)
-        .buttons(gtk::ButtonsType::YesNo)
-        .text("Abrir una aplicación externa")
-        .secondary_text(format!(
-            "Este enlace solicita abrir la aplicación asociada con {}. ¿Quieres continuar?",
-            protocol.label()
-        ))
-        .modal(true)
-        .build();
-    if let Some(parent) = parent.as_ref() {
-        dialog.set_transient_for(Some(parent));
-    }
-
-    dialog.connect_response(move |dialog, response| {
-        if response == gtk::ResponseType::Yes {
-            let parent_for_error = parent.clone();
+    let detail = format!(
+        "Este enlace solicita abrir la aplicación asociada con {}. ¿Quieres continuar?",
+        protocol.label()
+    );
+    let parent_for_error = parent.clone();
+    choose_alert(
+        parent.as_ref(),
+        "Abrir una aplicación externa",
+        &detail,
+        &["No", "Sí"],
+        0,
+        move |response| {
+            if response != Ok(1) {
+                return;
+            }
             gtk::gio::AppInfo::launch_default_for_uri_async(
                 &uri,
                 None::<&gtk::gio::AppLaunchContext>,
                 None::<&gtk::gio::Cancellable>,
                 move |result| {
                     if let Err(error) = result {
-                        let error_dialog = gtk::MessageDialog::builder()
-                            .message_type(gtk::MessageType::Error)
-                            .buttons(gtk::ButtonsType::Close)
-                            .text("No se pudo abrir la aplicación externa")
-                            .secondary_text(error.to_string())
-                            .modal(true)
-                            .build();
-                        if let Some(parent) = parent_for_error.as_ref() {
-                            error_dialog.set_transient_for(Some(parent));
-                        }
-                        error_dialog.connect_response(|dialog, _| dialog.close());
-                        error_dialog.present();
+                        show_alert(
+                            parent_for_error.as_ref(),
+                            "No se pudo abrir la aplicación externa",
+                            &error.to_string(),
+                        );
                     }
                 },
             );
-        }
-        dialog.close();
-    });
-    dialog.present();
+        },
+    );
 }
 
 fn attach_navigation_policy(web_view: &webkit6::WebView) {
@@ -259,31 +277,24 @@ fn attach_permission_policy(web_view: &webkit6::WebView) {
 
         let tab_origin = permission_origin(view.uri().as_deref());
 
-        let dialog = gtk::MessageDialog::builder()
-            .message_type(gtk::MessageType::Question)
-            .buttons(gtk::ButtonsType::YesNo)
-            .text("Solicitud de permiso")
-            .secondary_text(format!(
-                "Pestaña: {tab_origin}. Permiso solicitado: {permission}. Esta respuesta solo resuelve la solicitud actual; todavía no se guarda como preferencia permanente ni temporal. WebKit no proporciona a esta solicitud un origen fiable del frame que la inició; si la página contiene contenido incrustado, la petición podría proceder de ese contenido. Permite solo si confías en la página y esperabas esta función."
-            ))
-            .modal(true)
-            .build();
-        dialog.set_default_response(gtk::ResponseType::No);
-
-        if let Some(parent) = view.root().and_then(|root| root.downcast::<gtk::Window>().ok()) {
-            dialog.set_transient_for(Some(&parent));
-        }
-
+        let parent = view.root().and_then(|root| root.downcast::<gtk::Window>().ok());
         let pending_request = request.clone();
-        dialog.connect_response(move |dialog, response| {
-            if response == gtk::ResponseType::Yes {
-                pending_request.allow();
-            } else {
-                pending_request.deny();
-            }
-            dialog.close();
-        });
-        dialog.present();
+        choose_alert(
+            parent.as_ref(),
+            "Solicitud de permiso",
+            &format!(
+                "Pestaña: {tab_origin}. Permiso solicitado: {permission}. Esta respuesta solo resuelve la solicitud actual; todavía no se guarda como preferencia permanente ni temporal. WebKit no proporciona a esta solicitud un origen fiable del frame que la inició; si la página contiene contenido incrustado, la petición podría proceder de ese contenido. Permite solo si confías en la página y esperabas esta función."
+            ),
+            &["No permitir", "Permitir"],
+            0,
+            move |response| {
+                if response == Ok(1) {
+                    pending_request.allow();
+                } else {
+                    pending_request.deny();
+                }
+            },
+        );
         true
     });
 }
@@ -898,30 +909,22 @@ fn main() -> gtk::glib::ExitCode {
         let session = match profile::create_persistent_session() {
             Ok(session) => session,
             Err(error) => {
-                let dialog = gtk::MessageDialog::builder()
-                    .message_type(gtk::MessageType::Error)
-                    .buttons(gtk::ButtonsType::Close)
-                    .text("No se pudo preparar el perfil del navegador")
-                    .secondary_text(error)
-                    .modal(true)
-                    .build();
-                dialog.connect_response(|dialog, _| dialog.close());
-                dialog.present();
+                show_alert(
+                    None,
+                    "No se pudo preparar el perfil del navegador",
+                    &error,
+                );
                 return;
             }
         };
         let web_context = match webkit6::WebContext::default() {
             Some(context) => context,
             None => {
-                let dialog = gtk::MessageDialog::builder()
-                    .message_type(gtk::MessageType::Error)
-                    .buttons(gtk::ButtonsType::Close)
-                    .text("No se pudo obtener el contexto web de WebKit")
-                    .secondary_text("WebKit no proporcionó su contexto predeterminado. No se crearán pestañas con contextos distintos.")
-                    .modal(true)
-                    .build();
-                dialog.connect_response(|dialog, _| dialog.close());
-                dialog.present();
+                show_alert(
+                    None,
+                    "No se pudo obtener el contexto web de WebKit",
+                    "WebKit no proporcionó su contexto predeterminado. No se crearán pestañas con contextos distintos.",
+                );
                 return;
             }
         };
@@ -930,15 +933,11 @@ fn main() -> gtk::glib::ExitCode {
         {
             Ok(manager) => Rc::new(RefCell::new(manager)),
             Err(error) => {
-                let dialog = gtk::MessageDialog::builder()
-                    .message_type(gtk::MessageType::Error)
-                    .buttons(gtk::ButtonsType::Close)
-                    .text("No se pudo cargar la política de permisos")
-                    .secondary_text(format!("{error}. El archivo se conserva sin sobrescribirlo; no se iniciará el navegador con una política vacía."))
-                    .modal(true)
-                    .build();
-                dialog.connect_response(|dialog, _| dialog.close());
-                dialog.present();
+                show_alert(
+                    None,
+                    "No se pudo cargar la política de permisos",
+                    &format!("{error}. El archivo se conserva sin sobrescribirlo; no se iniciará el navegador con una política vacía."),
+                );
                 return;
             }
         };
