@@ -60,7 +60,7 @@ impl VisitHistory {
 
 #[cfg(test)]
 mod tests {
-    use super::VisitHistory;
+    use super::{VisitHistory, MAX_HISTORY_ENTRY_BYTES};
 
     #[test]
     fn newest_visit_is_first() {
