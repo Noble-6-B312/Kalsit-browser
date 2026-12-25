@@ -1061,12 +1061,12 @@ fn main() -> gtk::glib::ExitCode {
         let tabs_for_switch = Rc::clone(&tabs);
         let active_for_switch = Rc::clone(&active_id);
         let controls_for_switch = controls.clone();
-        notebook.connect_switch_page(move |_notebook, page, _page_num| {
-            let selected = page.downcast_ref::<gtk::Box>().and_then(|page| {
-                tabs_for_switch.borrow().iter().find_map(|(id, tab)| {
-                    (tab.page == *page).then_some(*id)
-                })
-            });
+        tab_view.connect_selected_page_notify(move |view| {
+            let Some(selected_page) = view.selected_page() else { return };
+            let child = selected_page.child();
+            let Ok(page) = child.downcast::<gtk::Box>() else { return };
+            let selected = tabs_for_switch.borrow().iter()
+                .find_map(|(id, tab)| (tab.page == page).then_some(*id));
             if let Some(id) = selected {
                 active_for_switch.set(id);
                 refresh_active(
@@ -1075,6 +1075,66 @@ fn main() -> gtk::glib::ExitCode {
                     &active_for_switch,
                     &controls_for_switch,
                 );
+            }
+        });
+
+        let tabs_for_close = Rc::clone(&tabs);
+        let permissions_for_close = Rc::clone(&permission_manager);
+        let session_for_close = session.clone();
+        let context_for_close = web_context.clone();
+        let active_for_close = Rc::clone(&active_id);
+        let next_for_close = Rc::clone(&next_id);
+        let controls_for_close = controls.clone();
+        let history_for_close = Rc::clone(&history);
+        let history_list_for_close = history_list.clone();
+        tab_view.connect_close_page(move |view, tab_page| {
+            let child = tab_page.child();
+            let closing_page = child.downcast::<gtk::Box>().ok();
+            view.close_page_finish(tab_page, true);
+
+            if let Some(page) = closing_page {
+                let removed_id = tabs_for_close.borrow().iter()
+                    .find_map(|(id, tab)| (tab.page == page).then_some(*id));
+                if let Some(id) = removed_id {
+                    permissions_for_close.borrow_mut().clear_tab(u64::from(id));
+                    tabs_for_close.borrow_mut().remove(&id);
+                }
+            }
+
+            if view.n_pages() == 0 {
+                append_tab(
+                    view, &tabs_for_close, &session_for_close, &context_for_close,
+                    &permissions_for_close, &active_for_close, &next_for_close,
+                    &controls_for_close, Some(&history_for_close), &history_list_for_close,
+                    None, false,
+                );
+            } else if let Some(selected_page) = view.selected_page() {
+                let child = selected_page.child();
+                if let Ok(page) = child.downcast::<gtk::Box>() {
+                    let selected = tabs_for_close.borrow().iter()
+                        .find_map(|(id, tab)| (tab.page == page).then_some(*id));
+                    if let Some(id) = selected {
+                        active_for_close.set(id);
+                        refresh_active(
+                            id, &Rc::downgrade(&tabs_for_close),
+                            &active_for_close, &controls_for_close,
+                        );
+                    }
+                }
+            }
+            gtk::glib::Propagation::Stop
+        });
+
+        let tabs_for_indicator = Rc::clone(&tabs);
+        tab_view.connect_indicator_activated(move |_view, tab_page| {
+            let child = tab_page.child();
+            let Ok(page) = child.downcast::<gtk::Box>() else { return };
+            let web_view = tabs_for_indicator.borrow().values()
+                .find(|tab| tab.page == page)
+                .map(|tab| tab.web_view.clone());
+            if let Some(web_view) = web_view {
+                stop_media_capture(&web_view);
+                refresh_capture_indicator(&web_view, tab_page);
             }
         });
 
