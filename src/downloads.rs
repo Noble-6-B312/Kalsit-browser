@@ -220,15 +220,29 @@ fn append_history_row(
     remove.add_css_class("flat");
     let history_for_remove = Rc::clone(history);
     let filename_for_remove = record.filename.clone();
-    let row_for_remove = row.downgrade();
+    let list_for_remove = list.downgrade();
     remove.connect_clicked(move |_| {
         let mut records = history_for_remove.borrow_mut();
         records.retain(|entry| entry.filename != filename_for_remove);
         save_history(&records);
         drop(records);
-        if let Some(row) = row_for_remove.upgrade() {
-            if let Some(parent) = row.parent().and_downcast::<gtk::Box>() {
-                parent.remove(&row);
+        if let Some(list) = list_for_remove.upgrade() {
+            let mut child = list.first_child();
+            while let Some(widget) = child {
+                let next = widget.next_sibling();
+                if widget.has_css_class("download-history-row")
+                    && widget.first_child().is_some()
+                {
+                    let matches = widget
+                        .first_child()
+                        .and_downcast::<gtk::Label>()
+                        .is_some_and(|label| label.text().starts_with(&format!("{filename_for_remove} — ")));
+                    if matches {
+                        list.remove(&widget);
+                        break;
+                    }
+                }
+                child = next;
             }
         }
     });
@@ -369,7 +383,7 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
     clear_history.set_halign(gtk::Align::End);
     let list_for_clear = list.downgrade();
     let history_for_clear = Rc::clone(&history);
-    clear_history.connect_clicked(move |button| {
+    clear_history.connect_clicked(move |_| {
         let dialog = gtk::MessageDialog::builder()
             .message_type(gtk::MessageType::Warning)
             .buttons(gtk::ButtonsType::YesNo)
@@ -398,8 +412,6 @@ pub fn attach(session: &webkit6::NetworkSession, list: &gtk::Box) {
             }
         });
         dialog.present();
-        button.set_sensitive(false);
-        button.set_sensitive(true);
     });
     list.prepend(&clear_history);
 
