@@ -34,8 +34,8 @@ impl TabStrip {
         title: &str,
         capture_indicator: &gtk::Label,
         stop_capture: &gtk::Button,
+        close_button: &gtk::Button,
         on_select: impl Fn() + 'static,
-        on_close: impl Fn() + 'static,
     ) {
         if self.tabs.contains_key(&id) {
             return;
@@ -55,16 +55,10 @@ impl TabStrip {
         tab_button.set_child(Some(&label));
         tab_button.connect_clicked(move |_| on_select());
 
-        let close_button = gtk::Button::with_label("×");
-        close_button.add_css_class("flat");
-        close_button.add_css_class("kalsit-tab-close");
-        close_button.set_tooltip_text(Some("Cerrar pestaña"));
-        close_button.connect_clicked(move |_| on_close());
-
         item.append(&tab_button);
         item.append(capture_indicator);
         item.append(stop_capture);
-        item.append(&close_button);
+        item.append(close_button);
         self.container.append(&item);
 
         self.tabs.insert(id, TabWidgets { item, tab_button, title: label });
