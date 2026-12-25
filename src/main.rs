@@ -1173,7 +1173,6 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
              .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
              .kalsit-address:focus { border-color: @accent_color; }\
-             notebook.kalsit-notebook > header { padding: 5px 8px 0; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); }\
              .kalsit-start { padding: 48px 24px; }\
              .kalsit-start-title { font-size: 32px; font-weight: 700; }\
              .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.72; }\
