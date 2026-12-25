@@ -335,6 +335,16 @@ fn active_view(tabs: &Tabs, active_id: &Cell<u32>) -> Option<webkit6::WebView> {
     tabs.borrow().get(&active_id.get()).map(|tab| tab.web_view.clone())
 }
 
+fn allocate_tab_id(tabs: &Tabs, next_id: &Cell<u32>) -> u32 {
+    let occupied = tabs.borrow();
+    let mut candidate = next_id.get();
+    while occupied.contains_key(&candidate) {
+        candidate = candidate.wrapping_add(1);
+    }
+    next_id.set(candidate.wrapping_add(1));
+    candidate
+}
+
 fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
                   active_id: &Cell<u32>, controls: &Controls) {
     if active_id.get() != id { return; }
@@ -450,8 +460,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
               history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box,
               related_source: Option<&webkit6::WebView>, defer_presentation: bool)
               -> (webkit6::WebView, gtk::glib::WeakRef<gtk::Box>) {
-    let id = next_id.get();
-    next_id.set(id.saturating_add(1));
+    let id = allocate_tab_id(tabs, next_id);
 
     let web_view = if let Some(source) = related_source {
         webkit6::WebView::builder().related_view(source).build()
