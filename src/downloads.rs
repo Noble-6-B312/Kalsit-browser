@@ -746,7 +746,9 @@ mod tests {
         ));
         std::fs::create_dir_all(&directory).unwrap();
         let target = directory.join("missing-target");
+        let base = directory.join("report.pdf");
         let occupied = directory.join("report (1).pdf");
+        std::fs::write(&base, b"existing").unwrap();
         symlink(&target, &occupied).unwrap();
 
         let destination = available_destination(&directory, "report.pdf");
