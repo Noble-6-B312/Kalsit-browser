@@ -15,7 +15,6 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
-use adw::prelude::*;
 use history::VisitHistory;
 use navigation::NavigationTarget;
 use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
