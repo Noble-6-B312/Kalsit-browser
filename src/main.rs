@@ -1504,7 +1504,7 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-toolbar-compact { padding-left: 5px; padding-right: 5px; }\
              .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
              .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 38px; min-width: 38px; border-radius: 11px; padding-left: 9px; padding-right: 9px; }\
-             .kalsit-nav-button image { -gtk-icon-size: 18px; }\\
+             .kalsit-nav-button image { -gtk-icon-size: 18px; }\
              .kalsit-bookmark-bar { min-height: 38px; padding: 3px 6px; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.94); }\
              .kalsit-bookmark-item { min-height: 29px; border-radius: 8px; padding: 2px 10px; }\
              .kalsit-bookmark-item:hover { background: alpha(@accent_bg_color, 0.18); }\
