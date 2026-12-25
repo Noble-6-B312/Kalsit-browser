@@ -1008,7 +1008,7 @@ fn main() -> gtk::glib::ExitCode {
         // It should not consume every remaining pixel in the toolbar.
         address.set_width_chars(42);
         address.set_max_width_chars(52);
-        address.set_hexpand(false);
+        address.set_hexpand(true);
         let new_tab = gtk::Button::new();
         new_tab.set_child(Some(&gtk::Image::from_icon_name("list-add-symbolic")));
         new_tab.set_tooltip_text(Some("Nueva pestaña"));
@@ -1037,6 +1037,39 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&reload);
         toolbar.append(&stop);
         toolbar.append(&address);
+        // Adapt the toolbar to the actual allocated width, not just the window's
+        // configured default size. Secondary actions remain available in the app menu.
+        let home_for_layout = home.clone();
+        let stop_for_layout = stop.clone();
+        let address_for_layout = address.clone();
+        toolbar.connect_notify_local(Some("width"), move |toolbar, _| {
+            let width = toolbar.width();
+            if width > 0 && width < 620 {
+                home_for_layout.set_visible(false);
+                stop_for_layout.set_visible(false);
+                address_for_layout.set_width_chars(16);
+                address_for_layout.set_max_width_chars(28);
+                toolbar.set_spacing(4);
+                toolbar.add_css_class("kalsit-toolbar-compact");
+                toolbar.remove_css_class("kalsit-toolbar-medium");
+            } else if width >= 620 && width < 850 {
+                home_for_layout.set_visible(true);
+                stop_for_layout.set_visible(false);
+                address_for_layout.set_width_chars(26);
+                address_for_layout.set_max_width_chars(38);
+                toolbar.set_spacing(6);
+                toolbar.remove_css_class("kalsit-toolbar-compact");
+                toolbar.add_css_class("kalsit-toolbar-medium");
+            } else if width >= 850 {
+                home_for_layout.set_visible(true);
+                stop_for_layout.set_visible(true);
+                address_for_layout.set_width_chars(42);
+                address_for_layout.set_max_width_chars(52);
+                toolbar.set_spacing(8);
+                toolbar.remove_css_class("kalsit-toolbar-compact");
+                toolbar.remove_css_class("kalsit-toolbar-medium");
+            }
+        });
         // History and downloads live in the main application menu, not the always-visible toolbar.
 
         let search_menu_button = gtk::MenuButton::new();
@@ -1399,6 +1432,8 @@ fn main() -> gtk::glib::ExitCode {
         style.load_from_data(
             "tabbar.inline { padding: 4px 8px; border-bottom: 1px solid alpha(@theme_fg_color, 0.12); }\
              .kalsit-toolbar { padding: 8px 12px; border-top: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.96); }\
+             .kalsit-toolbar-compact { padding-left: 5px; padding-right: 5px; }\
+             .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
              .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 38px; min-width: 38px; border-radius: 11px; padding-left: 9px; padding-right: 9px; }\
              .kalsit-nav-button image { -gtk-icon-size: 18px; }\
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
