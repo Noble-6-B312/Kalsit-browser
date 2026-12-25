@@ -1,0 +1,91 @@
+# Diseño del gestor de permisos
+
+Estado: diseño técnico; todavía no implementado. No representa permisos persistentes activos ni una interfaz terminada.
+
+## Objetivo
+
+Dar al usuario controles comprensibles por sitio y por pestaña para cámara, micrófono, ubicación, notificaciones y otras capacidades que WebKit exponga. El diseño toma como referencia el Permission Manager de Firefox y los controles de sitio de Brave, pero conserva el modelo de seguridad y las API reales de WebKitGTK.
+
+## Modelo de decisión
+
+Una decisión persistente, cuando sea segura, se identifica por:
+
+- **Origen exacto**: esquema + host normalizado + puerto efectivo. No usar solo dominio registrable.
+- **Capacidad**: identificador interno estable de Caldris, no texto traducido ni nombre GType libre.
+- **Decisión**: `Ask`, `Allow` o `Deny`.
+- **Alcance**: persistente para el perfil o temporal para una pestaña.
+
+Reglas:
+
+1. El valor predeterminado es `Ask`; ausencia de registro nunca significa `Allow`.
+2. No se admiten comodines, coincidencias por sufijo ni herencia automática a subdominios.
+3. Un permiso temporal pertenece a una pestaña y desaparece al cerrarla.
+4. Revocar una decisión persistente debe impedir que nuevas solicitudes la reutilicen.
+5. El modo privado futuro debe mantener sus decisiones en memoria y eliminarlas al cerrar la sesión privada.
+6. Los tipos desconocidos siguen denegándose; añadir una capacidad requiere una revisión explícita.
+7. La UI debe distinguir «permiso guardado», «permiso temporal» y «captura actualmente activa». Son estados diferentes.
+
+## Lo que ofrece WebKitGTK 6.0 / webkit6 0.6.1
+
+### Consultas de estado
+
+`WebView::query-permission-state` entrega un `PermissionStateQuery` con:
+
+- `name()`: nombre de la capacidad consultada.
+- `security_origin()`: origen asociado a esa consulta.
+- `finish(PermissionState)`: respuesta `Granted`, `Denied` o `Prompt`.
+
+La consulta de estado no debe confundirse con la autorización efectiva de cada solicitud. Si Caldris no maneja una consulta, WebKit documenta que el estado vuelve a `Prompt`. La futura implementación debe responder desde la política real y no responder `Granted` solo para hacer desaparecer un aviso.
+
+### Solicitudes de permiso
+
+La señal `permission-request` entrega un objeto genérico con `allow()` y `deny()`. No se debe asumir que cada subtipo expone el origen iniciador. En la implementación actual, la pestaña se muestra únicamente como contexto informativo y se advierte que una solicitud podría proceder de un frame incrustado.
+
+**Bloqueo de diseño:** no persistir una concesión procedente de `permission-request` hasta que Caldris pueda atribuir esa solicitud a un origen fiable. El origen de la pestaña no prueba que el documento principal haya iniciado la solicitud.
+
+### Notificaciones
+
+Las notificaciones tienen un camino adicional. `WebContext::initialize_notification_permissions` acepta listas de `SecurityOrigin` permitidos y denegados. Para esos orígenes, WebKit no genera después un `NotificationPermissionRequest`; la precarga es necesaria porque una página puede consultar el estado antes de pedir mostrar una notificación.
+
+La precarga solo afecta a procesos web que todavía no se han creado. Debe ejecutarse desde `initialize-notification-permissions`, con el conjunto de decisiones vigente. Por eso, guardar o revocar notificaciones exige coordinar el almacenamiento con la creación de procesos; no basta con interceptar el diálogo genérico.
+
+### Contexto y sesión de red
+
+WebKit 6 separa `WebContext` y `NetworkSession`:
+
+- `WebContext` agrupa aspectos comunes de las vistas y expone la señal de precarga de notificaciones.
+- `NetworkSession` contiene la sesión de red y los datos del sitio persistentes/efímeros.
+- `WebView` expone getters para consultar su contexto y sesión.
+- El builder de `WebView` permite asignar explícitamente `web_context` y `network_session`.
+
+Caldris ya crea una `NetworkSession` persistente compartida entre pestañas. Las vistas normales usan esa sesión y las ventanas emergentes se crean como vistas relacionadas. Antes de conectar un gestor global, el siguiente cambio de arquitectura debe hacer explícito y único el `WebContext` usado por las vistas normales, conservando la sesión persistente actual y la relación de las ventanas emergentes. No se debe sustituir la sesión ni crear contextos distintos por pestaña como efecto colateral.
+
+## Referencias de diseño de otros navegadores
+
+- **Firefox**: almacena decisiones por origen y tipo de permiso, con valores separados para permitir, denegar y preguntar; también contempla permisos temporales por pestaña que se eliminan al cerrarla.
+- **Brave**: ofrece controles generales y controles por sitio desde la interfaz de información del sitio.
+- **Caldris**: adopta la separación entre origen/capacidad/decisión y el alcance temporal, pero no copia el almacenamiento interno ni la implementación de otro navegador.
+
+## Fases previstas
+
+1. **Contexto explícito**: centralizar el `WebContext` sin alterar la `NetworkSession` persistente ni las vistas relacionadas.
+2. **Modelo puro y pruebas**: definir origen canónico, capacidades admitidas, decisiones y precedencia entre temporal/persistente; probar puertos, esquemas, IDN, subdominios y valores desconocidos.
+3. **Persistencia**: archivo versionado en el perfil privado, límites de tamaño, validación estricta y reemplazo atómico. No guardar decisiones de capacidades cuyo origen no sea fiable.
+4. **Consultas de estado**: integrar `query-permission-state` usando el origen que entrega WebKit y responder según el modelo.
+5. **Notificaciones**: aplicar decisiones durante `initialize-notification-permissions`, teniendo en cuenta procesos web existentes y nuevos.
+6. **Solicitudes efectivas y revocación**: conectar solo los tipos cuya atribución de origen sea demostrablemente correcta; conservar `Ask` para el resto.
+7. **Interfaz**: panel de permisos del sitio, lista global de permisos guardados, revocación, y limpieza automática de decisiones temporales al cerrar pestaña.
+
+No se debe presentar el gestor como completo hasta comprobar los flujos con procesos web nuevos y existentes en Debian 13.
+
+## Referencias
+
+- Firefox Permission Manager: https://source.firefox.dev/docs/permissions/manager.html
+- Firefox permisos temporales por pestaña: https://source.firefox.dev/docs/permissions/browser-scoped.html
+- Brave, configuración de permisos globales y por sitio: https://support.brave.app/hc/en-us/articles/360018205431-How-do-I-change-site-permissions
+- WebKitGTK, `WebContext::initialize_notification_permissions`: https://webkitgtk.org/reference/webkit2gtk/stable/method.WebContext.initialize_notification_permissions.html
+- Rust `WebContext` en webkit6 0.6.1: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebContext.html
+- Rust `WebView` en webkit6 0.6.1: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebView.html
+- Rust `PermissionStateQuery` en webkit6 0.6.1: https://docs.rs/webkit6/0.6.1/webkit6/struct.PermissionStateQuery.html
+- Rust `PermissionState` en webkit6 0.6.1: https://docs.rs/webkit6/0.6.1/webkit6/enum.PermissionState.html
+- WebKitGTK 6.0, migración y separación de `WebContext` / `NetworkSession`: https://github.com/WebKit/WebKit/blob/main/Source/WebKit/gtk/migrating-to-webkitgtk-6.0.md
