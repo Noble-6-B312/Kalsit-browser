@@ -1442,7 +1442,7 @@ fn main() -> gtk::glib::ExitCode {
         tab_bar.set_view(Some(&tab_view));
         tab_bar.set_autohide(false);
         tab_bar.set_expand_tabs(false);
-        tab_bar.set_hexpand(true);
+        tab_bar.set_hexpand(false);
         tab_bar.add_css_class("inline");
         tab_bar.set_end_action_widget(Some(&new_tab));
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
@@ -1565,8 +1565,6 @@ fn main() -> gtk::glib::ExitCode {
 
         let bookmark_bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         bookmark_bar.add_css_class("kalsit-bookmark-bar");
-        bookmark_bar.set_margin_start(10);
-        bookmark_bar.set_margin_end(10);
         refresh_bookmark_bar(&bookmark_bar, &bookmarks, &tabs, &active_id);
         refresh_bookmark_manager(&bookmarks_list, &bookmarks, &tabs, &active_id, &bookmark_bar);
 
@@ -1873,6 +1871,7 @@ fn main() -> gtk::glib::ExitCode {
         root.append(&toolbar);
         let bookmark_scroller = gtk::ScrolledWindow::new();
         bookmark_scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
+        bookmark_scroller.add_css_class("kalsit-bookmark-scroller");
         bookmark_scroller.set_child(Some(&bookmark_bar));
         bookmark_scroller.set_min_content_height(38);
         root.append(&bookmark_scroller);
@@ -1937,21 +1936,24 @@ fn main() -> gtk::glib::ExitCode {
         let style = gtk::CssProvider::new();
         style.load_from_data(
             "tabbar.inline { padding: 0 8px; border-bottom: none; min-height: 42px; }\
-             .kalsit-titlebar { min-height: 48px; padding: 0 8px; background: #101a30; border-bottom: 1px solid #273653; }\
+              .kalsit-titlebar { min-height: 48px; padding: 0 8px; background: #101a30; border-bottom: none; }\
              .kalsit-brand { padding: 0 12px 0 4px; }\
              .kalsit-brand image { -gtk-icon-size: 27px; }\
              .kalsit-brand-label { color: #e8e7ff; font-weight: 700; letter-spacing: 0.5px; }\
              .kalsit-tab-bar { background: #101a30; }\
              .kalsit-tab-bar tabbox button { background: transparent; border-radius: 9px 9px 0 0; }\
-             .kalsit-tab-bar tabbox button:checked { background: #17243d; color: #f0efff; box-shadow: inset 0 -2px #a78bfa; }\
+             .kalsit-tab-bar tabbox button:checked { background: #17243d; color: #f0efff; box-shadow: none; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }\
              .kalsit-toolbar { min-height: 46px; padding: 5px 10px; border: 0; background: #17243d; }\
              .kalsit-toolbar-compact { padding-left: 5px; padding-right: 5px; }\
              .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
              .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 32px; min-width: 32px; border-radius: 16px; padding: 0; }\
              .kalsit-nav-button { min-height: 32px; min-width: 32px; padding: 0; background: transparent; box-shadow: none; }\
              .kalsit-nav-button:hover { background: alpha(#b7a6ff, 0.16); }\
-             .kalsit-nav-button:disabled { opacity: 0.38; }\
+             .kalsit-nav-button:disabled { opacity: 0.68; color: #8292b5; }\
+             .kalsit-nav-button:disabled image { color: #8292b5; opacity: 1; }\
              .kalsit-nav-button image { -gtk-icon-size: 17px; }\
+             .kalsit-bookmark-scroller { background: #17243d; }\
+             .kalsit-bookmark-scroller undershoot, .kalsit-bookmark-scroller overshoot { background: #17243d; }\
              .kalsit-bookmark-bar { min-height: 38px; padding: 3px 6px; border-bottom: 1px solid #273653; background: #17243d; }\
              .kalsit-bookmark-item { min-height: 29px; border-radius: 8px; padding: 2px 10px; }\
              .kalsit-bookmark-item:hover { background: alpha(@accent_bg_color, 0.18); }\
