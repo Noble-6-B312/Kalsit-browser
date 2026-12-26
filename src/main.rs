@@ -927,6 +927,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     start_content.append(&heading_row);
     start_content.append(&search);
     start_content.append(&shortcuts);
+    start_content.append(&message);
 
     let background_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     background_row.set_halign(gtk::Align::Center);
