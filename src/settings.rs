@@ -235,6 +235,29 @@ mod tests {
     }
 
     #[test]
+    fn legacy_settings_without_background_default_to_aurora() {
+        let path = temporary_path();
+        std::fs::write(
+            &path,
+            "[search]\nprovider-id=duckduckgo\nprovider-name=DuckDuckGo\nprovider-template=https://duckduckgo.com/?q=%s\n",
+        ).unwrap();
+
+        let loaded = BrowserSettings::load_from_path(&path).unwrap();
+        assert_eq!(loaded.start_background, "aurora");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn invalid_background_is_rejected_on_save() {
+        let path = temporary_path();
+        let mut settings = BrowserSettings::default();
+        settings.start_background = "file:///etc/passwd".to_string();
+
+        assert!(settings.save_to_path(&path).is_err());
+        assert!(!path.exists());
+    }
+
+    #[test]
     fn malformed_configuration_is_reported() {
         let path = temporary_path();
         std::fs::write(&path, "[broken\\n").unwrap();
