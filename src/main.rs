@@ -1583,9 +1583,6 @@ fn main() -> gtk::glib::ExitCode {
         history_label.set_xalign(0.0);
         history_label.set_hexpand(true);
         history_content.append(&history_label);
-        let history_shortcut = gtk::Label::new(Some("Ctrl+H"));
-        history_shortcut.add_css_class("dim-label");
-        history_content.append(&history_shortcut);
         history_button.set_child(Some(&history_content));
         history_button.add_css_class("kalsit-toolbar-menu");
         let downloads_button = gtk::MenuButton::new();
@@ -1598,9 +1595,6 @@ fn main() -> gtk::glib::ExitCode {
         downloads_content.append(&gtk::Image::from_icon_name("folder-download-symbolic"));
         downloads_content.append(&downloads_indicator);
         downloads_content.append(&downloads_label);
-        let downloads_shortcut = gtk::Label::new(Some("Ctrl+J"));
-        downloads_shortcut.add_css_class("dim-label");
-        downloads_content.append(&downloads_shortcut);
         downloads_button.set_child(Some(&downloads_content));
         let downloads_popover = gtk::Popover::new();
         let downloads_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
@@ -2278,8 +2272,6 @@ fn main() -> gtk::glib::ExitCode {
         let history_for_keys = Rc::clone(&history);
         let history_list_for_keys = history_list.clone();
         let scroller_for_keys = bookmark_scroller.clone();
-        let history_popover_for_keys = history_popover.clone();
-        let downloads_popover_for_keys = downloads_popover.clone();
         let window_for_keys = window.downgrade();
         let app_for_keys = app.clone();
         keys.connect_key_pressed(move |_controller, key, _keycode, state| {
@@ -2324,12 +2316,6 @@ fn main() -> gtk::glib::ExitCode {
             match key {
                 gtk::gdk::Key::B if state.contains(gtk::gdk::ModifierType::SHIFT_MASK) => {
                     toggle_bookmark_bar(&scroller_for_keys);
-                }
-                gtk::gdk::Key::h => {
-                    history_popover_for_keys.popup();
-                }
-                gtk::gdk::Key::j => {
-                    downloads_popover_for_keys.popup();
                 }
                 gtk::gdk::Key::q => {
                     app_for_keys.quit();
