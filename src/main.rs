@@ -117,6 +117,7 @@ struct BrowserController {
     controls: Controls,
     history: Rc<RefCell<VisitHistory>>,
     history_list: gtk::Box,
+    settings: Rc<RefCell<settings::BrowserSettings>>,
 }
 
 impl BrowserController {
@@ -138,7 +139,7 @@ impl BrowserController {
             view
         } else {
             let (view, _) = append_tab(
-                &self.tab_view, &self.tabs, &self.session, &self.web_context, &self.permission_manager,
+                &self.tab_view, &self.tabs, &self.settings, &self.session, &self.web_context, &self.permission_manager,
                 &self.active_id, &self.next_id, &self.controls,
                 Some(&self.history), &self.history_list, None, false,
             );
@@ -592,7 +593,7 @@ fn set_start_background(start: &gtk::Box, background: &str) {
     start.add_css_class(class);
 }
 
-fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSession,
+fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settings::BrowserSettings>>, session: &webkit6::NetworkSession,
               web_context: &webkit6::WebContext,
               permission_manager: &Rc<RefCell<PermissionManager>>, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
               history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box,
@@ -880,6 +881,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     let weak_tab_view_for_create = tab_view.downgrade();
     let weak_tabs_for_create = Rc::downgrade(tabs);
     let session_for_create = session.clone();
+    let settings_for_create = Rc::clone(settings);
     let web_context_for_create = web_context.clone();
     let permission_manager_for_create = Rc::clone(permission_manager);
     let active_for_create = Rc::clone(active_id);
@@ -902,7 +904,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
         };
 
         let popup = append_tab(
-            &tab_view, &tabs, &session_for_create, &web_context_for_create,
+            &tab_view, &tabs, &settings_for_create, &session_for_create, &web_context_for_create,
             &permission_manager_for_create, &active_for_create, &next_for_create,
             &controls_for_create, Some(history), &history_list, Some(source_view), true,
         );
@@ -1423,6 +1425,7 @@ fn main() -> gtk::glib::ExitCode {
         let tab_view_for_new_tab = tab_view.clone();
         let tabs_for_new_tab = Rc::clone(&tabs);
         let session_for_new_tab = session.clone();
+        let settings_for_new_tab = Rc::clone(&settings);
         let context_for_new_tab = web_context.clone();
         let permissions_for_new_tab = Rc::clone(&permission_manager);
         let active_for_new_tab = Rc::clone(&active_id);
@@ -1434,6 +1437,7 @@ fn main() -> gtk::glib::ExitCode {
             append_tab(
                 &tab_view_for_new_tab,
                 &tabs_for_new_tab,
+                &settings_for_new_tab,
                 &session_for_new_tab,
                 &context_for_new_tab,
                 &permissions_for_new_tab,
@@ -1450,6 +1454,7 @@ fn main() -> gtk::glib::ExitCode {
         let tab_view_for_menu = tab_view.clone();
         let tabs_for_menu = Rc::clone(&tabs);
         let session_for_menu = session.clone();
+        let settings_for_menu = Rc::clone(&settings);
         let context_for_menu = web_context.clone();
         let permissions_for_menu = Rc::clone(&permission_manager);
         let active_for_menu = Rc::clone(&active_id);
@@ -1460,7 +1465,7 @@ fn main() -> gtk::glib::ExitCode {
         let menu_popover_for_new_tab = main_menu.clone();
         menu_new_tab.connect_clicked(move |_| {
             append_tab(
-                &tab_view_for_menu, &tabs_for_menu, &session_for_menu, &context_for_menu,
+                &tab_view_for_menu, &tabs_for_menu, &settings_for_menu, &session_for_menu, &context_for_menu,
                 &permissions_for_menu, &active_for_menu, &next_for_menu, &controls_for_menu,
                 Some(&history_for_menu), &history_list_for_menu, None, false,
             );
@@ -1700,6 +1705,7 @@ fn main() -> gtk::glib::ExitCode {
         let tab_view_for_keys = tab_view.clone();
         let tabs_for_keys = Rc::clone(&tabs);
         let session_for_keys = session.clone();
+        let settings_for_keys = Rc::clone(&settings);
         let context_for_keys = web_context.clone();
         let permissions_for_keys = Rc::clone(&permission_manager);
         let active_for_keys = Rc::clone(&active_id);
@@ -1736,7 +1742,7 @@ fn main() -> gtk::glib::ExitCode {
                 }
                 gtk::gdk::Key::t => {
                     append_tab(
-                        &tab_view_for_keys, &tabs_for_keys, &session_for_keys,
+                        &tab_view_for_keys, &tabs_for_keys, &settings_for_keys, &session_for_keys,
                         &context_for_keys, &permissions_for_keys, &active_for_keys,
                         &next_for_keys, &controls_for_keys, Some(&history_for_keys),
                         &history_list_for_keys, None, false,
@@ -1795,6 +1801,7 @@ fn main() -> gtk::glib::ExitCode {
         append_tab(
             &tab_view,
             &tabs,
+            &settings,
             &session,
             &web_context,
             &permission_manager,
@@ -1815,7 +1822,7 @@ fn main() -> gtk::glib::ExitCode {
 
         window.present();
         *controller.borrow_mut() = Some(BrowserController {
-            window, tab_view, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list,
+            window, tab_view, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list, settings,
         });
         });
     }
