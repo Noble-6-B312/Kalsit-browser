@@ -1949,7 +1949,7 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-brand image { -gtk-icon-size: 27px; }\
              .kalsit-brand-label { color: #e8e7ff; font-weight: 700; letter-spacing: 0.5px; }\
              .kalsit-tab-bar { background: #101a30; }\
-             .kalsit-tab-bar tab { min-width: 220px; margin-bottom: 0; }\\
+             .kalsit-tab-bar tab { min-width: 220px; margin-bottom: 0; }\
              .kalsit-tab-bar.kalsit-tabs-compact tab { min-width: 118px; }\
              .kalsit-tab-bar tab:selected { background: #17243d; color: #f0efff; box-shadow: none; border-radius: 9px 9px 0 0; }\
              .kalsit-tab-bar tab:not(:selected) { background: transparent; }\
