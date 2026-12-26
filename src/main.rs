@@ -292,7 +292,20 @@ fn attach_navigation_policy(web_view: &webkit6::WebView) {
 }
 
 fn attach_permission_policy(web_view: &webkit6::WebView) {
-    web_view.connect_permission_request(|view, request| {
+    // A permission prompt is asynchronous. Invalidate it whenever this view
+    // starts another navigation so an old page cannot receive approval later.
+    let navigation_generation = Rc::new(Cell::new(0_u64));
+    let generation_for_load = Rc::clone(&navigation_generation);
+    web_view.connect_load_changed(move |_view, event| {
+        if event == LoadEvent::Started {
+            generation_for_load.set(generation_for_load.get().wrapping_add(1));
+        }
+    });
+
+    web_view.connect_permission_request(move |view, request| {
+        let request_generation = navigation_generation.get();
+        let generation_for_response = Rc::clone(&navigation_generation);
+        let weak_view = view.downgrade();
         let permission = if let Some(media) =
             request.downcast_ref::<webkit6::UserMediaPermissionRequest>()
         {
@@ -325,7 +338,10 @@ fn attach_permission_policy(web_view: &webkit6::WebView) {
             &["No permitir", "Permitir"],
             0,
             move |response| {
-                if response == Ok(1) {
+                let request_is_current = weak_view.upgrade().is_some_and(|_view| {
+                    generation_for_response.get() == request_generation
+                });
+                if response == Ok(1) && request_is_current {
                     pending_request.allow();
                 } else {
                     pending_request.deny();
