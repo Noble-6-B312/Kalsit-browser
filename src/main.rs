@@ -1541,7 +1541,7 @@ fn main() -> gtk::glib::ExitCode {
 
         let window = adw::ApplicationWindow::builder()
             .application(app).title("Kalsit").default_width(1100)
-            .default_height(760).child(&root).build();
+            .default_height(760).content(&root).build();
 
         // AdwBreakpoint reacts to the real window allocation and restores
         // original widget properties automatically when a breakpoint ends.
