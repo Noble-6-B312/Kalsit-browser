@@ -722,12 +722,26 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     background_picker.append(Some("forest"), "Bosque");
     background_picker.append(Some("ocean"), "Océano");
     background_picker.append(Some("night"), "Noche");
-    background_picker.set_active_id(Some("aurora"));
+    background_picker.set_active_id(Some(settings.borrow().start_background.as_str()));
     background_picker.set_tooltip_text(Some("Cambiar el paisaje de la página de inicio"));
     background_picker.add_css_class("kalsit-background-picker");
     let start_for_background = start.downgrade();
+    let settings_for_background = Rc::clone(settings);
+    let status_for_background = status.downgrade();
     background_picker.connect_changed(move |picker| {
         let Some(background) = picker.active_id() else { return };
+        let previous = settings_for_background.borrow().start_background.clone();
+        if previous == background.as_str() { return; }
+        settings_for_background.borrow_mut().start_background = background.to_string();
+        let save_result = { settings_for_background.borrow().save() };
+        if let Err(error) = save_result {
+            settings_for_background.borrow_mut().start_background = previous.clone();
+            picker.set_active_id(Some(previous.as_str()));
+            if let Some(status) = status_for_background.upgrade() {
+                status.set_text(&format!("No se pudo guardar el fondo: {error}"));
+            }
+            return;
+        }
         if let Some(start) = start_for_background.upgrade() {
             set_start_background(&start, background.as_str());
         }
