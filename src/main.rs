@@ -36,7 +36,7 @@ fn icon_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     button
 }
 
-fn menu_action_button(icon_name: &str, label: &str) -> gtk::Button {
+fn menu_action_button(icon_name: &str, label: &str, shortcut: &str) -> gtk::Button {
     let button = gtk::Button::new();
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     content.set_margin_top(5);
@@ -50,6 +50,11 @@ fn menu_action_button(icon_name: &str, label: &str) -> gtk::Button {
     text.set_hexpand(true);
     content.append(&image);
     content.append(&text);
+    if !shortcut.is_empty() {
+        let shortcut_label = gtk::Label::new(Some(shortcut));
+        shortcut_label.add_css_class("dim-label");
+        content.append(&shortcut_label);
+    }
     button.set_child(Some(&content));
     button.add_css_class("flat");
     button.add_css_class("kalsit-menu-item");
@@ -1574,17 +1579,28 @@ fn main() -> gtk::glib::ExitCode {
         let history_button = gtk::MenuButton::new();
         let history_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         history_content.append(&gtk::Image::from_icon_name("document-open-recent-symbolic"));
-        history_content.append(&gtk::Label::new(Some("Historial")));
+        let history_label = gtk::Label::new(Some("Historial"));
+        history_label.set_xalign(0.0);
+        history_label.set_hexpand(true);
+        history_content.append(&history_label);
+        let history_shortcut = gtk::Label::new(Some("Ctrl+H"));
+        history_shortcut.add_css_class("dim-label");
+        history_content.append(&history_shortcut);
         history_button.set_child(Some(&history_content));
         history_button.add_css_class("kalsit-toolbar-menu");
         let downloads_button = gtk::MenuButton::new();
         let downloads_indicator = gtk::Spinner::new();
         downloads_indicator.stop();
         let downloads_label = gtk::Label::new(Some("Descargas"));
+        downloads_label.set_xalign(0.0);
+        downloads_label.set_hexpand(true);
         let downloads_content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         downloads_content.append(&gtk::Image::from_icon_name("folder-download-symbolic"));
         downloads_content.append(&downloads_indicator);
         downloads_content.append(&downloads_label);
+        let downloads_shortcut = gtk::Label::new(Some("Ctrl+J"));
+        downloads_shortcut.add_css_class("dim-label");
+        downloads_content.append(&downloads_shortcut);
         downloads_button.set_child(Some(&downloads_content));
         let downloads_popover = gtk::Popover::new();
         let downloads_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
@@ -1752,41 +1768,42 @@ fn main() -> gtk::glib::ExitCode {
         downloads_button.set_hexpand(true);
         search_menu_button.set_hexpand(true);
 
-        menu_content.append(&menu_section_label("Pestañas"));
-        let menu_new_tab = menu_action_button("tab-new-symbolic", "Nueva pestaña");
+        menu_content.append(&menu_section_label("Pestañas y ventana"));
+        let menu_new_tab = menu_action_button("tab-new-symbolic", "Nueva pestaña", "Ctrl+T");
+        let menu_close_tab = menu_action_button("window-close-symbolic", "Cerrar pestaña", "Ctrl+W");
         menu_content.append(&menu_new_tab);
+        menu_content.append(&menu_close_tab);
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
 
-        menu_content.append(&menu_section_label("Página actual"));
-        let menu_home = menu_action_button("go-home-symbolic", "Inicio");
-        let menu_reload = menu_action_button("view-refresh-symbolic", "Recargar página");
-        let menu_stop = menu_action_button("process-stop-symbolic", "Detener carga");
-        menu_content.append(&menu_home);
+        menu_content.append(&menu_section_label("Recargar y detener"));
+        let menu_reload = menu_action_button("view-refresh-symbolic", "Recargar página", "Ctrl+R");
+        let menu_stop = menu_action_button("process-stop-symbolic", "Detener carga", "Esc");
         menu_content.append(&menu_reload);
         menu_content.append(&menu_stop);
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
 
-        menu_content.append(&menu_section_label("Biblioteca"));
-        menu_content.append(&bookmarks_button);
-        let menu_toggle_bookmarks =
-            menu_action_button("user-bookmarks-symbolic", "Barra de marcadores (Ctrl+Shift+B)");
-        menu_content.append(&menu_toggle_bookmarks);
+        menu_content.append(&menu_section_label("Historial y descargas"));
         menu_content.append(&history_button);
         menu_content.append(&downloads_button);
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
 
-        menu_content.append(&menu_section_label("Búsqueda"));
-        menu_content.append(&search_menu_button);
+        menu_content.append(&menu_section_label("Marcadores"));
+        menu_content.append(&bookmarks_button);
+        let menu_toggle_bookmarks =
+            menu_action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra", "Ctrl+Shift+B");
+        menu_content.append(&menu_toggle_bookmarks);
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
 
-        menu_content.append(&menu_section_label("Ventana"));
-        let menu_fullscreen = menu_action_button("view-fullscreen-symbolic", "Pantalla completa");
+        menu_content.append(&menu_section_label("Buscador y pantalla completa"));
+        menu_content.append(&search_menu_button);
+        let menu_fullscreen = menu_action_button("view-fullscreen-symbolic", "Pantalla completa", "F11");
         menu_content.append(&menu_fullscreen);
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        menu_content.append(&menu_section_label("Ayuda"));
-        let menu_about = menu_action_button("help-about-symbolic", "Acerca de Kalsit");
+
+        menu_content.append(&menu_section_label("Acerca de y salir"));
+        let menu_about = menu_action_button("help-about-symbolic", "Acerca de Kalsit", "");
         menu_content.append(&menu_about);
-        let menu_quit = menu_action_button("application-exit-symbolic", "Salir de Kalsit");
+        let menu_quit = menu_action_button("application-exit-symbolic", "Salir de Kalsit", "Ctrl+Q");
         menu_content.append(&menu_quit);
 
         main_menu.set_child(Some(&menu_content));
@@ -1958,22 +1975,15 @@ fn main() -> gtk::glib::ExitCode {
             menu_popover_for_new_tab.popdown();
         });
 
-        let tabs_for_menu_home = Rc::clone(&tabs);
-        let active_for_menu_home = Rc::clone(&active_id);
-        let controls_for_menu_home = controls.clone();
-        let popover_for_home = main_menu.clone();
-        menu_home.connect_clicked(move |_| {
-            if let Some(tab) = tabs_for_menu_home.borrow().get(&active_for_menu_home.get()) {
-                tab.web_view.stop_loading();
-                tab.stack.set_visible_child_name("start");
-                refresh_active(
-                    active_for_menu_home.get(),
-                    &Rc::downgrade(&tabs_for_menu_home),
-                    &active_for_menu_home,
-                    &controls_for_menu_home,
-                );
+        let tab_view_for_menu_close = tab_view.clone();
+        let popover_for_close_tab = main_menu.clone();
+        menu_close_tab.connect_clicked(move |_| {
+            if let Some(tab_page) = tab_view_for_menu_close.selected_page() {
+                if let Ok(page) = tab_page.child().downcast::<gtk::Box>() {
+                    close_tab(&tab_view_for_menu_close, &page);
+                }
             }
-            popover_for_home.popdown();
+            popover_for_close_tab.popdown();
         });
 
         let tabs_for_menu_reload = Rc::clone(&tabs);
@@ -2268,9 +2278,30 @@ fn main() -> gtk::glib::ExitCode {
         let history_for_keys = Rc::clone(&history);
         let history_list_for_keys = history_list.clone();
         let scroller_for_keys = bookmark_scroller.clone();
+        let history_popover_for_keys = history_popover.clone();
+        let downloads_popover_for_keys = downloads_popover.clone();
+        let window_for_keys = window.downgrade();
+        let app_for_keys = app.clone();
         keys.connect_key_pressed(move |_controller, key, _keycode, state| {
             let alt = state.contains(gtk::gdk::ModifierType::ALT_MASK);
             let control = state.contains(gtk::gdk::ModifierType::CONTROL_MASK);
+
+            if key == gtk::gdk::Key::F11 {
+                if let Some(window) = window_for_keys.upgrade() {
+                    if window.is_fullscreen() {
+                        window.unfullscreen();
+                    } else {
+                        window.fullscreen();
+                    }
+                }
+                return gtk::glib::Propagation::Stop;
+            }
+            if key == gtk::gdk::Key::Escape {
+                if let Some(view) = active_view(&tabs_for_keys, &active_for_keys) {
+                    view.stop_loading();
+                }
+                return gtk::glib::Propagation::Stop;
+            }
 
             if alt {
                 let view = active_view(&tabs_for_keys, &active_for_keys);
@@ -2293,6 +2324,15 @@ fn main() -> gtk::glib::ExitCode {
             match key {
                 gtk::gdk::Key::B if state.contains(gtk::gdk::ModifierType::SHIFT_MASK) => {
                     toggle_bookmark_bar(&scroller_for_keys);
+                }
+                gtk::gdk::Key::h => {
+                    history_popover_for_keys.popup();
+                }
+                gtk::gdk::Key::j => {
+                    downloads_popover_for_keys.popup();
+                }
+                gtk::gdk::Key::q => {
+                    app_for_keys.quit();
                 }
                 gtk::gdk::Key::l => {
                     address_for_keys.grab_focus();
