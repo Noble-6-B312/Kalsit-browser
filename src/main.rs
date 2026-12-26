@@ -467,6 +467,56 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     address.set_tooltip_text(is_error.then_some(status_text.as_str()));
 }
 
+thread_local! {
+    static FAVICONS: RefCell<Option<webkit6::FaviconDatabase>> = const { RefCell::new(None) };
+}
+
+/// Icono del sitio si ya se visitó; mientras tanto, un icono genérico.
+fn bookmark_icon(url: &str) -> gtk::Image {
+    let icon = gtk::Image::from_icon_name("web-browser-symbolic");
+    icon.set_pixel_size(16);
+    let database = FAVICONS.with(|stored| stored.borrow().clone());
+    if let Some(database) = database {
+        load_favicon(&database, url, &icon);
+        // El icono puede llegar después (al reabrir o al visitar la página).
+        let target = icon.downgrade();
+        let wanted = url.to_string();
+        database.connect_favicon_changed(move |database, page_uri, _| {
+            if page_uri == wanted {
+                if let Some(icon) = target.upgrade() {
+                    load_favicon(database, &wanted, &icon);
+                }
+            }
+        });
+    }
+    icon
+}
+
+fn load_favicon(database: &webkit6::FaviconDatabase, url: &str, icon: &gtk::Image) {
+    let target = icon.downgrade();
+    database.favicon(url, None::<&gtk::gio::Cancellable>, move |result| {
+        if let (Some(icon), Ok(texture)) = (target.upgrade(), result) {
+            icon.set_paintable(Some(&texture));
+        }
+    });
+}
+
+fn bookmarks_hidden_marker() -> Option<std::path::PathBuf> {
+    profile::settings_path().ok().map(|path| path.with_file_name("hide-bookmarks"))
+}
+
+/// Muestra u oculta la barra y recuerda la elección.
+fn toggle_bookmark_bar(bar: &gtk::ScrolledWindow) {
+    let show = !bar.is_visible();
+    bar.set_visible(show);
+    if let Some(marker) = bookmarks_hidden_marker() {
+        let result = if show { std::fs::remove_file(marker) } else { std::fs::write(marker, b"") };
+        if let Err(error) = result {
+            eprintln!("No se pudo recordar la barra de marcadores: {error}");
+        }
+    }
+}
+
 fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>>,
                         tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
                         active_id: &Rc<Cell<u32>>) {
@@ -525,7 +575,15 @@ fn refresh_bookmark_bar(
         return;
     }
     for bookmark in entries {
-        let button = gtk::Button::with_label(&bookmark.title);
+        let button = gtk::Button::new();
+        let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        content.append(&bookmark_icon(&bookmark.url));
+        let name = gtk::Label::new(Some(&bookmark.title));
+        name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        name.set_max_width_chars(18);
+        content.append(&name);
+        button.set_child(Some(&content));
+        button.add_css_class("flat");
         button.set_tooltip_text(Some(&bookmark.url));
         button.add_css_class("kalsit-bookmark-item");
         let tabs_for_click = tabs.clone();
@@ -925,9 +983,6 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let web_view = if let Some(source) = related_source {
         webkit6::WebView::builder().related_view(source).build()
     } else {
-        if let Some(data) = session.website_data_manager() {
-            data.set_favicons_enabled(true);
-        }
         webkit6::WebView::builder().web_context(web_context).network_session(session).build()
     };
     attach_permission_policy(&web_view);
@@ -1452,6 +1507,11 @@ fn main() -> gtk::glib::ExitCode {
                 return;
             }
         };
+        // Antes de crear la barra de marcadores, que consulta estos iconos.
+        if let Some(data) = session.website_data_manager() {
+            data.set_favicons_enabled(true);
+            FAVICONS.with(|stored| *stored.borrow_mut() = data.favicon_database());
+        }
         let web_context = match webkit6::WebContext::default() {
             Some(context) => context,
             None => {
@@ -1708,6 +1768,9 @@ fn main() -> gtk::glib::ExitCode {
 
         menu_content.append(&menu_section_label("Biblioteca"));
         menu_content.append(&bookmarks_button);
+        let menu_toggle_bookmarks =
+            menu_action_button("user-bookmarks-symbolic", "Barra de marcadores (Ctrl+Shift+B)");
+        menu_content.append(&menu_toggle_bookmarks);
         menu_content.append(&history_button);
         menu_content.append(&downloads_button);
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -2049,6 +2112,15 @@ fn main() -> gtk::glib::ExitCode {
         bookmark_scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
         bookmark_scroller.add_css_class("kalsit-bookmark-scroller");
         bookmark_scroller.set_child(Some(&bookmark_bar));
+        bookmark_scroller.set_visible(!bookmarks_hidden_marker().is_some_and(|path| path.exists()));
+        let scroller_for_menu = bookmark_scroller.clone();
+        let menu_for_toggle = main_menu.downgrade();
+        menu_toggle_bookmarks.connect_clicked(move |_| {
+            toggle_bookmark_bar(&scroller_for_menu);
+            if let Some(menu) = menu_for_toggle.upgrade() {
+                menu.popdown();
+            }
+        });
         bookmark_scroller.set_min_content_height(38);
         root.append(&bookmark_scroller);
         root.append(&tab_view);
@@ -2195,6 +2267,7 @@ fn main() -> gtk::glib::ExitCode {
         let controls_for_keys = controls.clone();
         let history_for_keys = Rc::clone(&history);
         let history_list_for_keys = history_list.clone();
+        let scroller_for_keys = bookmark_scroller.clone();
         keys.connect_key_pressed(move |_controller, key, _keycode, state| {
             let alt = state.contains(gtk::gdk::ModifierType::ALT_MASK);
             let control = state.contains(gtk::gdk::ModifierType::CONTROL_MASK);
@@ -2218,6 +2291,9 @@ fn main() -> gtk::glib::ExitCode {
             }
 
             match key {
+                gtk::gdk::Key::B if state.contains(gtk::gdk::ModifierType::SHIFT_MASK) => {
+                    toggle_bookmark_bar(&scroller_for_keys);
+                }
                 gtk::gdk::Key::l => {
                     address_for_keys.grab_focus();
                     address_for_keys.select_region(0, -1);
