@@ -106,7 +106,7 @@ struct TabRecord {
 type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
 
 struct BrowserController {
-    window: gtk::ApplicationWindow,
+    window: adw::ApplicationWindow,
     tab_view: adw::TabView,
     tabs: Tabs,
     session: webkit6::NetworkSession,
@@ -1539,7 +1539,7 @@ fn main() -> gtk::glib::ExitCode {
         root.append(&tab_view);
         root.append(&status);
 
-        let window = gtk::ApplicationWindow::builder()
+        let window = adw::ApplicationWindow::builder()
             .application(app).title("Kalsit").default_width(1100)
             .default_height(760).child(&root).build();
 
