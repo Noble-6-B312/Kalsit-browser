@@ -977,6 +977,32 @@ fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background
     start.add_css_class(class);
 }
 
+thread_local! {
+    static START_SHORTCUTS: std::cell::OnceCell<Option<Rc<RefCell<bookmarks::BookmarkStore>>>> = std::cell::OnceCell::new();
+}
+thread_local! {
+    static SEARCH_PROVIDER_BUTTONS: RefCell<Vec<gtk::glib::WeakRef<gtk::MenuButton>>> = const { RefCell::new(Vec::new()) };
+}
+fn register_search_provider_button(button: &gtk::MenuButton) {
+    SEARCH_PROVIDER_BUTTONS.with(|stored| {
+        let mut buttons = stored.borrow_mut();
+        buttons.retain(|weak| weak.upgrade().is_some());
+        buttons.push(button.downgrade());
+    });
+}
+fn refresh_search_provider_buttons(provider: &navigation::SearchProvider) {
+    SEARCH_PROVIDER_BUTTONS.with(|stored| {
+        let mut buttons = stored.borrow_mut();
+        buttons.retain(|weak| {
+            let Some(button) = weak.upgrade() else { return false };
+            let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
+            content.append(&gtk::Label::new(Some(&provider.name)));
+            button.set_child(Some(&content));
+            true
+        });
+    });
+}
 fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, label: &str, icon_name: &str, uri: &str) {
     let shortcut = gtk::Button::new();
     let content = gtk::Box::new(gtk::Orientation::Vertical, 5);
@@ -1065,7 +1091,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     start.add_overlay(&shade);
     set_start_background(&start, &background_picture, settings.borrow().start_background.as_str());
     let start_content = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    start_content.set_halign(gtk::Align::Center);
+    start_content.set_halign(gtk::Align::Fill);
     start_content.set_valign(gtk::Align::Center);
     start_content.set_margin_top(8);
     start_content.set_margin_bottom(8);
@@ -1075,12 +1101,16 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let heading_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     heading_row.set_halign(gtk::Align::Center);
     let logo = gtk::Image::from_icon_name("dev.rhovian.Browser");
-    logo.set_pixel_size(96);
+    logo.set_pixel_size(128);
     logo.add_css_class("kalsit-start-logo");
     let heading = gtk::Label::new(Some("Kalsit"));
     heading.add_css_class("kalsit-start-title");
     heading_row.append(&logo);
-    heading_row.append(&heading);
+    let titles = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    titles.set_valign(gtk::Align::Center);
+    heading.set_xalign(0.0);
+    titles.append(&heading);
+    heading_row.append(&titles);
     let search = gtk::Entry::new();
     search.add_css_class("kalsit-start-search");
     search.set_placeholder_text(Some("Buscar en la web o escribir una dirección"));
@@ -1088,9 +1118,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         gtk::EntryIconPosition::Primary,
         Some("system-search-symbolic"),
     );
-    search.set_width_chars(42);
+    search.set_width_chars(12);
     search.set_max_width_chars(52);
-    search.set_halign(gtk::Align::Center);
+    search.set_halign(gtk::Align::Fill);
     search.set_hexpand(true);
     if let Some(address) = controls.address.upgrade() {
         let address_ref = address.downgrade();
@@ -1101,8 +1131,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
             }
         });
     }
-    let search_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    search_row.set_halign(gtk::Align::Center);
+    let search_row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    search_row.add_css_class("kalsit-search-pill");
+    search_row.set_halign(gtk::Align::Fill);
     search_row.set_hexpand(true);
     search_row.append(&search);
     let start_search_button = gtk::MenuButton::new();
@@ -1110,6 +1141,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     provider_content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
     provider_content.append(&gtk::Label::new(Some(&settings.borrow().search_provider.name)));
     start_search_button.set_child(Some(&provider_content));
+    register_search_provider_button(&start_search_button);
     start_search_button.set_tooltip_text(Some("Cambiar buscador"));
     start_search_button.add_css_class("kalsit-toolbar-menu");
     let start_search_popover = gtk::Popover::new();
@@ -1123,35 +1155,36 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     if let Some(status) = controls.status.upgrade() {
         let providers = navigation::SearchProvider::built_in_providers();
         for provider in providers.iter().cloned() {
-            add_search_provider_option(provider, &start_search_options, settings, &status, &start_search_button);
+            add_search_provider_option(provider, &start_search_options, settings, &status);
         }
         if !providers.iter().any(|provider| provider.id == settings.borrow().search_provider.id) {
-            add_search_provider_option(settings.borrow().search_provider.clone(), &start_search_options, settings, &status, &start_search_button);
+            add_search_provider_option(settings.borrow().search_provider.clone(), &start_search_options, settings, &status);
         }
     }
     search_row.append(&start_search_button);
     let shortcuts = gtk::FlowBox::new();
-    shortcuts.set_halign(gtk::Align::Center);
+    shortcuts.set_halign(gtk::Align::Fill);
     shortcuts.set_selection_mode(gtk::SelectionMode::None);
-    shortcuts.set_max_children_per_line(3);
+    shortcuts.set_max_children_per_line(6);
     shortcuts.set_min_children_per_line(3);
     shortcuts.set_homogeneous(true);
     shortcuts.set_row_spacing(10);
     shortcuts.set_column_spacing(10);
     for (label, icon_name, uri) in [
-        ("DuckDuckGo", "system-search-symbolic", "https://duckduckgo.com/"),
-        ("Wikipedia", "accessories-dictionary-symbolic", "https://www.wikipedia.org/"),
         ("YouTube", "media-playback-start-symbolic", "https://www.youtube.com/"),
-        ("GitHub", "web-browser-symbolic", "https://github.com/"),
         ("Discord", "network-server-symbolic", "https://discord.com/app"),
+        ("GitHub", "web-browser-symbolic", "https://github.com/"),
         ("Steam", "applications-games-symbolic", "https://store.steampowered.com/"),
     ] {
         append_start_shortcut(&shortcuts, tabs, id, label, icon_name, uri);
     }
-    let start_shortcuts_store = match profile::start_shortcuts_path().and_then(bookmarks::BookmarkStore::load_from_path) {
-        Ok(store) => Some(Rc::new(RefCell::new(store))),
-        Err(error) => { eprintln!("No se pudieron cargar los accesos personalizados: {error}"); None }
-    };
+    let start_shortcuts_store = START_SHORTCUTS.with(|cell| {
+        cell.get_or_init(|| match profile::start_shortcuts_path().and_then(bookmarks::BookmarkStore::load_from_path) {
+            Ok(store) => Some(Rc::new(RefCell::new(store))),
+            Err(error) => { eprintln!("No se pudieron cargar los accesos personalizados: {error}"); None }
+        })
+        .clone()
+    });
     if let Some(store) = &start_shortcuts_store {
         for entry in store.borrow().entries().to_vec() {
             append_start_shortcut(&shortcuts, tabs, id, &entry.title, "web-browser-symbolic", &entry.url);
@@ -1171,7 +1204,8 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let store_for_add = start_shortcuts_store.clone();
     let status_for_add = controls.status.clone();
     let tabs_weak = Rc::downgrade(tabs);
-    add_shortcut.connect_clicked(move |_| {
+    add_shortcut.connect_clicked(move |add_button| {
+        let add_button = add_button.clone();
         let Some(shortcuts) = shortcuts_weak.upgrade() else { return };
         let Some(parent) = shortcuts.root().and_then(|root| root.downcast::<gtk::Window>().ok()) else { return };
         let dialog = gtk::Window::new();
@@ -1205,6 +1239,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         let tabs_save = tabs_weak.clone();
         let name_save = name_entry.clone();
         let url_save = url_entry.clone();
+        let add_save = add_button.clone();
         save.connect_clicked(move |_| {
             let Some(store) = &store_save else {
                 if let Some(status) = status_save.upgrade() { status.set_text("No se pudo abrir el almacenamiento de accesos personalizados."); }
@@ -1218,6 +1253,11 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
             }
             if let (Some(flow), Some(tabs)) = (shortcuts_save.upgrade(), tabs_save.upgrade()) {
                 append_start_shortcut(&flow, &tabs, id, title.trim(), "web-browser-symbolic", &url);
+                if let Some(child) = add_save.parent().and_downcast::<gtk::FlowBoxChild>() {
+                    child.set_child(None::<&gtk::Widget>);
+                    flow.remove(&child);
+                    flow.append(&add_save);
+                }
             }
             if let Some(d) = dialog_save.upgrade() { d.close(); }
         });
@@ -1227,10 +1267,18 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
 
     let eyebrow = gtk::Label::new(Some("Navega. Descubre. Explora."));
     eyebrow.add_css_class("kalsit-start-eyebrow");
-    start_content.append(&heading_row);
-    start_content.append(&eyebrow);
-    start_content.append(&search_row);
-    start_content.append(&shortcuts);
+    eyebrow.set_xalign(0.0);
+    titles.append(&eyebrow);
+    let search_clamp = adw::Clamp::new();
+    search_clamp.set_maximum_size(680);
+    search_clamp.set_tightening_threshold(680);
+    search_clamp.set_child(Some(&search_row));
+    start_content.append(&search_clamp);
+    let shortcuts_clamp = adw::Clamp::new();
+    shortcuts_clamp.set_maximum_size(840);
+    shortcuts_clamp.set_tightening_threshold(840);
+    shortcuts_clamp.set_child(Some(&shortcuts));
+    start_content.append(&shortcuts_clamp);
 
     let background_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     background_row.set_halign(gtk::Align::Center);
@@ -1472,7 +1520,6 @@ fn add_search_provider_option(
     menu: &gtk::Box,
     settings: &Rc<RefCell<settings::BrowserSettings>>,
     status: &gtk::Label,
-    menu_button: &gtk::MenuButton,
 ) {
     let option = gtk::Button::with_label(&provider.name);
     option.set_halign(gtk::Align::Fill);
@@ -1480,7 +1527,6 @@ fn add_search_provider_option(
 
     let settings_for_click = Rc::clone(settings);
     let status_for_click = status.downgrade();
-    let menu_button_for_click = menu_button.downgrade();
     let provider_for_click = provider.clone();
     option.connect_clicked(move |_| {
         let Some(status) = status_for_click.upgrade() else { return };
@@ -1497,12 +1543,7 @@ fn add_search_provider_option(
             return;
         }
 
-        if let Some(button) = menu_button_for_click.upgrade() {
-            let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
-            content.append(&gtk::Label::new(Some(&provider_for_click.name)));
-            button.set_child(Some(&content));
-        }
+        refresh_search_provider_buttons(&provider_for_click);
         status.set_text(&format!("Buscador cambiado a {}", provider_for_click.name));
     });
     menu.append(&option);
@@ -1808,6 +1849,7 @@ fn main() -> gtk::glib::ExitCode {
         search_provider_content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
         search_provider_content.append(&gtk::Label::new(Some(&settings.borrow().search_provider.name)));
         search_menu_button.set_child(Some(&search_provider_content));
+        register_search_provider_button(&search_menu_button);
         search_menu_button.add_css_class("kalsit-toolbar-menu");
         search_menu_button.set_tooltip_text(Some("Cambiar buscador"));
         let search_popover = gtk::Popover::new();
@@ -1821,7 +1863,7 @@ fn main() -> gtk::glib::ExitCode {
         let providers = navigation::SearchProvider::built_in_providers();
         for provider in providers.iter().cloned() {
             add_search_provider_option(
-                provider, &search_options, &settings, &status, &search_menu_button,
+                provider, &search_options, &settings, &status,
             );
         }
         if !providers.iter().any(|provider| {
@@ -1832,7 +1874,6 @@ fn main() -> gtk::glib::ExitCode {
                 &search_options,
                 &settings,
                 &status,
-                &search_menu_button,
             );
         }
 
@@ -2348,6 +2389,9 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-bg-night { background: radial-gradient(ellipse at 76% 18%, alpha(#c9c8f5, 0.34), transparent 18%), radial-gradient(ellipse at 18% 22%, alpha(#8495d9, 0.20), transparent 30%), linear-gradient(155deg, transparent 56%, #202c4b 56.2%, #202c4b 100%), linear-gradient(25deg, transparent 64%, #303d61 64.2%, #303d61 100%), linear-gradient(180deg, #080f25 0%, #1c2948 65%, #090f1d 100%); }
              .kalsit-background-label { opacity: 0.78; font-size: 0.9em; }
              .kalsit-background-picker { min-height: 34px; border-radius: 10px; }\
+.kalsit-search-pill { background: rgba(20,28,60,0.85); border: 1px solid rgba(150,160,255,0.55); border-radius: 28px; padding: 2px 8px; }\
+.kalsit-search-pill entry { background: transparent; border: none; box-shadow: none; }\
+.kalsit-search-pill menubutton > button { background: transparent; }\
 .kalsit-start-eyebrow { font-size: 1.08em; letter-spacing: 1.2px; opacity: 1; font-weight: 700; color: #ffffff; }\
                                        .kalsit-start-title { font-size: 38px; font-weight: 700; letter-spacing: 1.4px; }\
              .kalsit-start-search { min-height: 52px; min-width: 280px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
