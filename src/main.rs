@@ -1817,7 +1817,7 @@ fn main() -> gtk::glib::ExitCode {
 
         if let Some(error) = settings_error {
             status.set_text(&format!(
-                "No se pudo cargar la configuración del buscador; se usará DuckDuckGo: {error}"
+                "No se pudo cargar la configuración; se usarán los valores predeterminados: {error}"
             ));
         }
 
