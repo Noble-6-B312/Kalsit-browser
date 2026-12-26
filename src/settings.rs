@@ -90,6 +90,7 @@ impl BrowserSettings {
         // Older settings files predate start-page backgrounds.
         let start_background = key_file
             .string(SETTINGS_GROUP, "start-background")
+            .map(|value| value.to_string())
             .unwrap_or_else(|_| "castle".to_string());
         if !matches!(start_background.as_str(), "castle" | "aurora" | "dusk" | "forest" | "ocean" | "night") {
             return Err("El fondo de inicio guardado no es válido.".to_string());
