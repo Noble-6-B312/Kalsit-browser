@@ -427,20 +427,6 @@ fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
 
 /// Resolve the downloads directory before handing a destination to WebKit.
 /// WebKitDownload::set_destination requires an absolute filesystem path.
-fn absolute_download_destination(directory: &Path, suggested: &str) -> Result<PathBuf, String> {
-    let directory = fs::canonicalize(directory)
-        .map_err(|error| format!("No se pudo resolver la carpeta Descargas: {error}"))?;
-    if !directory.is_absolute() || !directory.is_dir() {
-        return Err("La carpeta Descargas no es una ruta absoluta válida".to_string());
-    }
-
-    let destination = available_destination(&directory, suggested);
-    if !destination.is_absolute() {
-        return Err("WebKit requiere una ruta absoluta para guardar la descarga".to_string());
-    }
-    Ok(destination)
-}
-
 /// Attaches a session-owned download manager to a GTK list.
 ///
 /// The manager retains active WebKit Download objects independently of their
@@ -631,17 +617,6 @@ pub fn attach(
                 download.cancel();
                 return true;
             }
-            /*let destination = match absolute_download_destination(&directory, suggested) {
-                Ok(destination) => destination,
-                Err(error) => {
-                    failed_for_destination.set(true);
-                    if let Some(name) = name_for_destination.upgrade() {
-                        name.set_text(&format!("No se pudo preparar la descarga: {error}"));
-                    }
-                    download.cancel();
-                    return true;
-                }
-            };*/
             let Some(destination_path) = destination.to_str() else {
                 failed_for_destination.set(true);
                 if let Some(name) = name_for_destination.upgrade() {
@@ -864,6 +839,31 @@ mod tests {
 
         assert!(read_history_file(&path).is_err());
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn reserves_distinct_names_for_simultaneous_downloads() {
+        let directory = std::env::temp_dir().join(format!(
+            "caldris-download-reservations-{}-{}",
+            std::process::id(),
+            gtk::glib::uuid_string_random()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+
+        let mut reserved = HashSet::new();
+        let first = available_destination_with_reservations(
+            &directory, "report.pdf", &reserved
+        );
+        reserved.insert(first.clone());
+        let second = available_destination_with_reservations(
+            &directory, "report.pdf", &reserved
+        );
+
+        assert_ne!(first, second);
+        assert_eq!(first.file_name().unwrap(), "report.pdf");
+        assert_eq!(second.file_name().unwrap(), "report (1).pdf");
+
+        std::fs::remove_dir(directory).unwrap();
     }
 
     #[cfg(unix)]
