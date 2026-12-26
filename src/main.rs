@@ -998,6 +998,7 @@ fn refresh_search_provider_buttons(provider: &navigation::SearchProvider) {
             let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
             content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
             content.append(&gtk::Label::new(Some(&provider.name)));
+            content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
             button.set_child(Some(&content));
             true
         });
@@ -1099,9 +1100,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     start_content.set_margin_start(12);
     start_content.set_margin_end(12);
     let heading_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    heading_row.set_halign(gtk::Align::Center);
+    heading_row.set_halign(gtk::Align::Start);
     let logo = gtk::Image::from_icon_name("dev.rhovian.Browser");
-    logo.set_pixel_size(128);
+    logo.set_pixel_size(150);
     logo.add_css_class("kalsit-start-logo");
     let heading = gtk::Label::new(Some("Kalsit"));
     heading.add_css_class("kalsit-start-title");
@@ -1113,7 +1114,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     heading_row.append(&titles);
     let search = gtk::Entry::new();
     search.add_css_class("kalsit-start-search");
-    search.set_placeholder_text(Some("Buscar en la web o escribir una dirección"));
+    search.set_placeholder_text(Some("Buscar en la web..."));
     search.set_icon_from_icon_name(
         gtk::EntryIconPosition::Primary,
         Some("system-search-symbolic"),
@@ -1140,6 +1141,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let provider_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     provider_content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
     provider_content.append(&gtk::Label::new(Some(&settings.borrow().search_provider.name)));
+    provider_content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
     start_search_button.set_child(Some(&provider_content));
     register_search_provider_button(&start_search_button);
     start_search_button.set_tooltip_text(Some("Cambiar buscador"));
@@ -1269,10 +1271,14 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     eyebrow.add_css_class("kalsit-start-eyebrow");
     eyebrow.set_xalign(0.0);
     titles.append(&eyebrow);
-    start_content.append(&heading_row);
+    let heading_clamp = adw::Clamp::new();
+    heading_clamp.set_maximum_size(840);
+    heading_clamp.set_tightening_threshold(840);
+    heading_clamp.set_child(Some(&heading_row));
+    start_content.append(&heading_clamp);
     let search_clamp = adw::Clamp::new();
-    search_clamp.set_maximum_size(680);
-    search_clamp.set_tightening_threshold(680);
+    search_clamp.set_maximum_size(840);
+    search_clamp.set_tightening_threshold(840);
     search_clamp.set_child(Some(&search_row));
     start_content.append(&search_clamp);
     let shortcuts_clamp = adw::Clamp::new();
@@ -1280,6 +1286,32 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     shortcuts_clamp.set_tightening_threshold(840);
     shortcuts_clamp.set_child(Some(&shortcuts));
     start_content.append(&shortcuts_clamp);
+
+    let features = gtk::FlowBox::new();
+    features.set_selection_mode(gtk::SelectionMode::None);
+    features.set_max_children_per_line(3);
+    features.set_column_spacing(28);
+    features.add_css_class("kalsit-features");
+    for (icon_name, title, detail) in [
+        ("security-high-symbolic", "Navegación segura", "Tu privacidad, primero."),
+        ("weather-storm-symbolic", "Rápido y ligero", "Para una mejor experiencia."),
+        ("application-x-addon-symbolic", "Personalizable", "A tu manera."),
+    ] {
+        let item = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        let icon = gtk::Image::from_icon_name(icon_name);
+        icon.set_pixel_size(30);
+        let text = gtk::Label::new(None);
+        text.set_markup(&format!("<b>{title}</b>\n<small>{detail}</small>"));
+        text.set_xalign(0.0);
+        item.append(&icon);
+        item.append(&text);
+        features.insert(&item, -1);
+    }
+    let features_clamp = adw::Clamp::new();
+    features_clamp.set_maximum_size(840);
+    features_clamp.set_tightening_threshold(840);
+    features_clamp.set_child(Some(&features));
+    start_content.append(&features_clamp);
 
     let background_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     background_row.set_halign(gtk::Align::Center);
@@ -1316,7 +1348,10 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     background_row.append(&background_label);
     background_row.append(&background_picker);
     start_content.append(&background_row);
-    start.add_overlay(&start_content);
+    let start_scroll = gtk::ScrolledWindow::new();
+    start_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    start_scroll.set_child(Some(&start_content));
+    start.add_overlay(&start_scroll);
     stack.add_named(&start, Some("start"));
     stack.add_named(&web_view, Some("web"));
     stack.set_visible_child_name("start");
@@ -2400,6 +2435,11 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-shortcut { min-height: 96px; min-width: 104px; border-radius: 13px; padding: 8px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\
              .kalsit-shortcut image { -gtk-icon-size: 18px; }\
              .kalsit-shortcut:hover { background: alpha(@accent_bg_color, 0.20); border-color: alpha(@accent_color, 0.36); }\
+ .kalsit-start-title { font-size: 4.2em; letter-spacing: 0; }\
+.kalsit-start-eyebrow { font-size: 1.35em; letter-spacing: 0; font-weight: 500; }\
+button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba(140,155,255,0.5); border-radius: 18px; }\
+.kalsit-features { background: rgba(20,28,60,0.82); border: 1px solid rgba(140,155,255,0.3); border-radius: 18px; padding: 12px; margin-top: 18px; color: #ffffff; }\
+.kalsit-features image { color: #7aa2ff; }\
 .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.76; margin-top: 8px; }\
              .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }"
         );
