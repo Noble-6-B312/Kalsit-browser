@@ -726,6 +726,60 @@ fn refresh_bookmark_manager(
     }
 }
 
+thread_local! {
+    static CUSTOM_TAB_STRIP: RefCell<Option<gtk::glib::WeakRef<gtk::Box>>> =
+        const { RefCell::new(None) };
+}
+
+fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
+    while let Some(child) = strip.first_child() {
+        strip.remove(&child);
+    }
+    if tab_view.n_pages() > 4 {
+        strip.add_css_class("kalsit-tabs-compact");
+    } else {
+        strip.remove_css_class("kalsit-tabs-compact");
+    }
+    for index in 0..tab_view.n_pages() {
+        let Some(page) = tab_view.nth_page(index) else { continue };
+        let item = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        item.add_css_class("kalsit-tab-item");
+        if tab_view.selected_page().as_ref().is_some_and(|selected| selected == &page) {
+            item.add_css_class("selected");
+        }
+        let select = gtk::Button::new();
+        select.add_css_class("flat");
+        select.add_css_class("kalsit-tab-select");
+        let content = gtk::Box::new(gtk::Orientation::Horizontal, 7);
+        let icon = page.icon().map(|icon| gtk::Image::from_gicon(&icon))
+            .unwrap_or_else(|| gtk::Image::from_icon_name("web-browser-symbolic"));
+        icon.set_pixel_size(16);
+        let title = gtk::Label::new(Some(page.title().as_str()));
+        title.set_xalign(0.0);
+        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        title.set_hexpand(true);
+        title.set_max_width_chars(24);
+        content.append(&icon);
+        content.append(&title);
+        select.set_child(Some(&content));
+        select.set_hexpand(true);
+        let view_for_select = tab_view.clone();
+        let page_for_select = page.clone();
+        select.connect_clicked(move |_| view_for_select.set_selected_page(&page_for_select));
+        let close = gtk::Button::new();
+        close.set_child(Some(&gtk::Image::from_icon_name("window-close-symbolic")));
+        close.set_tooltip_text(Some("Cerrar pestaña"));
+        close.add_css_class("flat");
+        close.add_css_class("kalsit-tab-close");
+        let view_for_close = tab_view.clone();
+        let page_for_close = page.clone();
+        close.connect_clicked(move |_| { view_for_close.close_page(&page_for_close); });
+        item.append(&select);
+        item.append(&close);
+        strip.append(&item);
+    }
+}
+
 fn close_tab(tab_view: &adw::TabView, page: &gtk::Box) {
     let tab_page = tab_view.page(page);
     tab_view.close_page(&tab_page);
@@ -1438,19 +1492,30 @@ fn main() -> gtk::glib::ExitCode {
         let tab_view = adw::TabView::new();
         tab_view.set_hexpand(true);
         tab_view.set_vexpand(true);
-        let tab_bar = adw::TabBar::new();
-        tab_bar.set_view(Some(&tab_view));
-        tab_bar.set_autohide(false);
-        tab_bar.set_expand_tabs(true);
-        tab_bar.set_hexpand(false);
-        tab_bar.add_css_class("inline");
-        tab_bar.set_end_action_widget(Some(&new_tab));
-        let tab_bar_for_count = tab_bar.clone();
+        let tab_strip = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        tab_strip.add_css_class("kalsit-tab-strip");
+        tab_strip.set_homogeneous(true);
+        let tab_strip_scroll = gtk::ScrolledWindow::new();
+        tab_strip_scroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
+        tab_strip_scroll.set_hexpand(true);
+        tab_strip_scroll.set_vexpand(false);
+        tab_strip_scroll.add_css_class("kalsit-tab-strip-scroll");
+        tab_strip_scroll.set_child(Some(&tab_strip));
+        CUSTOM_TAB_STRIP.with(|stored| {
+            let weak = gtk::glib::WeakRef::new();
+            weak.set(Some(&tab_strip));
+            *stored.borrow_mut() = Some(weak);
+        });
+        let strip_for_pages = tab_strip.downgrade();
         tab_view.connect_n_pages_notify(move |view| {
-            if view.n_pages() > 4 {
-                tab_bar_for_count.add_css_class("kalsit-tabs-compact");
-            } else {
-                tab_bar_for_count.remove_css_class("kalsit-tabs-compact");
+            if let Some(strip) = strip_for_pages.upgrade() {
+                refresh_custom_tab_strip(view, &strip);
+            }
+        });
+        let strip_for_selection = tab_strip.downgrade();
+        tab_view.connect_selected_page_notify(move |view| {
+            if let Some(strip) = strip_for_selection.upgrade() {
+                refresh_custom_tab_strip(view, &strip);
             }
         });
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
