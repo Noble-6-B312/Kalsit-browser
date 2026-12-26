@@ -1,5 +1,5 @@
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -391,14 +391,18 @@ fn trim_completed_rows(list: &gtk::Box, max_rows: usize) {
     }
 }
 
-fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
+fn available_destination_with_reservations(
+    directory: &Path,
+    suggested: &str,
+    reserved: &HashSet<PathBuf>,
+) -> PathBuf {
     let filename = safe_filename(suggested);
     let original = Path::new(&filename);
     let stem = original.file_stem().and_then(|s| s.to_str()).unwrap_or("download");
     let extension = original.extension().and_then(|s| s.to_str());
 
     let candidate = directory.join(&filename);
-    if !path_entry_exists(&candidate) {
+    if !path_entry_exists(&candidate) && !reserved.contains(&candidate) {
         return candidate;
     }
 
@@ -410,11 +414,15 @@ fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
             _ => format!("{stem} ({index})"),
         };
         let candidate = directory.join(renamed);
-        if !path_entry_exists(&candidate) {
+        if !path_entry_exists(&candidate) && !reserved.contains(&candidate) {
             return candidate;
         }
     }
     unreachable!("the filename search space is exhausted")
+}
+
+fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
+    available_destination_with_reservations(directory, suggested, &HashSet::new())
 }
 
 /// Resolve the downloads directory before handing a destination to WebKit.
@@ -446,6 +454,10 @@ pub fn attach(
 ) {
     let active: Rc<std::cell::RefCell<HashMap<u64, webkit6::Download>>> =
         Rc::new(std::cell::RefCell::new(HashMap::new()));
+    // WebKit's destination decision callbacks run on the UI context. Reserve
+    // paths immediately so simultaneous same-name downloads get distinct files.
+    let reserved_destinations: Rc<RefCell<HashSet<PathBuf>>> =
+        Rc::new(RefCell::new(HashSet::new()));
     let next_id = Rc::new(Cell::new(1_u64));
     let weak_list = list.downgrade();
     let indicator_for_start = indicator.clone();
@@ -571,6 +583,10 @@ pub fn attach(
 
         let failed = Rc::new(Cell::new(false));
         let cancelled_by_user = Rc::new(Cell::new(false));
+        let selected_destination: Rc<RefCell<Option<PathBuf>>> =
+            Rc::new(RefCell::new(None));
+        let selected_for_destination = Rc::clone(&selected_destination);
+        let reservations_for_destination = Rc::clone(&reserved_destinations);
         let failed_for_destination = Rc::clone(&failed);
         let name_for_destination = name.downgrade();
         download.connect_decide_destination(move |download, suggested| {
@@ -583,7 +599,39 @@ pub fn attach(
                 return true;
             };
 
-            let destination = match absolute_download_destination(&directory, suggested) {
+            let canonical_directory = match fs::canonicalize(&directory) {
+                Ok(directory) if directory.is_absolute() && directory.is_dir() => directory,
+                Ok(_) => {
+                    failed_for_destination.set(true);
+                    download.cancel();
+                    return true;
+                }
+                Err(error) => {
+                    failed_for_destination.set(true);
+                    if let Some(name) = name_for_destination.upgrade() {
+                        name.set_text(&format!("No se pudo resolver la carpeta Descargas: {error}"));
+                    }
+                    download.cancel();
+                    return true;
+                }
+            };
+            let destination = {
+                let mut reserved = reservations_for_destination.borrow_mut();
+                let destination = available_destination_with_reservations(
+                    &canonical_directory,
+                    suggested,
+                    &reserved,
+                );
+                reserved.insert(destination.clone());
+                destination
+            };
+            *selected_for_destination.borrow_mut() = Some(destination.clone());
+            if !destination.is_absolute() {
+                failed_for_destination.set(true);
+                download.cancel();
+                return true;
+            }
+            /*let destination = match absolute_download_destination(&directory, suggested) {
                 Ok(destination) => destination,
                 Err(error) => {
                     failed_for_destination.set(true);
@@ -593,7 +641,7 @@ pub fn attach(
                     download.cancel();
                     return true;
                 }
-            };
+            };*/
             let Some(destination_path) = destination.to_str() else {
                 failed_for_destination.set(true);
                 if let Some(name) = name_for_destination.upgrade() {
@@ -642,8 +690,13 @@ pub fn attach(
         let progress_for_failure = progress.downgrade();
         let failed_for_signal = Rc::clone(&failed);
         let cancelled_for_signal = Rc::clone(&cancelled_by_user);
+        let selected_for_failure = Rc::clone(&selected_destination);
+        let reservations_for_failure = Rc::clone(&reserved_destinations);
         download.connect_failed(move |_, error| {
             failed_for_signal.set(true);
+            if let Some(path) = selected_for_failure.borrow_mut().take() {
+                reservations_for_failure.borrow_mut().remove(&path);
+            }
             if let Some(name) = name_for_failure.upgrade() {
                 if cancelled_for_signal.get() {
                     name.set_text("Descarga cancelada");
@@ -673,7 +726,12 @@ pub fn attach(
         let indicator_for_finish = indicator_for_finish.clone();
         let label_for_finish = label_for_finish.clone();
         let history_for_finish = Rc::clone(&history);
+        let selected_for_finish = Rc::clone(&selected_destination);
+        let reservations_for_finish = Rc::clone(&reserved_destinations);
         download.connect_finished(move |download| {
+            if let Some(path) = selected_for_finish.borrow_mut().take() {
+                reservations_for_finish.borrow_mut().remove(&path);
+            }
             active_for_finish.borrow_mut().remove(&id);
             if active_for_finish.borrow().is_empty() {
                 indicator_for_finish.stop();
