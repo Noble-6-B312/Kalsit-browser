@@ -1269,6 +1269,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     eyebrow.add_css_class("kalsit-start-eyebrow");
     eyebrow.set_xalign(0.0);
     titles.append(&eyebrow);
+    start_content.append(&heading_row);
     let search_clamp = adw::Clamp::new();
     search_clamp.set_maximum_size(680);
     search_clamp.set_tightening_threshold(680);
