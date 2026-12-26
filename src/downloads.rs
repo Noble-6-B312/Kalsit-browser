@@ -421,6 +421,7 @@ fn available_destination_with_reservations(
     unreachable!("the filename search space is exhausted")
 }
 
+#[cfg(test)]
 fn absolute_download_destination(directory: &Path, suggested: &str) -> Result<PathBuf, String> {
     let canonical_directory = directory
         .canonicalize()
