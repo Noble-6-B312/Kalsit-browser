@@ -1840,9 +1840,21 @@ fn main() -> gtk::glib::ExitCode {
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
-        // AdwApplicationWindow manages its own decorations; its header bar
-        // belongs in the content hierarchy, not GtkWindow::set_titlebar().
+        // One unified browser chrome row: brand, native tab strip, and window controls.
         let titlebar = adw::HeaderBar::new();
+        titlebar.add_css_class("kalsit-titlebar");
+        let brand = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        brand.add_css_class("kalsit-brand");
+        let brand_logo = gtk::Image::from_icon_name("dev.rhovian.Browser");
+        brand_logo.set_pixel_size(27);
+        let brand_name = gtk::Label::new(Some("Kalsit"));
+        brand_name.add_css_class("kalsit-brand-label");
+        brand.append(&brand_logo);
+        brand.append(&brand_name);
+        brand.set_tooltip_text(Some("Kalsit"));
+        titlebar.pack_start(&brand);
+
+        tab_bar.add_css_class("kalsit-tab-bar");
         titlebar.set_title_widget(Some(&tab_bar));
         titlebar.set_show_end_title_buttons(true);
         titlebar.set_show_start_title_buttons(false);
@@ -1914,6 +1926,11 @@ fn main() -> gtk::glib::ExitCode {
         let style = gtk::CssProvider::new();
         style.load_from_data(
             "tabbar.inline { padding: 0 8px; border-bottom: none; min-height: 42px; }\
+             .kalsit-titlebar { min-height: 48px; padding: 0 8px; background: #11182b; border-bottom: 1px solid alpha(#a78bfa, 0.24); }\
+             .kalsit-brand { padding: 0 12px 0 4px; }\
+             .kalsit-brand image { -gtk-icon-size: 27px; }\
+             .kalsit-brand-label { color: #e8e7ff; font-weight: 700; letter-spacing: 0.5px; }\
+             .kalsit-tab-bar { background: transparent; }\
              .kalsit-toolbar { padding: 6px 12px; border-top: 1px solid alpha(@theme_fg_color, 0.08); background: alpha(@theme_bg_color, 0.98); }\
              .kalsit-toolbar-compact { padding-left: 5px; padding-right: 5px; }\
              .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
