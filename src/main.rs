@@ -824,8 +824,25 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
         });
         item.add_controller(drop);
 
+        // Con muchas pestañas solo la activa conserva la X (las demás: clic central o Ctrl+W).
+        let selected = item.has_css_class("selected");
+        close.set_visible(selected || tab_view.n_pages() <= 8);
         item.append(&select);
         item.append(&close);
+        if selected {
+            // Si hay desplazamiento, dejar la pestaña activa a la vista.
+            let item = item.downgrade();
+            let strip = strip.downgrade();
+            gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(60), move || {
+                let (Some(item), Some(strip)) = (item.upgrade(), strip.upgrade()) else { return };
+                let Some(scroll) = strip.ancestor(gtk::ScrolledWindow::static_type())
+                    .and_then(|widget| widget.downcast::<gtk::ScrolledWindow>().ok()) else { return };
+                if let Some(bounds) = item.compute_bounds(&strip) {
+                    let start = f64::from(bounds.x());
+                    scroll.hadjustment().clamp_page(start, start + f64::from(bounds.width()));
+                }
+            });
+        }
         strip.append(&item);
     }
 }
@@ -2101,8 +2118,8 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-brand-label { color: #e8e7ff; font-weight: 700; letter-spacing: 0.5px; }\
              .kalsit-tab-strip-scroll { min-width: 0; background: #101a30; }\
              .kalsit-tab-strip { min-height: 42px; background: #101a30; }\
-             .kalsit-tab-item { min-width: 220px; margin: 4px 2px 0; padding: 0 4px; border-radius: 9px 9px 0 0; }\
-             .kalsit-tab-strip.kalsit-tabs-compact .kalsit-tab-item { min-width: 118px; }\
+             .kalsit-tab-item { min-width: 180px; margin: 4px 2px 0; padding: 0 4px; border-radius: 9px 9px 0 0; }\
+             .kalsit-tab-strip.kalsit-tabs-compact .kalsit-tab-item { min-width: 44px; margin-left: 0; margin-right: 0; padding: 0 2px; }\
              .kalsit-tab-item.selected { background: #17243d; color: #f0efff; }\
              .kalsit-tab-select { min-width: 0; min-height: 34px; padding: 0 5px; }\
              .kalsit-tab-select > box { min-width: 0; }\
