@@ -1445,6 +1445,14 @@ fn main() -> gtk::glib::ExitCode {
         tab_bar.set_hexpand(false);
         tab_bar.add_css_class("inline");
         tab_bar.set_end_action_widget(Some(&new_tab));
+        let tab_bar_for_count = tab_bar.clone();
+        tab_view.connect_n_pages_notify(move |view| {
+            if view.n_pages() > 4 {
+                tab_bar_for_count.add_css_class("kalsit-tabs-compact");
+            } else {
+                tab_bar_for_count.remove_css_class("kalsit-tabs-compact");
+            }
+        });
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
 
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -1941,7 +1949,8 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-brand image { -gtk-icon-size: 27px; }\
              .kalsit-brand-label { color: #e8e7ff; font-weight: 700; letter-spacing: 0.5px; }\
              .kalsit-tab-bar { background: #101a30; }\
-             .kalsit-tab-bar tab { min-width: 220px; }\
+             .kalsit-tab-bar tab { min-width: 220px; margin-bottom: 0; }\\
+             .kalsit-tab-bar.kalsit-tabs-compact tab { min-width: 118px; }\
              .kalsit-tab-bar tab:selected { background: #17243d; color: #f0efff; box-shadow: none; border-radius: 9px 9px 0 0; }\
              .kalsit-tab-bar tab:not(:selected) { background: transparent; }\
              .kalsit-toolbar { min-height: 46px; padding: 5px 10px; border: 0; background: #17243d; }\
