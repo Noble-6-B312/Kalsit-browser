@@ -444,9 +444,9 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     forward.set_sensitive(showing_web && tab.web_view.can_go_forward());
     let loading = showing_web && tab.web_view.is_loading();
     reload.set_sensitive(showing_web && !loading && !uri.is_empty());
+    reload.set_visible(true);
     stop.set_sensitive(loading);
-    reload.set_visible(showing_web && !loading);
-    stop.set_visible(loading);
+    stop.set_visible(false);
     home.set_sensitive(showing_web);
     let status_text = if !showing_web {
         "Página de inicio".to_string()
@@ -462,6 +462,9 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
             .unwrap_or_else(|| "Listo".to_string())
     };
     status.set_text(&status_text);
+    let is_error = tab.process_failure.is_some() || tab.load_failure.is_some();
+    address.set_placeholder_text(Some(if is_error { &status_text } else { "Buscar o escribir una dirección" }));
+    address.set_tooltip_text(is_error.then_some(status_text.as_str()));
 }
 
 fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>>,
@@ -1420,6 +1423,9 @@ fn main() -> gtk::glib::ExitCode {
         address.set_width_chars(42);
         address.set_max_width_chars(52);
         address.set_hexpand(true);
+        address.set_height_request(34);
+        address.set_icon_from_icon_name(gtk::EntryIconPosition::Primary, Some("system-search-symbolic"));
+        address.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some("star-new-symbolic"));
         let new_tab = gtk::Button::new();
         new_tab.set_child(Some(&gtk::Image::from_icon_name("list-add-symbolic")));
         new_tab.set_tooltip_text(Some("Nueva pestaña"));
@@ -1443,13 +1449,11 @@ fn main() -> gtk::glib::ExitCode {
 
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         toolbar.add_css_class("kalsit-toolbar");
-        toolbar.append(&home);
         toolbar.append(&back);
         toolbar.append(&forward);
         toolbar.append(&reload);
-        toolbar.append(&stop);
+        toolbar.append(&home);
         toolbar.append(&address);
-        toolbar.append(&bookmark_button);
         // Window-width adaptation is attached to libadwaita breakpoints below.
         // History and downloads live in the main application menu, not the always-visible toolbar.
 
@@ -1565,6 +1569,13 @@ fn main() -> gtk::glib::ExitCode {
         bookmark_bar.set_margin_end(10);
         refresh_bookmark_bar(&bookmark_bar, &bookmarks, &tabs, &active_id);
         refresh_bookmark_manager(&bookmarks_list, &bookmarks, &tabs, &active_id, &bookmark_bar);
+
+        let bookmark_button_for_icon = bookmark_button.clone();
+        address.connect_icon_press(move |_entry, position| {
+            if position == gtk::EntryIconPosition::Secondary {
+                bookmark_button_for_icon.emit_clicked();
+            }
+        });
 
         let bookmarks_for_button = Rc::clone(&bookmarks);
         let tabs_for_bookmark_button = Rc::clone(&tabs);
@@ -1866,7 +1877,7 @@ fn main() -> gtk::glib::ExitCode {
         bookmark_scroller.set_min_content_height(38);
         root.append(&bookmark_scroller);
         root.append(&tab_view);
-        root.append(&status);
+        // Navigation feedback is shown in the address field, not a clipped footer.
 
         let window = adw::ApplicationWindow::builder()
             .application(app).title("Kalsit").default_width(1100)
@@ -1926,17 +1937,22 @@ fn main() -> gtk::glib::ExitCode {
         let style = gtk::CssProvider::new();
         style.load_from_data(
             "tabbar.inline { padding: 0 8px; border-bottom: none; min-height: 42px; }\
-             .kalsit-titlebar { min-height: 48px; padding: 0 8px; background: #11182b; border-bottom: 1px solid alpha(#a78bfa, 0.24); }\
+             .kalsit-titlebar { min-height: 48px; padding: 0 8px; background: #101a30; border-bottom: 1px solid #273653; }\
              .kalsit-brand { padding: 0 12px 0 4px; }\
              .kalsit-brand image { -gtk-icon-size: 27px; }\
              .kalsit-brand-label { color: #e8e7ff; font-weight: 700; letter-spacing: 0.5px; }\
-             .kalsit-tab-bar { background: transparent; }\
-             .kalsit-toolbar { padding: 6px 12px; border-top: 1px solid alpha(@theme_fg_color, 0.08); background: alpha(@theme_bg_color, 0.98); }\
+             .kalsit-tab-bar { background: #101a30; }\
+             .kalsit-tab-bar tabbox button { background: transparent; border-radius: 9px 9px 0 0; }\
+             .kalsit-tab-bar tabbox button:checked { background: #17243d; color: #f0efff; box-shadow: inset 0 -2px #a78bfa; }\
+             .kalsit-toolbar { min-height: 46px; padding: 5px 10px; border: 0; background: #17243d; }\
              .kalsit-toolbar-compact { padding-left: 5px; padding-right: 5px; }\
              .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
-             .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 36px; min-width: 36px; border-radius: 18px; padding-left: 8px; padding-right: 8px; }\
-             .kalsit-nav-button image { -gtk-icon-size: 18px; }\
-             .kalsit-bookmark-bar { min-height: 38px; padding: 3px 6px; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.94); }\
+             .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 32px; min-width: 32px; border-radius: 16px; padding: 0; }\
+             .kalsit-nav-button { min-height: 32px; min-width: 32px; padding: 0; background: transparent; box-shadow: none; }\
+             .kalsit-nav-button:hover { background: alpha(#b7a6ff, 0.16); }\
+             .kalsit-nav-button:disabled { opacity: 0.38; }\
+             .kalsit-nav-button image { -gtk-icon-size: 17px; }\
+             .kalsit-bookmark-bar { min-height: 38px; padding: 3px 6px; border-bottom: 1px solid #273653; background: #17243d; }\
              .kalsit-bookmark-item { min-height: 29px; border-radius: 8px; padding: 2px 10px; }\
              .kalsit-bookmark-item:hover { background: alpha(@accent_bg_color, 0.18); }\
              .kalsit-bookmark-empty { opacity: 0.48; padding: 4px 8px; font-size: 0.86em; }\
@@ -1948,8 +1964,9 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-menu-item { min-height: 38px; border-radius: 9px; }\
              .kalsit-menu-item:hover, .kalsit-menu-content > menubutton:hover { background: alpha(@accent_bg_color, 0.20); }\
              .kalsit-menu-section { padding: 5px 8px 2px; opacity: 0.72; font-size: 0.82em; }\
-             .kalsit-address { min-height: 38px; border-radius: 20px; padding-left: 16px; padding-right: 16px; border: 1px solid alpha(@theme_fg_color, 0.12); background: alpha(@theme_base_color, 0.72); }\
-             .kalsit-address:focus { border-color: @accent_color; background: @theme_base_color; }\
+             .kalsit-address { min-height: 34px; border-radius: 17px; padding-left: 12px; padding-right: 12px; border: 1px solid #344568; background: #101a30; color: #ecebff; }\
+             .kalsit-address:focus { border-color: #a78bfa; background: #111d35; }\
+             .kalsit-address image { color: #b7a6ff; }\
              .kalsit-start { background-color: #101a2b; }\
              .kalsit-start-shade { background: alpha(#071027, 0.20); }\
              .kalsit-start-logo { -gtk-icon-size: 48px; }\
