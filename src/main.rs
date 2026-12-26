@@ -1707,7 +1707,7 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-start { background-color: #101a2b; }\
              .kalsit-start-shade { background: alpha(#071027, 0.20); }\
              .kalsit-start-logo { -gtk-icon-size: 48px; }\
-             .kalsit-bg-castle { background-color: #091329; }
+             .kalsit-bg-castle { background-color: #091329; }\
              .kalsit-bg-aurora { background: radial-gradient(ellipse at 72% 18%, alpha(#8ad8d1, 0.38), transparent 25%), radial-gradient(ellipse at 26% 30%, alpha(#6576c9, 0.42), transparent 34%), linear-gradient(155deg, transparent 53%, #263d55 53.2%, #263d55 100%), linear-gradient(25deg, transparent 61%, #3c5870 61.2%, #3c5870 100%), linear-gradient(180deg, #101b36 0%, #263b59 62%, #111d2b 100%); }
              .kalsit-bg-dusk { background: radial-gradient(ellipse at 50% 34%, alpha(#ffc68b, 0.72), transparent 17%), linear-gradient(155deg, transparent 55%, #49344a 55.2%, #49344a 100%), linear-gradient(25deg, transparent 63%, #70495a 63.2%, #70495a 100%), linear-gradient(180deg, #292b50 0%, #a45e68 58%, #28263d 100%); }
              .kalsit-bg-forest { background: radial-gradient(ellipse at 78% 22%, alpha(#d2e8a0, 0.26), transparent 22%), linear-gradient(155deg, transparent 53%, #1d3c36 53.2%, #1d3c36 100%), linear-gradient(25deg, transparent 62%, #31594a 62.2%, #31594a 100%), linear-gradient(180deg, #102b31 0%, #31574b 58%, #142b2b 100%); }
