@@ -578,6 +578,20 @@ fn close_tab(tab_view: &adw::TabView, page: &gtk::Box) {
     tab_view.close_page(&tab_page);
 }
 
+fn set_start_background(start: &gtk::Box, background: &str) {
+    for class in ["kalsit-bg-aurora", "kalsit-bg-dusk", "kalsit-bg-forest", "kalsit-bg-ocean", "kalsit-bg-night"] {
+        start.remove_css_class(class);
+    }
+    let class = match background {
+        "dusk" => "kalsit-bg-dusk",
+        "forest" => "kalsit-bg-forest",
+        "ocean" => "kalsit-bg-ocean",
+        "night" => "kalsit-bg-night",
+        _ => "kalsit-bg-aurora",
+    };
+    start.add_css_class(class);
+}
+
 fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSession,
               web_context: &webkit6::WebContext,
               permission_manager: &Rc<RefCell<PermissionManager>>, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
@@ -619,6 +633,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     stack.set_vexpand(true);
     let start = gtk::Box::new(gtk::Orientation::Vertical, 0);
     start.add_css_class("kalsit-start");
+    start.add_css_class("kalsit-bg-aurora");
     start.set_halign(gtk::Align::Fill);
     start.set_valign(gtk::Align::Fill);
     start.set_hexpand(true);
@@ -696,6 +711,30 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     start_content.append(&heading);
     start_content.append(&search);
     start_content.append(&shortcuts);
+
+    let background_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    background_row.set_halign(gtk::Align::Center);
+    let background_label = gtk::Label::new(Some("Paisaje"));
+    background_label.add_css_class("kalsit-background-label");
+    let background_picker = gtk::ComboBoxText::new();
+    background_picker.append(Some("aurora"), "Aurora");
+    background_picker.append(Some("dusk"), "Atardecer");
+    background_picker.append(Some("forest"), "Bosque");
+    background_picker.append(Some("ocean"), "Océano");
+    background_picker.append(Some("night"), "Noche");
+    background_picker.set_active_id(Some("aurora"));
+    background_picker.set_tooltip_text(Some("Cambiar el paisaje de la página de inicio"));
+    background_picker.add_css_class("kalsit-background-picker");
+    let start_for_background = start.downgrade();
+    background_picker.connect_changed(move |picker| {
+        let Some(background) = picker.active_id() else { return };
+        if let Some(start) = start_for_background.upgrade() {
+            set_start_background(&start, background.as_str());
+        }
+    });
+    background_row.append(&background_label);
+    background_row.append(&background_picker);
+    start_content.append(&background_row);
     start_content.append(&message);
     start.append(&start_content);
     stack.add_named(&start, Some("start"));
@@ -1615,7 +1654,14 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-menu-section { padding: 5px 8px 2px; opacity: 0.72; font-size: 0.82em; }\
              .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
              .kalsit-address:focus { border-color: @accent_color; }\
-             .kalsit-start { padding: 56px 24px; background: radial-gradient(ellipse at 16% 18%, alpha(@accent_bg_color, 0.34), transparent 48%), radial-gradient(ellipse at 86% 78%, alpha(@accent_color, 0.22), transparent 44%), linear-gradient(135deg, @theme_bg_color, alpha(@accent_bg_color, 0.10) 52%, @theme_base_color); }\
+             .kalsit-start { padding: 56px 24px; background-color: #101a2b; }
+             .kalsit-bg-aurora { background: radial-gradient(ellipse at 72% 18%, alpha(#8ad8d1, 0.38), transparent 25%), radial-gradient(ellipse at 26% 30%, alpha(#6576c9, 0.42), transparent 34%), linear-gradient(155deg, transparent 0 53%, #263d55 53.2% 100%), linear-gradient(25deg, transparent 0 61%, #3c5870 61.2% 100%), linear-gradient(180deg, #101b36 0%, #263b59 62%, #111d2b 100%); }
+             .kalsit-bg-dusk { background: radial-gradient(ellipse at 50% 34%, alpha(#ffc68b, 0.72), transparent 17%), linear-gradient(155deg, transparent 0 55%, #49344a 55.2% 100%), linear-gradient(25deg, transparent 0 63%, #70495a 63.2% 100%), linear-gradient(180deg, #292b50 0%, #a45e68 58%, #28263d 100%); }
+             .kalsit-bg-forest { background: radial-gradient(ellipse at 78% 22%, alpha(#d2e8a0, 0.26), transparent 22%), linear-gradient(155deg, transparent 0 53%, #1d3c36 53.2% 100%), linear-gradient(25deg, transparent 0 62%, #31594a 62.2% 100%), linear-gradient(180deg, #102b31 0%, #31574b 58%, #142b2b 100%); }
+             .kalsit-bg-ocean { background: radial-gradient(ellipse at 68% 28%, alpha(#b8e8f0, 0.42), transparent 20%), linear-gradient(170deg, transparent 0 58%, #17485a 58.2% 100%), linear-gradient(12deg, transparent 0 66%, #287184 66.2% 100%), linear-gradient(180deg, #142b4a 0%, #28627a 58%, #102d42 100%); }
+             .kalsit-bg-night { background: radial-gradient(ellipse at 76% 18%, alpha(#c9c8f5, 0.34), transparent 18%), radial-gradient(ellipse at 18% 22%, alpha(#8495d9, 0.20), transparent 30%), linear-gradient(155deg, transparent 0 56%, #202c4b 56.2% 100%), linear-gradient(25deg, transparent 0 64%, #303d61 64.2% 100%), linear-gradient(180deg, #080f25 0%, #1c2948 65%, #090f1d 100%); }
+             .kalsit-background-label { opacity: 0.78; font-size: 0.9em; }
+             .kalsit-background-picker { min-height: 34px; border-radius: 10px; }\
 .kalsit-start-eyebrow { font-size: 0.78em; letter-spacing: 3px; opacity: 0.58; font-weight: 700; }\
                                        .kalsit-start-title { font-size: 38px; font-weight: 700; letter-spacing: 1.4px; }\
              .kalsit-start-search { min-height: 52px; min-width: 280px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
