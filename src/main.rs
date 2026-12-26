@@ -579,17 +579,19 @@ fn close_tab(tab_view: &adw::TabView, page: &gtk::Box) {
     tab_view.close_page(&tab_page);
 }
 
-fn set_start_background(start: &gtk::Box, background: &str) {
-    for class in ["kalsit-bg-aurora", "kalsit-bg-dusk", "kalsit-bg-forest", "kalsit-bg-ocean", "kalsit-bg-night"] {
+fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background: &str) {
+    for class in ["kalsit-bg-castle", "kalsit-bg-aurora", "kalsit-bg-dusk", "kalsit-bg-forest", "kalsit-bg-ocean", "kalsit-bg-night"] {
         start.remove_css_class(class);
     }
     let class = match background {
+        "aurora" => "kalsit-bg-aurora",
         "dusk" => "kalsit-bg-dusk",
         "forest" => "kalsit-bg-forest",
         "ocean" => "kalsit-bg-ocean",
         "night" => "kalsit-bg-night",
-        _ => "kalsit-bg-aurora",
+        _ => "kalsit-bg-castle",
     };
+    picture.set_visible(background == "castle");
     start.add_css_class(class);
 }
 
@@ -632,14 +634,29 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
 
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
-    let start = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let start = gtk::Overlay::new();
     start.add_css_class("kalsit-start");
-    start.add_css_class("kalsit-bg-aurora");
-    set_start_background(&start, settings.borrow().start_background.as_str());
     start.set_halign(gtk::Align::Fill);
     start.set_valign(gtk::Align::Fill);
     start.set_hexpand(true);
     start.set_vexpand(true);
+    let background_picture = gtk::Picture::new();
+    let background_bytes = gtk::glib::Bytes::from_static(include_bytes!("../data/kalsit-night-landscape.jpg"));
+    let background_texture = gtk::gdk::Texture::from_bytes(&background_bytes)
+        .expect("El fondo integrado de Kalsit debe ser una imagen válida");
+    background_picture.set_paintable(Some(&background_texture));
+    background_picture.set_content_fit(gtk::ContentFit::Cover);
+    background_picture.set_can_shrink(true);
+    background_picture.set_hexpand(true);
+    background_picture.set_vexpand(true);
+    start.set_child(Some(&background_picture));
+    let shade = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    shade.add_css_class("kalsit-start-shade");
+    shade.set_hexpand(true);
+    shade.set_vexpand(true);
+    shade.set_can_target(false);
+    start.add_overlay(&shade);
+    set_start_background(&start, &background_picture, settings.borrow().start_background.as_str());
     let start_content = gtk::Box::new(gtk::Orientation::Vertical, 14);
     start_content.set_halign(gtk::Align::Center);
     start_content.set_valign(gtk::Align::Center);
@@ -647,8 +664,15 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     start_content.set_margin_bottom(48);
     start_content.set_margin_start(24);
     start_content.set_margin_end(24);
+    let heading_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    heading_row.set_halign(gtk::Align::Center);
+    let logo = gtk::Image::from_icon_name("dev.rhovian.Browser");
+    logo.set_pixel_size(48);
+    logo.add_css_class("kalsit-start-logo");
     let heading = gtk::Label::new(Some("Kalsit"));
     heading.add_css_class("kalsit-start-title");
+    heading_row.append(&logo);
+    heading_row.append(&heading);
     let search = gtk::Entry::new();
     search.add_css_class("kalsit-start-search");
     search.set_placeholder_text(Some("Buscar en la web o escribir una dirección"));
@@ -710,7 +734,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let eyebrow = gtk::Label::new(Some("TU ESPACIO EN LA WEB"));
     eyebrow.add_css_class("kalsit-start-eyebrow");
     start_content.append(&eyebrow);
-    start_content.append(&heading);
+    start_content.append(&heading_row);
     start_content.append(&search);
     start_content.append(&shortcuts);
 
@@ -719,6 +743,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let background_label = gtk::Label::new(Some("Paisaje"));
     background_label.add_css_class("kalsit-background-label");
     let background_picker = gtk::ComboBoxText::new();
+    background_picker.append(Some("castle"), "Castillo lunar");
     background_picker.append(Some("aurora"), "Aurora");
     background_picker.append(Some("dusk"), "Atardecer");
     background_picker.append(Some("forest"), "Bosque");
@@ -728,6 +753,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     background_picker.set_tooltip_text(Some("Cambiar el paisaje de la página de inicio"));
     background_picker.add_css_class("kalsit-background-picker");
     let start_for_background = start.downgrade();
+    let picture_for_background = background_picture.downgrade();
     let settings_for_background = Rc::clone(settings);
     let status_for_background = controls.status.clone();
     background_picker.connect_changed(move |picker| {
@@ -744,15 +770,15 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
             }
             return;
         }
-        if let Some(start) = start_for_background.upgrade() {
-            set_start_background(&start, background.as_str());
+        if let (Some(start), Some(picture)) = (start_for_background.upgrade(), picture_for_background.upgrade()) {
+            set_start_background(&start, &picture, background.as_str());
         }
     });
     background_row.append(&background_label);
     background_row.append(&background_picker);
     start_content.append(&background_row);
     start_content.append(&message);
-    start.append(&start_content);
+    start.add_overlay(&start_content);
     stack.add_named(&start, Some("start"));
     stack.add_named(&web_view, Some("web"));
     stack.set_visible_child_name("start");
@@ -1025,6 +1051,10 @@ fn main() -> gtk::glib::ExitCode {
     app.connect_startup(|_| {
         if let Err(error) = adw::init() {
             eprintln!("No se pudo inicializar libadwaita: {error}");
+        }
+        if let Some(display) = gtk::gdk::Display::default() {
+            let icon_theme = gtk::IconTheme::for_display(&display);
+            icon_theme.add_search_path(concat!(env!("CARGO_MANIFEST_DIR"), "/data/icons"));
         }
     });
 
@@ -1674,7 +1704,10 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-menu-section { padding: 5px 8px 2px; opacity: 0.72; font-size: 0.82em; }\
              .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
              .kalsit-address:focus { border-color: @accent_color; }\
-             .kalsit-start { padding: 56px 24px; background-color: #101a2b; }
+             .kalsit-start { background-color: #101a2b; }\
+             .kalsit-start-shade { background: alpha(#071027, 0.20); }\
+             .kalsit-start-logo { -gtk-icon-size: 48px; }\
+             .kalsit-bg-castle { background-color: #091329; }
              .kalsit-bg-aurora { background: radial-gradient(ellipse at 72% 18%, alpha(#8ad8d1, 0.38), transparent 25%), radial-gradient(ellipse at 26% 30%, alpha(#6576c9, 0.42), transparent 34%), linear-gradient(155deg, transparent 53%, #263d55 53.2%, #263d55 100%), linear-gradient(25deg, transparent 61%, #3c5870 61.2%, #3c5870 100%), linear-gradient(180deg, #101b36 0%, #263b59 62%, #111d2b 100%); }
              .kalsit-bg-dusk { background: radial-gradient(ellipse at 50% 34%, alpha(#ffc68b, 0.72), transparent 17%), linear-gradient(155deg, transparent 55%, #49344a 55.2%, #49344a 100%), linear-gradient(25deg, transparent 63%, #70495a 63.2%, #70495a 100%), linear-gradient(180deg, #292b50 0%, #a45e68 58%, #28263d 100%); }
              .kalsit-bg-forest { background: radial-gradient(ellipse at 78% 22%, alpha(#d2e8a0, 0.26), transparent 22%), linear-gradient(155deg, transparent 53%, #1d3c36 53.2%, #1d3c36 100%), linear-gradient(25deg, transparent 62%, #31594a 62.2%, #31594a 100%), linear-gradient(180deg, #102b31 0%, #31574b 58%, #142b2b 100%); }
