@@ -421,6 +421,20 @@ fn available_destination_with_reservations(
     unreachable!("the filename search space is exhausted")
 }
 
+fn absolute_download_destination(directory: &Path, suggested: &str) -> Result<PathBuf, String> {
+    let canonical_directory = directory
+        .canonicalize()
+        .map_err(|error| format!("No se pudo resolver la carpeta de descarga: {error}"))?;
+    if !canonical_directory.is_dir() {
+        return Err("La ubicación de descarga no es un directorio.".to_string());
+    }
+    Ok(available_destination_with_reservations(
+        &canonical_directory,
+        suggested,
+        &HashSet::new(),
+    ))
+}
+
 #[cfg(test)]
 fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
     available_destination_with_reservations(directory, suggested, &HashSet::new())
