@@ -1135,11 +1135,19 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let weak_tabs = Rc::downgrade(tabs);
     let active_for_title = Rc::clone(active_id);
     let controls_for_title = controls.clone();
+    let weak_tab_view_for_title = tab_view.downgrade();
     web_view.connect_title_notify(move |view| {
         let value = view.title().map(|value| value.to_string())
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| START_TITLE.to_string());
         if let Some(tab_page) = tab_page_ref.upgrade() { tab_page.set_title(&value); }
+        if let Some(tab_view) = weak_tab_view_for_title.upgrade() {
+            CUSTOM_TAB_STRIP.with(|stored| {
+                if let Some(strip) = stored.borrow().as_ref().and_then(|weak| weak.upgrade()) {
+                    refresh_custom_tab_strip(&tab_view, &strip);
+                }
+            });
+        }
         refresh_active(id, &weak_tabs, &active_for_title, &controls_for_title);
     });
 
@@ -1922,9 +1930,10 @@ fn main() -> gtk::glib::ExitCode {
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
-        // One unified browser chrome row: brand, native tab strip, and window controls.
-        let titlebar = adw::HeaderBar::new();
-        titlebar.add_css_class("kalsit-titlebar");
+        // Custom client-side chrome. TabView remains the source of truth for tabs.
+        let window_handle = gtk::WindowHandle::new();
+        let chrome_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        chrome_row.add_css_class("kalsit-titlebar");
         let brand = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         brand.add_css_class("kalsit-brand");
         let brand_logo = gtk::Image::from_icon_name("dev.rhovian.Browser");
@@ -1934,13 +1943,18 @@ fn main() -> gtk::glib::ExitCode {
         brand.append(&brand_logo);
         brand.append(&brand_name);
         brand.set_tooltip_text(Some("Kalsit"));
-        titlebar.pack_start(&brand);
-
-        tab_bar.add_css_class("kalsit-tab-bar");
-        titlebar.pack_start(&tab_bar);
-        titlebar.set_show_end_title_buttons(true);
-        titlebar.set_show_start_title_buttons(false);
-        root.append(&titlebar);
+        chrome_row.append(&brand);
+        chrome_row.append(&tab_strip_scroll);
+        new_tab.add_css_class("kalsit-new-tab");
+        chrome_row.append(&new_tab);
+        let flexible_space = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        flexible_space.set_hexpand(true);
+        chrome_row.append(&flexible_space);
+        let window_controls = gtk::WindowControls::new(gtk::PackType::End);
+        window_controls.add_css_class("kalsit-window-controls");
+        chrome_row.append(&window_controls);
+        window_handle.set_child(Some(&chrome_row));
+        root.append(&window_handle);
         root.append(&toolbar);
         let bookmark_scroller = gtk::ScrolledWindow::new();
         bookmark_scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
@@ -2013,11 +2027,16 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-brand { padding: 0 12px 0 4px; }\
              .kalsit-brand image { -gtk-icon-size: 27px; }\
              .kalsit-brand-label { color: #e8e7ff; font-weight: 700; letter-spacing: 0.5px; }\
-             .kalsit-tab-bar { background: #101a30; }\
-             .kalsit-tab-bar tab { min-width: 220px; margin-bottom: 0; }\
-             .kalsit-tab-bar.kalsit-tabs-compact tab { min-width: 118px; }\
-             .kalsit-tab-bar tab:selected { background: #17243d; color: #f0efff; box-shadow: none; border-radius: 9px 9px 0 0; }\
-             .kalsit-tab-bar tab:not(:selected) { background: transparent; }\
+             .kalsit-tab-strip-scroll { min-width: 0; background: #101a30; }\
+             .kalsit-tab-strip { min-height: 42px; background: #101a30; }\
+             .kalsit-tab-item { min-width: 220px; margin: 4px 2px 0; padding: 0 4px; border-radius: 9px 9px 0 0; }\
+             .kalsit-tab-strip.kalsit-tabs-compact .kalsit-tab-item { min-width: 118px; }\
+             .kalsit-tab-item.selected { background: #17243d; color: #f0efff; }\
+             .kalsit-tab-select { min-width: 0; min-height: 34px; padding: 0 5px; }\
+             .kalsit-tab-select > box { min-width: 0; }\
+             .kalsit-tab-close { min-width: 25px; min-height: 25px; padding: 0; }\
+             .kalsit-new-tab { min-width: 34px; min-height: 34px; padding: 0; border-radius: 9px; }\
+             .kalsit-window-controls { margin-left: 4px; }\
              .kalsit-toolbar { min-height: 46px; padding: 5px 10px; border: 0; background: #17243d; }\
              .kalsit-toolbar-compact { padding-left: 5px; padding-right: 5px; }\
              .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
