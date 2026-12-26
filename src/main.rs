@@ -729,7 +729,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     background_picker.add_css_class("kalsit-background-picker");
     let start_for_background = start.downgrade();
     let settings_for_background = Rc::clone(settings);
-    let status_for_background = status.downgrade();
+    let status_for_background = controls.status.clone();
     background_picker.connect_changed(move |picker| {
         let Some(background) = picker.active_id() else { return };
         let previous = settings_for_background.borrow().start_background.clone();
