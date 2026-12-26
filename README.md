@@ -4,21 +4,26 @@ Navegador web de escritorio ligero y centrado en la privacidad para Linux, desar
 
 Kalsit is a lightweight, privacy-focused desktop web browser for Linux, built with Rust, GTK 4 and WebKitGTK 6.0.
 
-> **Estado / Status:** prototipo funcional en desarrollo / working prototype in development. La aplicación tiene navegación básica, historial en memoria, pestañas GTK con una vista WebKit por pestaña y una sesión normal compartida. El código aún no se ha compilado ni probado en una sesión de escritorio.
+> **Estado / Status:** prototipo funcional en desarrollo / working prototype in development. La aplicación tiene navegación básica, historial en memoria, pestañas dinámicas AdwTabView con una vista WebKit por pestaña y una sesión normal compartida. El código aún no se ha compilado ni probado en una sesión de escritorio.
 >
-> The application has basic navigation, in-memory history, GTK tabs with one WebKit view per tab, and a shared normal session. The code has not yet been compiled or tested in a desktop session.
+> The application has basic navigation, in-memory history, dynamic AdwTabView tabs with one WebKit view per tab, and a shared normal session. The code has not yet been compiled or tested in a desktop session.
 
 ## Alcance actual / Current scope
 
 - Escritorio Linux; inicialmente Debian 13. / Linux desktop; initially Debian 13.
-- Interfaz nativa GTK 4. / Native GTK 4 interface.
+- Interfaz nativa GTK 4. / Native GTK 4 interface with libadwaita's dynamic tab widgets.
 - WebKitGTK 6.0 como motor inicial candidato. / WebKitGTK 6.0 as the initial engine candidate.
 - Página de inicio local, sin solicitudes de red al abrir la aplicación. / Local start page with no network request on application launch.
 - Barra de dirección reutilizada para búsquedas y navegación desde cualquier página. / One address bar reused for search and navigation from any page.
 - Navegación atrás/adelante, inicio, recarga y detener carga. / Back/forward navigation, home, reload, and stop loading.
 - Atajos de teclado básicos: `Ctrl+L` enfoca y selecciona la barra de direcciones, `Ctrl+T` abre una pestaña, `Ctrl+W` cierra la pestaña actual y `Ctrl+R` recarga. / Basic keyboard shortcuts: `Ctrl+L` focuses and selects the address bar, `Ctrl+T` opens a tab, `Ctrl+W` closes the current tab, and `Ctrl+R` reloads.
+- Barra de marcadores persistente con guardado de la página actual, apertura y eliminación de entradas desde el administrador; almacenamiento local limitado y validado a destinos HTTP(S). / Persistent bookmarks bar with save-current-page, open, and remove actions in its manager; bounded local storage restricted to validated HTTP(S) destinations.
+- Página de nueva pestaña con buscador, accesos rápidos y distribución adaptable mediante FlowBox. / New-tab page with search, quick links, and an adaptive FlowBox layout.
+- Selector de cinco paisajes ilustrados en la página de nueva pestaña; la elección se guarda en la configuración local y se restaura al abrir Kalsit. / Five illustrated start-page landscapes; the selection is saved locally and restored when Kalsit starts.
+- Selector de cinco paisajes ilustrados en la página de nueva pestaña: aurora, atardecer, bosque, océano y noche. El cambio afecta al fondo de esa pestaña; las nuevas pestañas comienzan con Aurora. / Five illustrated start-page landscapes: aurora, sunset, forest, ocean, and night. The selection applies to that tab; new tabs start with Aurora.
 - **Historial** compartido entre pestañas, limitado a las últimas 30 direcciones confirmadas durante la sesión, con opción **Borrar historial reciente**. / Shared **history** across tabs, limited to the last 30 committed session addresses, with a **Clear history** action.
-- Pestañas GTK: crear, seleccionar, cerrar, reordenar y reemplazar la última pestaña cerrada. / GTK tabs: create, select, close, reorder, and replace the final closed tab.
+- Pestañas AdwTabView: crear, seleccionar, cerrar y reordenar mediante arrastre. Cerrar la última pestaña termina la aplicación. / AdwTabView tabs: create, select, close, and reorder by dragging. Closing the final tab exits the application.
+- Indicador de captura multimedia por pestaña; al activarlo detiene la captura de cámara, micrófono o pantalla de esa página. / Per-tab media-capture indicator; activating it stops that page's camera, microphone, or display capture.
 - Una vista WebKit por pestaña; las pestañas normales comparten una sesión de red. / One WebKit view per tab; ordinary tabs share one network session.
 - Gestor inicial de descargas ligado a `NetworkSession`: lista, progreso estimado, cancelación, nombres saneados y selección de nombres que no sobrescriben archivos existentes. / Initial `NetworkSession`-owned download manager: list, estimated progress, cancellation, sanitized filenames, and non-overwriting destination selection.
 - Las solicitudes `target=_blank` y `window.open()` crean pestañas relacionadas, presentadas cuando WebKit emite `ready-to-show`; no abren ventanas GTK independientes. / `target=_blank` and `window.open()` requests create related tabs, presented when WebKit emits `ready-to-show`; they do not open separate GTK windows.
@@ -40,7 +45,9 @@ The engine remains subject to compatibility testing before it is treated as a fi
 Instala los paquetes de desarrollo nativos / Install the native development packages:
 
 ```sh
-sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev
+
+Kalsit uses libadwaita 1.4 or newer for native adaptive window breakpoints. / Kalsit requires libadwaita 1.4 or newer for native adaptive window breakpoints.
 ```
 
 Instala una versión de Rust que cumpla los requisitos del proyecto y ejecuta / Install a Rust toolchain that satisfies the project requirements, then run:
@@ -57,6 +64,8 @@ The application opens a local start page and does not load an external site unti
 La lógica de historial, resolución, codificación de búsquedas y lectura/escritura de preferencias tiene pruebas unitarias escritas, pero todavía no se ha ejecutado una compilación ni las pruebas en Debian 13.
 
 The history, address-resolution, search-encoding, and preference load/save logic has unit tests, but neither a build nor the tests have yet been run on Debian 13.
+
+La página de inicio incluye el paisaje nocturno de Kalsit y conserva otros fondos seleccionables. El emblema SVG se usa como logo del navegador y como icono de escritorio; `make install` lo instala en el tema hicolor del sistema. / The start page includes the Kalsit night landscape and keeps other selectable backgrounds. The SVG emblem is used as the browser logo and desktop application icon; `make install` installs it into the system hicolor icon theme.
 
 ## Instalación local / Local installation
 

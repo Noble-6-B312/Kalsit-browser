@@ -1,5 +1,5 @@
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -391,14 +391,18 @@ fn trim_completed_rows(list: &gtk::Box, max_rows: usize) {
     }
 }
 
-fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
+fn available_destination_with_reservations(
+    directory: &Path,
+    suggested: &str,
+    reserved: &HashSet<PathBuf>,
+) -> PathBuf {
     let filename = safe_filename(suggested);
     let original = Path::new(&filename);
     let stem = original.file_stem().and_then(|s| s.to_str()).unwrap_or("download");
     let extension = original.extension().and_then(|s| s.to_str());
 
     let candidate = directory.join(&filename);
-    if !path_entry_exists(&candidate) {
+    if !path_entry_exists(&candidate) && !reserved.contains(&candidate) {
         return candidate;
     }
 
@@ -410,29 +414,35 @@ fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
             _ => format!("{stem} ({index})"),
         };
         let candidate = directory.join(renamed);
-        if !path_entry_exists(&candidate) {
+        if !path_entry_exists(&candidate) && !reserved.contains(&candidate) {
             return candidate;
         }
     }
     unreachable!("the filename search space is exhausted")
 }
 
-/// Resolve the downloads directory before handing a destination to WebKit.
-/// WebKitDownload::set_destination requires an absolute filesystem path.
+#[cfg(test)]
 fn absolute_download_destination(directory: &Path, suggested: &str) -> Result<PathBuf, String> {
-    let directory = fs::canonicalize(directory)
-        .map_err(|error| format!("No se pudo resolver la carpeta Descargas: {error}"))?;
-    if !directory.is_absolute() || !directory.is_dir() {
-        return Err("La carpeta Descargas no es una ruta absoluta válida".to_string());
+    let canonical_directory = directory
+        .canonicalize()
+        .map_err(|error| format!("No se pudo resolver la carpeta de descarga: {error}"))?;
+    if !canonical_directory.is_dir() {
+        return Err("La ubicación de descarga no es un directorio.".to_string());
     }
-
-    let destination = available_destination(&directory, suggested);
-    if !destination.is_absolute() {
-        return Err("WebKit requiere una ruta absoluta para guardar la descarga".to_string());
-    }
-    Ok(destination)
+    Ok(available_destination_with_reservations(
+        &canonical_directory,
+        suggested,
+        &HashSet::new(),
+    ))
 }
 
+#[cfg(test)]
+fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
+    available_destination_with_reservations(directory, suggested, &HashSet::new())
+}
+
+/// Resolve the downloads directory before handing a destination to WebKit.
+/// WebKitDownload::set_destination requires an absolute filesystem path.
 /// Attaches a session-owned download manager to a GTK list.
 ///
 /// The manager retains active WebKit Download objects independently of their
@@ -446,6 +456,10 @@ pub fn attach(
 ) {
     let active: Rc<std::cell::RefCell<HashMap<u64, webkit6::Download>>> =
         Rc::new(std::cell::RefCell::new(HashMap::new()));
+    // WebKit's destination decision callbacks run on the UI context. Reserve
+    // paths immediately so simultaneous same-name downloads get distinct files.
+    let reserved_destinations: Rc<RefCell<HashSet<PathBuf>>> =
+        Rc::new(RefCell::new(HashSet::new()));
     let next_id = Rc::new(Cell::new(1_u64));
     let weak_list = list.downgrade();
     let indicator_for_start = indicator.clone();
@@ -571,48 +585,121 @@ pub fn attach(
 
         let failed = Rc::new(Cell::new(false));
         let cancelled_by_user = Rc::new(Cell::new(false));
+        let selected_destination: Rc<RefCell<Option<PathBuf>>> =
+            Rc::new(RefCell::new(None));
+        let selected_for_destination = Rc::clone(&selected_destination);
+        let reservations_for_destination = Rc::clone(&reserved_destinations);
         let failed_for_destination = Rc::clone(&failed);
         let name_for_destination = name.downgrade();
         download.connect_decide_destination(move |download, suggested| {
-            let Some(directory) = downloads_directory() else {
-                failed_for_destination.set(true);
-                if let Some(name) = name_for_destination.upgrade() {
-                    name.set_text("No se encontró el directorio Descargas");
-                }
-                download.cancel();
-                return true;
-            };
-
-            let destination = match absolute_download_destination(&directory, suggested) {
-                Ok(destination) => destination,
-                Err(error) => {
-                    failed_for_destination.set(true);
-                    if let Some(name) = name_for_destination.upgrade() {
-                        name.set_text(&format!("No se pudo preparar la descarga: {error}"));
+            let dialog = gtk::FileDialog::new();
+            dialog.set_title("Guardar descarga");
+            let suggested_name = safe_filename(suggested);
+            dialog.set_initial_name(Some(&suggested_name));
+            if let Some(directory) = downloads_directory() {
+                if let Ok(directory) = fs::canonicalize(directory) {
+                    if directory.is_dir() {
+                        let folder = gtk::gio::File::for_path(&directory);
+                        dialog.set_initial_folder(Some(&folder));
                     }
-                    download.cancel();
-                    return true;
                 }
-            };
-            let Some(destination_path) = destination.to_str() else {
-                failed_for_destination.set(true);
-                if let Some(name) = name_for_destination.upgrade() {
-                    name.set_text("La ruta de descarga no es válida para WebKit");
-                }
-                download.cancel();
-                return true;
-            };
-            // The canonicalized path is absolute and is passed as a filesystem
-            // path, never as a file:// URI.
-            download.set_allow_overwrite(false);
-            download.set_destination(destination_path);
-            if let Some(name) = name_for_destination.upgrade() {
-                name.set_text(
-                    destination.file_name()
-                        .and_then(|value| value.to_str())
-                        .unwrap_or("Descarga"),
-                );
             }
+
+            let download_for_dialog = download.clone();
+            let selected_for_dialog = Rc::clone(&selected_for_destination);
+            let reservations_for_dialog = Rc::clone(&reservations_for_destination);
+            let failed_for_dialog = Rc::clone(&failed_for_destination);
+            let name_for_dialog = name_for_destination.clone();
+            let parent = gtk::Application::default().active_window();
+            dialog.save(
+                parent.as_ref(),
+                None::<&gtk::gio::Cancellable>,
+                move |result| {
+                    let file = match result {
+                        Ok(file) => file,
+                        Err(_) => {
+                            // Closing the chooser is an intentional cancellation,
+                            // not a request to silently use the default folder.
+                            failed_for_dialog.set(true);
+                            if let Some(name) = name_for_dialog.upgrade() {
+                                name.set_text("Descarga cancelada");
+                            }
+                            download_for_dialog.cancel();
+                            return;
+                        }
+                    };
+
+                    let Some(chosen_path) = file.path() else {
+                        failed_for_dialog.set(true);
+                        if let Some(name) = name_for_dialog.upgrade() {
+                            name.set_text("No se pudo resolver la ruta elegida");
+                        }
+                        download_for_dialog.cancel();
+                        return;
+                    };
+                    let Some(chosen_name) = chosen_path.file_name().and_then(|value| value.to_str()) else {
+                        failed_for_dialog.set(true);
+                        download_for_dialog.cancel();
+                        return;
+                    };
+                    let Some(chosen_parent) = chosen_path.parent() else {
+                        failed_for_dialog.set(true);
+                        download_for_dialog.cancel();
+                        return;
+                    };
+                    let canonical_parent = match fs::canonicalize(chosen_parent) {
+                        Ok(directory) if directory.is_absolute() && directory.is_dir() => directory,
+                        _ => {
+                            failed_for_dialog.set(true);
+                            if let Some(name) = name_for_dialog.upgrade() {
+                                name.set_text("La carpeta seleccionada ya no está disponible");
+                            }
+                            download_for_dialog.cancel();
+                            return;
+                        }
+                    };
+
+                    // Sanitize the chosen leaf name and never follow or replace an
+                    // existing entry. If it became occupied while the dialog was
+                    // open, choose the next free name in the same directory.
+                    let chosen_name = safe_filename(chosen_name);
+                    let proposed = canonical_parent.join(&chosen_name);
+                    let destination = {
+                        let mut reserved = reservations_for_dialog.borrow_mut();
+                        let destination = if path_entry_exists(&proposed)
+                            || reserved.contains(&proposed)
+                        {
+                            available_destination_with_reservations(
+                                &canonical_parent,
+                                &chosen_name,
+                                &reserved,
+                            )
+                        } else {
+                            proposed
+                        };
+                        reserved.insert(destination.clone());
+                        destination
+                    };
+                    *selected_for_dialog.borrow_mut() = Some(destination.clone());
+                    let Some(destination_path) = destination.to_str() else {
+                        failed_for_dialog.set(true);
+                        reservations_for_dialog.borrow_mut().remove(&destination);
+                        selected_for_dialog.borrow_mut().take();
+                        download_for_dialog.cancel();
+                        return;
+                    };
+
+                    download_for_dialog.set_allow_overwrite(false);
+                    download_for_dialog.set_destination(destination_path);
+                    if let Some(name) = name_for_dialog.upgrade() {
+                        name.set_text(
+                            destination.file_name()
+                                .and_then(|value| value.to_str())
+                                .unwrap_or("Descarga"),
+                        );
+                    }
+                },
+            );
             true
         });
 
@@ -642,8 +729,13 @@ pub fn attach(
         let progress_for_failure = progress.downgrade();
         let failed_for_signal = Rc::clone(&failed);
         let cancelled_for_signal = Rc::clone(&cancelled_by_user);
+        let selected_for_failure = Rc::clone(&selected_destination);
+        let reservations_for_failure = Rc::clone(&reserved_destinations);
         download.connect_failed(move |_, error| {
             failed_for_signal.set(true);
+            if let Some(path) = selected_for_failure.borrow_mut().take() {
+                reservations_for_failure.borrow_mut().remove(&path);
+            }
             if let Some(name) = name_for_failure.upgrade() {
                 if cancelled_for_signal.get() {
                     name.set_text("Descarga cancelada");
@@ -673,7 +765,12 @@ pub fn attach(
         let indicator_for_finish = indicator_for_finish.clone();
         let label_for_finish = label_for_finish.clone();
         let history_for_finish = Rc::clone(&history);
+        let selected_for_finish = Rc::clone(&selected_destination);
+        let reservations_for_finish = Rc::clone(&reserved_destinations);
         download.connect_finished(move |download| {
+            if let Some(path) = selected_for_finish.borrow_mut().take() {
+                reservations_for_finish.borrow_mut().remove(&path);
+            }
             active_for_finish.borrow_mut().remove(&id);
             if active_for_finish.borrow().is_empty() {
                 indicator_for_finish.stop();
@@ -702,44 +799,65 @@ pub fn attach(
                 }
                 if let Some(path) = destination.as_ref().filter(|path| is_regular_file(path)) {
                     if let Some(filename) = path.file_name().and_then(|name| name.to_str()) {
-                        if let Err(error) = remember_download(
-                            &history_for_finish,
-                            filename.to_string(),
-                            download.received_data_length(),
-                        ) {
-                            show_history_error(&error);
-                        }
+                        // The persisted history intentionally stores only a filename
+                        // and size, not arbitrary absolute paths. Keep that history scoped
+                        // to the standard Downloads directory so entries never point to a
+                        // different file with the same name in another chosen folder.
+                        let recorded_in_history = downloads_directory()
+                            .and_then(|directory| fs::canonicalize(directory).ok())
+                            .is_some_and(|directory| {
+                                path.parent()
+                                    .and_then(|parent| fs::canonicalize(parent).ok())
+                                    .is_some_and(|parent| parent == directory)
+                            });
+                        let recorded_in_history = if recorded_in_history {
+                            match remember_download(
+                                &history_for_finish,
+                                filename.to_string(),
+                                download.received_data_length(),
+                            ) {
+                                Ok(()) => true,
+                                Err(error) => {
+                                    show_history_error(&error);
+                                    false
+                                }
+                            }
+                        } else {
+                            false
+                        };
                         if let Some(name) = name_for_finish.upgrade() {
                             name.set_text(&format!("{filename} — Completada"));
                         }
-                        if let Some(row) = row_for_finish.upgrade() {
-                            let remove = gtk::Button::with_label("Quitar");
-                            remove.add_css_class("flat");
-                            let history_for_remove = Rc::clone(&history_for_finish);
-                            let row_for_remove = row.downgrade();
-                            let list_for_remove = list_for_finish.clone();
-                            let filename_for_remove = filename.to_string();
-                            remove.connect_clicked(move |_| {
-                                let mut updated = history_for_remove.borrow().clone();
-                                updated.retain(|entry| entry.filename != filename_for_remove);
-                                match save_history(&updated) {
-                                    Ok(()) => {
-                                        *history_for_remove.borrow_mut() = updated;
-                                        if let (Some(list), Some(row)) =
-                                            (list_for_remove.upgrade(), row_for_remove.upgrade())
-                                        {
-                                            list.remove(&row);
+                        if recorded_in_history {
+                            if let Some(row) = row_for_finish.upgrade() {
+                                let remove = gtk::Button::with_label("Quitar");
+                                remove.add_css_class("flat");
+                                let history_for_remove = Rc::clone(&history_for_finish);
+                                let row_for_remove = row.downgrade();
+                                let list_for_remove = list_for_finish.clone();
+                                let filename_for_remove = filename.to_string();
+                                remove.connect_clicked(move |_| {
+                                    let mut updated = history_for_remove.borrow().clone();
+                                    updated.retain(|entry| entry.filename != filename_for_remove);
+                                    match save_history(&updated) {
+                                        Ok(()) => {
+                                            *history_for_remove.borrow_mut() = updated;
+                                            if let (Some(list), Some(row)) =
+                                                (list_for_remove.upgrade(), row_for_remove.upgrade())
+                                            {
+                                                list.remove(&row);
+                                            }
                                         }
+                                        Err(error) => show_history_error(&error),
                                     }
-                                    Err(error) => show_history_error(&error),
+                                });
+                                if let Some(details) = row.first_child()
+                                    .and_then(|child| child.downcast::<gtk::Box>().ok())
+                                {
+                                    details.append(&remove);
                                 }
-                            });
-                            if let Some(details) = row.first_child()
-                                .and_then(|child| child.downcast::<gtk::Box>().ok())
-                            {
-                                details.append(&remove);
+                                row.add_css_class("download-history-row");
                             }
-                            row.add_css_class("download-history-row");
                         }
                     }
                 } else if let Some(name) = name_for_finish.upgrade() {
@@ -806,6 +924,31 @@ mod tests {
 
         assert!(read_history_file(&path).is_err());
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn reserves_distinct_names_for_simultaneous_downloads() {
+        let directory = std::env::temp_dir().join(format!(
+            "caldris-download-reservations-{}-{}",
+            std::process::id(),
+            gtk::glib::uuid_string_random()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+
+        let mut reserved = HashSet::new();
+        let first = available_destination_with_reservations(
+            &directory, "report.pdf", &reserved
+        );
+        reserved.insert(first.clone());
+        let second = available_destination_with_reservations(
+            &directory, "report.pdf", &reserved
+        );
+
+        assert_ne!(first, second);
+        assert_eq!(first.file_name().unwrap(), "report.pdf");
+        assert_eq!(second.file_name().unwrap(), "report (1).pdf");
+
+        std::fs::remove_dir(directory).unwrap();
     }
 
     #[cfg(unix)]

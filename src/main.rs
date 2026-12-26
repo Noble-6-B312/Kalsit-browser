@@ -6,6 +6,7 @@ pub mod threat_service;
 pub mod threat_guard;
 pub mod threat_update;
 pub mod threat_worker;
+mod bookmarks;
 mod downloads;
 mod history;
 mod navigation;
@@ -20,11 +21,48 @@ use navigation::NavigationTarget;
 use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
 use rhovian_browser::permission_store::PermissionManager;
 use rhovian_browser::profile;
+use adw::prelude::*;
 use webkit6::{gtk, prelude::*};
 use webkit6::LoadEvent;
 
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_TITLE: &str = "Nueva pestaña";
+
+fn icon_button(icon_name: &str, tooltip: &str) -> gtk::Button {
+    let button = gtk::Button::new();
+    button.set_child(Some(&gtk::Image::from_icon_name(icon_name)));
+    button.set_tooltip_text(Some(tooltip));
+    button.add_css_class("kalsit-nav-button");
+    button
+}
+
+fn menu_action_button(icon_name: &str, label: &str) -> gtk::Button {
+    let button = gtk::Button::new();
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    content.set_margin_top(5);
+    content.set_margin_bottom(5);
+    content.set_margin_start(8);
+    content.set_margin_end(8);
+    let image = gtk::Image::from_icon_name(icon_name);
+    image.set_pixel_size(18);
+    let text = gtk::Label::new(Some(label));
+    text.set_xalign(0.0);
+    text.set_hexpand(true);
+    content.append(&image);
+    content.append(&text);
+    button.set_child(Some(&content));
+    button.add_css_class("flat");
+    button.add_css_class("kalsit-menu-item");
+    button
+}
+
+fn menu_section_label(label: &str) -> gtk::Label {
+    let heading = gtk::Label::new(Some(label));
+    heading.set_xalign(0.0);
+    heading.add_css_class("heading");
+    heading.add_css_class("kalsit-menu-section");
+    heading
+}
 
 fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
     gtk::AlertDialog::builder()
@@ -57,6 +95,7 @@ fn choose_alert(
 
 struct TabRecord {
     page: gtk::Box,
+    tab_page: adw::TabPage,
     stack: gtk::Stack,
     web_view: webkit6::WebView,
     load_failure: Option<String>,
@@ -67,8 +106,8 @@ struct TabRecord {
 type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
 
 struct BrowserController {
-    window: gtk::ApplicationWindow,
-    notebook: gtk::Notebook,
+    window: adw::ApplicationWindow,
+    tab_view: adw::TabView,
     tabs: Tabs,
     session: webkit6::NetworkSession,
     web_context: webkit6::WebContext,
@@ -78,6 +117,7 @@ struct BrowserController {
     controls: Controls,
     history: Rc<RefCell<VisitHistory>>,
     history_list: gtk::Box,
+    settings: Rc<RefCell<settings::BrowserSettings>>,
 }
 
 impl BrowserController {
@@ -99,7 +139,7 @@ impl BrowserController {
             view
         } else {
             let (view, _) = append_tab(
-                &self.notebook, &self.tabs, &self.session, &self.web_context, &self.permission_manager,
+                &self.tab_view, &self.tabs, &self.settings, &self.session, &self.web_context, &self.permission_manager,
                 &self.active_id, &self.next_id, &self.controls,
                 Some(&self.history), &self.history_list, None, false,
             );
@@ -252,7 +292,20 @@ fn attach_navigation_policy(web_view: &webkit6::WebView) {
 }
 
 fn attach_permission_policy(web_view: &webkit6::WebView) {
-    web_view.connect_permission_request(|view, request| {
+    // A permission prompt is asynchronous. Invalidate it whenever this view
+    // starts another navigation so an old page cannot receive approval later.
+    let navigation_generation = Rc::new(Cell::new(0_u64));
+    let generation_for_load = Rc::clone(&navigation_generation);
+    web_view.connect_load_changed(move |_view, event| {
+        if event == LoadEvent::Started {
+            generation_for_load.set(generation_for_load.get().wrapping_add(1));
+        }
+    });
+
+    web_view.connect_permission_request(move |view, request| {
+        let request_generation = navigation_generation.get();
+        let generation_for_response = Rc::clone(&navigation_generation);
+        let weak_view = view.downgrade();
         let permission = if let Some(media) =
             request.downcast_ref::<webkit6::UserMediaPermissionRequest>()
         {
@@ -285,7 +338,10 @@ fn attach_permission_policy(web_view: &webkit6::WebView) {
             &["No permitir", "Permitir"],
             0,
             move |response| {
-                if response == Ok(1) {
+                let request_is_current = weak_view.upgrade().is_some_and(|_view| {
+                    generation_for_response.get() == request_generation
+                });
+                if response == Ok(1) && request_is_current {
                     pending_request.allow();
                 } else {
                     pending_request.deny();
@@ -309,11 +365,19 @@ fn capture_state_text(
     }
 }
 
-fn refresh_capture_indicator(
-    view: &webkit6::WebView,
-    indicator: &gtk::Label,
-    stop: &gtk::Button,
-) {
+fn stop_media_capture(view: &webkit6::WebView) {
+    if view.camera_capture_state() != webkit6::MediaCaptureState::None {
+        view.set_camera_capture_state(webkit6::MediaCaptureState::None);
+    }
+    if view.microphone_capture_state() != webkit6::MediaCaptureState::None {
+        view.set_microphone_capture_state(webkit6::MediaCaptureState::None);
+    }
+    if view.display_capture_state() != webkit6::MediaCaptureState::None {
+        view.set_display_capture_state(webkit6::MediaCaptureState::None);
+    }
+}
+
+fn refresh_capture_indicator(view: &webkit6::WebView, tab_page: &adw::TabPage) {
     let mut active = Vec::new();
 
     if let Some(value) = capture_state_text(
@@ -332,9 +396,16 @@ fn refresh_capture_indicator(
         active.push(value);
     }
 
-    indicator.set_text(&active.join(" · "));
-    indicator.set_visible(!active.is_empty());
-    stop.set_visible(!active.is_empty());
+    if active.is_empty() {
+        tab_page.set_indicator_icon(None::<&gtk::gio::ThemedIcon>);
+        tab_page.set_indicator_tooltip("");
+        tab_page.set_indicator_activatable(false);
+    } else {
+        let icon = gtk::gio::ThemedIcon::new("camera-video-symbolic");
+        tab_page.set_indicator_icon(Some(&icon));
+        tab_page.set_indicator_tooltip(&format!("Captura activa: {}", active.join(" · ")));
+        tab_page.set_indicator_activatable(true);
+    }
 }
 
 fn active_view(tabs: &Tabs, active_id: &Cell<u32>) -> Option<webkit6::WebView> {
@@ -371,8 +442,11 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     if !showing_web && !address.text().is_empty() { address.set_text(""); }
     back.set_sensitive(showing_web && tab.web_view.can_go_back());
     forward.set_sensitive(showing_web && tab.web_view.can_go_forward());
-    reload.set_sensitive(showing_web && !tab.web_view.is_loading() && !uri.is_empty());
-    stop.set_sensitive(showing_web && tab.web_view.is_loading());
+    let loading = showing_web && tab.web_view.is_loading();
+    reload.set_sensitive(showing_web && !loading && !uri.is_empty());
+    stop.set_sensitive(loading);
+    reload.set_visible(showing_web && !loading);
+    stop.set_visible(loading);
     home.set_sensitive(showing_web);
     let status_text = if !showing_web {
         "Página de inicio".to_string()
@@ -433,34 +507,290 @@ fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>
     }
 }
 
-fn close_tab(notebook: &gtk::Notebook, page: &gtk::Box, tabs: &Tabs,
-             session: &webkit6::NetworkSession, web_context: &webkit6::WebContext,
-             permission_manager: &Rc<RefCell<PermissionManager>>,
-             active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
-             history: &Rc<RefCell<VisitHistory>>, history_list: &gtk::Box) {
-    let removed_id = tabs.borrow().iter()
-        .find_map(|(id, tab)| (tab.page == *page).then_some(*id));
-    if let Some(index) = notebook.page_num(page) { notebook.remove_page(Some(index)); }
-    if let Some(id) = removed_id {
-        permission_manager.borrow_mut().clear_tab(u64::from(id));
-        tabs.borrow_mut().remove(&id);
+fn refresh_bookmark_bar(
+    container: &gtk::Box,
+    store: &Rc<RefCell<Option<bookmarks::BookmarkStore>>>,
+    tabs: &Tabs,
+    active_id: &Rc<Cell<u32>>,
+) {
+    while let Some(child) = container.first_child() { container.remove(&child); }
+    let entries = store.borrow().as_ref().map(|store| store.entries().to_vec()).unwrap_or_default();
+    if entries.is_empty() {
+        let empty = gtk::Label::new(Some("Tus marcadores aparecerán aquí"));
+        empty.add_css_class("kalsit-bookmark-empty");
+        container.append(&empty);
+        return;
     }
-
-    if notebook.n_pages() == 0 {
-        append_tab(notebook, tabs, session, web_context, permission_manager, active_id, next_id, controls, Some(history), history_list, None, false);
-    } else if let Some(index) = notebook.current_page() {
-        if let Some(current) = notebook.nth_page(Some(index)) {
-            let selected = tabs.borrow().iter()
-                .find_map(|(id, tab)| (tab.page == current).then_some(*id));
-            if let Some(id) = selected {
-                active_id.set(id);
-                refresh_active(id, &Rc::downgrade(tabs), active_id, controls);
+    for bookmark in entries {
+        let button = gtk::Button::with_label(&bookmark.title);
+        button.set_tooltip_text(Some(&bookmark.url));
+        button.add_css_class("kalsit-bookmark-item");
+        let tabs_for_click = tabs.clone();
+        let active_for_click = Rc::clone(active_id);
+        let url = bookmark.url.clone();
+        button.connect_clicked(move |_| {
+            if let Some(tab) = tabs_for_click.borrow().get(&active_for_click.get()) {
+                tab.stack.set_visible_child_name("web");
+                tab.web_view.load_uri(&url);
             }
-        }
+        });
+        container.append(&button);
     }
 }
 
-fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkSession,
+fn show_rename_bookmark_dialog(
+    parent: Option<&gtk::Window>,
+    current_title: &str,
+    url: String,
+    store: &Rc<RefCell<Option<bookmarks::BookmarkStore>>>,
+    container: &gtk::Box,
+    tabs: &Tabs,
+    active_id: &Rc<Cell<u32>>,
+    bookmark_bar: &gtk::Box,
+) {
+    let dialog = gtk::Window::builder()
+        .title("Renombrar marcador")
+        .modal(true)
+        .default_width(380)
+        .resizable(false)
+        .build();
+    if let Some(parent) = parent {
+        dialog.set_transient_for(Some(parent));
+    }
+
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    content.set_margin_top(18);
+    content.set_margin_bottom(18);
+    content.set_margin_start(18);
+    content.set_margin_end(18);
+
+    let description = gtk::Label::new(Some("Escribe el nuevo nombre para este marcador."));
+    description.set_xalign(0.0);
+    description.set_wrap(true);
+    let entry = gtk::Entry::new();
+    entry.set_text(current_title);
+    entry.set_activates_default(true);
+    entry.set_placeholder_text(Some("Nombre del marcador"));
+
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    actions.set_halign(gtk::Align::End);
+    let cancel = gtk::Button::with_label("Cancelar");
+    let save = gtk::Button::with_label("Guardar");
+    save.add_css_class("suggested-action");
+    actions.append(&cancel);
+    actions.append(&save);
+
+    content.append(&description);
+    content.append(&entry);
+    content.append(&actions);
+    dialog.set_child(Some(&content));
+
+    let dialog_weak = dialog.downgrade();
+    cancel.connect_clicked(move |_| {
+        if let Some(dialog) = dialog_weak.upgrade() {
+            dialog.close();
+        }
+    });
+
+    let dialog_weak = dialog.downgrade();
+    let entry_for_save = entry.clone();
+    let store_for_save = Rc::clone(store);
+    let list_for_save = container.downgrade();
+    let tabs_for_save = tabs.clone();
+    let active_for_save = Rc::clone(active_id);
+    let bar_for_save = bookmark_bar.clone();
+    let parent_for_error = parent.cloned();
+    save.connect_clicked(move |_| {
+        let new_title = entry_for_save.text().to_string();
+        let result = match store_for_save.borrow_mut().as_mut() {
+            Some(store) => store.rename(&url, &new_title),
+            None => Err("No se pudo cargar el almacén de marcadores.".to_string()),
+        };
+
+        match result {
+            Ok(true) => {
+                if let Some(list) = list_for_save.upgrade() {
+                    refresh_bookmark_manager(
+                        &list, &store_for_save, &tabs_for_save, &active_for_save, &bar_for_save,
+                    );
+                }
+                refresh_bookmark_bar(
+                    &bar_for_save, &store_for_save, &tabs_for_save, &active_for_save,
+                );
+                if let Some(dialog) = dialog_weak.upgrade() {
+                    dialog.close();
+                }
+            }
+            Ok(false) => show_alert(
+                parent_for_error.as_ref(),
+                "No se encontró el marcador",
+                "La lista cambió antes de guardar. Cierra este diálogo y vuelve a abrir el administrador de marcadores.",
+            ),
+            Err(error) => show_alert(
+                parent_for_error.as_ref(),
+                "No se pudo renombrar el marcador",
+                &error,
+            ),
+        }
+    });
+
+    dialog.present();
+    entry.grab_focus();
+    entry.select_region(0, -1);
+}
+
+fn refresh_bookmark_manager(
+    container: &gtk::Box,
+    store: &Rc<RefCell<Option<bookmarks::BookmarkStore>>>,
+    tabs: &Tabs,
+    active_id: &Rc<Cell<u32>>,
+    bookmark_bar: &gtk::Box,
+) {
+    while let Some(child) = container.first_child() { container.remove(&child); }
+    let entries = store.borrow().as_ref().map(|store| store.entries().to_vec()).unwrap_or_default();
+    if entries.is_empty() {
+        container.append(&gtk::Label::new(Some("Aún no tienes marcadores guardados.")));
+        return;
+    }
+    for bookmark in entries {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let open = gtk::Button::with_label(&bookmark.title);
+        open.set_tooltip_text(Some(&bookmark.url));
+        open.set_hexpand(true);
+        open.set_halign(gtk::Align::Fill);
+        let tabs_for_open = tabs.clone();
+        let active_for_open = Rc::clone(active_id);
+        let url = bookmark.url.clone();
+        open.connect_clicked(move |_| {
+            if let Some(tab) = tabs_for_open.borrow().get(&active_for_open.get()) {
+                tab.stack.set_visible_child_name("web");
+                tab.web_view.load_uri(&url);
+            }
+        });
+        let rename = gtk::Button::new();
+        rename.set_child(Some(&gtk::Image::from_icon_name("document-edit-symbolic")));
+        rename.set_tooltip_text(Some("Renombrar marcador"));
+        rename.add_css_class("flat");
+        let store_for_rename = Rc::clone(store);
+        let list_for_rename = container.downgrade();
+        let tabs_for_rename = tabs.clone();
+        let active_for_rename = Rc::clone(active_id);
+        let bar_for_rename = bookmark_bar.clone();
+        let title_for_rename = bookmark.title.clone();
+        let url_for_rename = bookmark.url.clone();
+        let parent_for_rename = container.root()
+            .and_then(|root| root.downcast::<gtk::Window>().ok());
+        rename.connect_clicked(move |_| {
+            if let Some(list) = list_for_rename.upgrade() {
+                show_rename_bookmark_dialog(
+                    parent_for_rename.as_ref(),
+                    &title_for_rename,
+                    url_for_rename.clone(),
+                    &store_for_rename,
+                    &list,
+                    &tabs_for_rename,
+                    &active_for_rename,
+                    &bar_for_rename,
+                );
+            }
+        });
+
+        let remove = gtk::Button::new();
+        remove.set_child(Some(&gtk::Image::from_icon_name("user-trash-symbolic")));
+        remove.set_tooltip_text(Some("Eliminar marcador"));
+        remove.add_css_class("flat");
+        let store_for_remove = Rc::clone(store);
+        let url_for_remove = bookmark.url.clone();
+        let list_ref = container.downgrade();
+        let bar_for_remove = bookmark_bar.clone();
+        let tabs_for_remove = tabs.clone();
+        let active_for_remove = Rc::clone(active_id);
+        remove.connect_clicked(move |_| {
+            if let Some(store) = store_for_remove.borrow_mut().as_mut() {
+                let _ = store.remove(&url_for_remove);
+            }
+            if let Some(list) = list_ref.upgrade() {
+                refresh_bookmark_manager(&list, &store_for_remove, &tabs_for_remove,
+                    &active_for_remove, &bar_for_remove);
+            }
+            refresh_bookmark_bar(&bar_for_remove, &store_for_remove,
+                &tabs_for_remove, &active_for_remove);
+        });
+        row.append(&open);
+        row.append(&rename);
+        row.append(&remove);
+        container.append(&row);
+    }
+}
+
+fn close_tab(tab_view: &adw::TabView, page: &gtk::Box) {
+    let tab_page = tab_view.page(page);
+    tab_view.close_page(&tab_page);
+}
+
+thread_local! {
+    // Decode the bundled start-page artwork once per UI thread. Every tab can
+    // share the immutable GDK texture instead of decoding a fresh copy.
+    static START_BACKGROUND_TEXTURE: RefCell<Option<gtk::gdk::Texture>> =
+        const { RefCell::new(None) };
+}
+
+fn shared_start_background_texture() -> gtk::gdk::Texture {
+    START_BACKGROUND_TEXTURE.with(|cached| {
+        if let Some(texture) = cached.borrow().as_ref() {
+            return texture.clone();
+        }
+
+        let bytes = gtk::glib::Bytes::from_static(
+            include_bytes!("../data/kalsit-night-landscape.jpg"),
+        );
+        let texture = gtk::gdk::Texture::from_bytes(&bytes)
+            .expect("El fondo integrado de Kalsit debe ser una imagen válida");
+        *cached.borrow_mut() = Some(texture.clone());
+        texture
+    })
+}
+
+fn background_id(index: u32) -> Option<&'static str> {
+    match index {
+        0 => Some("castle"),
+        1 => Some("aurora"),
+        2 => Some("dusk"),
+        3 => Some("forest"),
+        4 => Some("ocean"),
+        5 => Some("night"),
+        _ => None,
+    }
+}
+
+fn background_index(background: &str) -> u32 {
+    match background {
+        "aurora" => 1,
+        "dusk" => 2,
+        "forest" => 3,
+        "ocean" => 4,
+        "night" => 5,
+        _ => 0,
+    }
+}
+
+fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background: &str) {
+    for class in ["kalsit-bg-castle", "kalsit-bg-aurora", "kalsit-bg-dusk", "kalsit-bg-forest", "kalsit-bg-ocean", "kalsit-bg-night"] {
+        start.remove_css_class(class);
+    }
+    let class = match background {
+        "aurora" => "kalsit-bg-aurora",
+        "dusk" => "kalsit-bg-dusk",
+        "forest" => "kalsit-bg-forest",
+        "ocean" => "kalsit-bg-ocean",
+        "night" => "kalsit-bg-night",
+        _ => "kalsit-bg-castle",
+    };
+    picture.set_visible(background == "castle");
+    start.add_css_class(class);
+}
+
+fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settings::BrowserSettings>>, session: &webkit6::NetworkSession,
               web_context: &webkit6::WebContext,
               permission_manager: &Rc<RefCell<PermissionManager>>, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
               history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box,
@@ -499,19 +829,145 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
 
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
-    let start = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    let start = gtk::Overlay::new();
     start.add_css_class("kalsit-start");
-    start.set_halign(gtk::Align::Center);
-    start.set_valign(gtk::Align::Center);
+    start.set_halign(gtk::Align::Fill);
+    start.set_valign(gtk::Align::Fill);
+    start.set_hexpand(true);
+    start.set_vexpand(true);
+    let background_picture = gtk::Picture::new();
+    let background_texture = shared_start_background_texture();
+    background_picture.set_paintable(Some(&background_texture));
+    background_picture.set_content_fit(gtk::ContentFit::Cover);
+    background_picture.set_can_shrink(true);
+    background_picture.set_hexpand(true);
+    background_picture.set_vexpand(true);
+    start.set_child(Some(&background_picture));
+    let shade = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    shade.add_css_class("kalsit-start-shade");
+    shade.set_hexpand(true);
+    shade.set_vexpand(true);
+    shade.set_can_target(false);
+    start.add_overlay(&shade);
+    set_start_background(&start, &background_picture, settings.borrow().start_background.as_str());
+    let start_content = gtk::Box::new(gtk::Orientation::Vertical, 14);
+    start_content.set_halign(gtk::Align::Center);
+    start_content.set_valign(gtk::Align::Center);
+    start_content.set_margin_top(48);
+    start_content.set_margin_bottom(48);
+    start_content.set_margin_start(24);
+    start_content.set_margin_end(24);
+    let heading_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    heading_row.set_halign(gtk::Align::Center);
+    let logo = gtk::Image::from_icon_name("dev.rhovian.Browser");
+    logo.set_pixel_size(48);
+    logo.add_css_class("kalsit-start-logo");
     let heading = gtk::Label::new(Some("Kalsit"));
     heading.add_css_class("kalsit-start-title");
-    let message = gtk::Label::new(Some(
-        "Tu espacio para explorar la web.\nBusca o escribe una dirección en la barra superior.",
-    ));
+    heading_row.append(&logo);
+    heading_row.append(&heading);
+    let search = gtk::Entry::new();
+    search.add_css_class("kalsit-start-search");
+    search.set_placeholder_text(Some("Buscar en la web o escribir una dirección"));
+    search.set_icon_from_icon_name(
+        gtk::EntryIconPosition::Primary,
+        Some("system-search-symbolic"),
+    );
+    search.set_width_chars(42);
+    search.set_max_width_chars(52);
+    search.set_halign(gtk::Align::Center);
+    search.set_hexpand(true);
+    if let Some(address) = controls.address.upgrade() {
+        let address_ref = address.downgrade();
+        search.connect_activate(move |entry| {
+            if let Some(address) = address_ref.upgrade() {
+                address.set_text(entry.text().as_str());
+                address.emit_by_name::<()>("activate", &[]);
+            }
+        });
+    }
+    let shortcuts = gtk::FlowBox::new();
+    shortcuts.set_halign(gtk::Align::Center);
+    shortcuts.set_selection_mode(gtk::SelectionMode::None);
+    shortcuts.set_max_children_per_line(3);
+    shortcuts.set_min_children_per_line(1);
+    shortcuts.set_row_spacing(10);
+    shortcuts.set_column_spacing(10);
+    for (label, icon_name, uri) in [
+        ("DuckDuckGo", "system-search-symbolic", "https://duckduckgo.com/"),
+        ("Wikipedia", "accessories-dictionary-symbolic", "https://www.wikipedia.org/"),
+        ("YouTube", "media-playback-start-symbolic", "https://www.youtube.com/"),
+        ("GitHub", "applications-internet-symbolic", "https://github.com/"),
+        ("Discord", "network-server-symbolic", "https://discord.com/app"),
+        ("Steam", "applications-games-symbolic", "https://store.steampowered.com/"),
+    ] {
+        let shortcut = gtk::Button::new();
+        let shortcut_content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let shortcut_icon = gtk::Image::from_icon_name(icon_name);
+        shortcut_icon.set_pixel_size(18);
+        let shortcut_label = gtk::Label::new(Some(label));
+        shortcut_content.append(&shortcut_icon);
+        shortcut_content.append(&shortcut_label);
+        shortcut.set_child(Some(&shortcut_content));
+        shortcut.add_css_class("kalsit-shortcut");
+        let tabs_for_shortcut = Rc::downgrade(tabs);
+        shortcut.connect_clicked(move |_| {
+            if let Some(tabs) = tabs_for_shortcut.upgrade() {
+                if let Some(tab) = tabs.borrow().get(&id) {
+                    tab.stack.set_visible_child_name("web");
+                    tab.web_view.load_uri(uri);
+                }
+            }
+        });
+        shortcuts.append(&shortcut);
+    }
+    let message = gtk::Label::new(Some("Un espacio tranquilo para explorar, descubrir y seguir tu camino."));
     message.add_css_class("kalsit-start-subtitle");
     message.set_justify(gtk::Justification::Center);
-    start.append(&heading);
-    start.append(&message);
+    let eyebrow = gtk::Label::new(Some("TU ESPACIO EN LA WEB"));
+    eyebrow.add_css_class("kalsit-start-eyebrow");
+    start_content.append(&eyebrow);
+    start_content.append(&heading_row);
+    start_content.append(&search);
+    start_content.append(&shortcuts);
+    start_content.append(&message);
+
+    let background_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    background_row.set_halign(gtk::Align::Center);
+    let background_label = gtk::Label::new(Some("Paisaje"));
+    background_label.add_css_class("kalsit-background-label");
+    let background_picker = gtk::DropDown::from_strings(&[
+        "Castillo lunar", "Aurora", "Atardecer", "Bosque", "Océano", "Noche",
+    ]);
+    background_picker.set_selected(background_index(settings.borrow().start_background.as_str()));
+    background_picker.set_tooltip_text(Some("Cambiar el paisaje de la página de inicio"));
+    background_picker.add_css_class("kalsit-background-picker");
+    let start_for_background = start.downgrade();
+    let picture_for_background = background_picture.downgrade();
+    let settings_for_background = Rc::clone(settings);
+    let status_for_background = controls.status.clone();
+    background_picker.connect_selected_notify(move |picker| {
+        let Some(background) = background_id(picker.selected()) else { return };
+        let previous = settings_for_background.borrow().start_background.clone();
+        if previous == background { return; }
+        settings_for_background.borrow_mut().start_background = background.to_string();
+        let save_result = { settings_for_background.borrow().save() };
+        if let Err(error) = save_result {
+            settings_for_background.borrow_mut().start_background = previous.clone();
+            picker.set_selected(background_index(previous.as_str()));
+            if let Some(status) = status_for_background.upgrade() {
+                status.set_text(&format!("No se pudo guardar el fondo: {error}"));
+            }
+            return;
+        }
+        if let (Some(start), Some(picture)) = (start_for_background.upgrade(), picture_for_background.upgrade()) {
+            set_start_background(&start, &picture, background);
+        }
+    });
+    background_row.append(&background_label);
+    background_row.append(&background_picker);
+    start_content.append(&background_row);
+    start.add_overlay(&start_content);
     stack.add_named(&start, Some("start"));
     stack.add_named(&web_view, Some("web"));
     stack.set_visible_child_name("start");
@@ -520,96 +976,36 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     page.set_hexpand(true);
     page.set_vexpand(true);
     page.append(&stack);
-    let tab_label = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    let title = gtk::Label::new(Some(START_TITLE));
-    title.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    title.set_max_width_chars(22);
-    let capture_indicator = gtk::Label::new(None);
-    capture_indicator.add_css_class("dim-label");
-    capture_indicator.set_tooltip_text(Some(
-        "Esta pestaña está usando uno o más dispositivos multimedia.",
-    ));
-    capture_indicator.set_visible(false);
-    let stop_capture = gtk::Button::with_label("Detener");
-    stop_capture.set_tooltip_text(Some(
-        "Detiene las capturas activas de esta pestaña. La página puede volver a solicitarlas.",
-    ));
-    stop_capture.add_css_class("flat");
-    stop_capture.set_visible(false);
-    let close = gtk::Button::with_label("×");
-    close.set_tooltip_text(Some("Cerrar pestaña"));
-    close.add_css_class("flat");
-    tab_label.append(&title);
-    tab_label.append(&capture_indicator);
-    tab_label.append(&stop_capture);
-    tab_label.append(&close);
-
+    let tab_page = tab_view.append(&page);
+    tab_page.set_title(START_TITLE);
     tabs.borrow_mut().insert(id, TabRecord {
-        page: page.clone(), stack: stack.clone(), web_view: web_view.clone(),
-        load_failure: None, process_failure: None, _session: session.clone(),
+        page: page.clone(), tab_page: tab_page.clone(), stack: stack.clone(),
+        web_view: web_view.clone(), load_failure: None, process_failure: None,
+        _session: session.clone(),
     });
-    notebook.append_page(&page, Some(&tab_label));
-    notebook.set_tab_reorderable(&page, true);
     if defer_presentation {
         page.set_visible(false);
     } else {
-        if let Some(index) = notebook.page_num(&page) { notebook.set_current_page(Some(index)); }
+        tab_view.set_selected_page(&tab_page);
         active_id.set(id);
     }
 
-    let capture_indicator_ref = capture_indicator.downgrade();
-    let stop_capture_ref = stop_capture.downgrade();
-    let capture_view = web_view.clone();
-    let refresh_capture = move || {
-        if let (Some(indicator), Some(stop)) =
-            (capture_indicator_ref.upgrade(), stop_capture_ref.upgrade()) {
-            refresh_capture_indicator(&capture_view, &indicator, &stop);
-        }
-    };
-    web_view.connect_notify_local(Some("camera-capture-state"), move |_, _| {
-        refresh_capture();
-    });
-
-    let capture_indicator_ref = capture_indicator.downgrade();
-    let stop_capture_ref = stop_capture.downgrade();
-    let capture_view = web_view.clone();
-    web_view.connect_notify_local(Some("microphone-capture-state"), move |_, _| {
-        if let (Some(indicator), Some(stop)) =
-            (capture_indicator_ref.upgrade(), stop_capture_ref.upgrade()) {
-            refresh_capture_indicator(&capture_view, &indicator, &stop);
+    let tab_page_ref = tab_page.downgrade();
+    let capture_view_ref = web_view.downgrade();
+    let refresh_capture: Rc<dyn Fn()> = Rc::new(move || {
+        if let (Some(view), Some(tab_page)) =
+            (capture_view_ref.upgrade(), tab_page_ref.upgrade()) {
+            refresh_capture_indicator(&view, &tab_page);
         }
     });
-
-    let capture_indicator_ref = capture_indicator.downgrade();
-    let stop_capture_ref = stop_capture.downgrade();
-    let capture_view = web_view.clone();
-    web_view.connect_notify_local(Some("display-capture-state"), move |_, _| {
-        if let (Some(indicator), Some(stop)) =
-            (capture_indicator_ref.upgrade(), stop_capture_ref.upgrade()) {
-            refresh_capture_indicator(&capture_view, &indicator, &stop);
-        }
-    });
-
-    let capture_view_for_stop = web_view.clone();
-    let capture_indicator_ref = capture_indicator.downgrade();
-    let stop_capture_ref = stop_capture.downgrade();
-    stop_capture.connect_clicked(move |_| {
-        if capture_view_for_stop.camera_capture_state() != webkit6::MediaCaptureState::None {
-            capture_view_for_stop.set_camera_capture_state(webkit6::MediaCaptureState::None);
-        }
-        if capture_view_for_stop.microphone_capture_state() != webkit6::MediaCaptureState::None {
-            capture_view_for_stop.set_microphone_capture_state(webkit6::MediaCaptureState::None);
-        }
-        if capture_view_for_stop.display_capture_state() != webkit6::MediaCaptureState::None {
-            capture_view_for_stop.set_display_capture_state(webkit6::MediaCaptureState::None);
-        }
-        if let (Some(indicator), Some(stop)) =
-            (capture_indicator_ref.upgrade(), stop_capture_ref.upgrade()) {
-            refresh_capture_indicator(&capture_view_for_stop, &indicator, &stop);
-        }
-    });
-    refresh_capture_indicator(&web_view, &capture_indicator, &stop_capture);
-
+    let refresh = Rc::clone(&refresh_capture);
+    web_view.connect_notify_local(Some("camera-capture-state"), move |_, _| refresh());
+    let refresh = Rc::clone(&refresh_capture);
+    web_view.connect_notify_local(Some("microphone-capture-state"), move |_, _| refresh());
+    let refresh = Rc::clone(&refresh_capture);
+    web_view.connect_notify_local(Some("display-capture-state"), move |_, _| refresh());
+    refresh_capture();
+    
     let weak_tabs = Rc::downgrade(tabs);
     let active = Rc::clone(active_id);
     let controls_for_load = controls.clone();
@@ -619,25 +1015,33 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let tabs_for_history = Rc::downgrade(tabs);
     let active_for_history = Rc::clone(active_id);
     web_view.connect_load_changed(move |view, event| {
-        if event == LoadEvent::Started {
+        if event == LoadEvent::Started || event == LoadEvent::Finished {
             if let Some(tabs) = weak_tabs.upgrade() {
                 if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
-                    tab.load_failure = None;
-                    tab.process_failure = None;
+                    tab.tab_page.set_loading(event == LoadEvent::Started);
+                    if event == LoadEvent::Started {
+                        tab.load_failure = None;
+                        tab.process_failure = None;
+                    }
                 }
             }
+        }
+        if event == LoadEvent::Started {
             if let Some(stack) = stack_for_load.upgrade() { stack.set_visible_child_name("web"); }
         }
         if event == LoadEvent::Committed {
             if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
                 history.borrow_mut().record(uri.as_str());
+                // Keep an already-open history menu current, but avoid rebuilding
+                // its GTK widget tree while the menu is hidden.
                 if let (Some(list), Some(history)) = (history_list_ref.upgrade(), &history_for_load) {
-                    refresh_history_list(&list, history, &tabs_for_history, &active_for_history);
+                    if list.is_mapped() {
+                        refresh_history_list(&list, history, &tabs_for_history, &active_for_history);
+                    }
                 }
             }
         }
         refresh_active(id, &weak_tabs, &active, &controls_for_load);
-        let _ = (&tabs_for_history, &active_for_history);
     });
 
     let weak_tabs_for_error = Rc::downgrade(tabs);
@@ -649,6 +1053,7 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
                 // Do not echo the failing URI: query strings may contain
                 // one-time codes, session tokens, or other sensitive values.
                 tab.load_failure = Some("No se pudo cargar la página.".to_string());
+                tab.tab_page.set_loading(false);
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_error, &controls_for_error);
         }
@@ -663,12 +1068,13 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
             if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
                 // Keep engine-specific termination details out of the UI.
                 tab.process_failure = Some("interrumpido".to_string());
+                tab.tab_page.set_loading(false);
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_process, &controls_for_process);
         }
     });
 
-    let title_ref = title.downgrade();
+    let tab_page_ref = tab_page.downgrade();
     let weak_tabs = Rc::downgrade(tabs);
     let active_for_title = Rc::clone(active_id);
     let controls_for_title = controls.clone();
@@ -676,61 +1082,25 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         let value = view.title().map(|value| value.to_string())
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| START_TITLE.to_string());
-        if let Some(label) = title_ref.upgrade() { label.set_text(&value); }
+        if let Some(tab_page) = tab_page_ref.upgrade() { tab_page.set_title(&value); }
         refresh_active(id, &weak_tabs, &active_for_title, &controls_for_title);
     });
 
-    let weak_notebook = notebook.downgrade();
-    let weak_page = page.downgrade();
-    let weak_tabs = Rc::downgrade(tabs);
-    let session_for_close = session.clone();
-    let web_context_for_close = web_context.clone();
-    let permission_manager_for_close = Rc::clone(permission_manager);
-    let active_for_close = Rc::clone(active_id);
-    let next_for_close = Rc::clone(next_id);
-    let controls_for_close = controls.clone();
-    let history_list_for_close = history_list.downgrade();
-    let history_for_close = history.cloned();
-    close.connect_clicked(move |_| {
-        if let (Some(notebook), Some(page), Some(tabs)) =
-            (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
-            if let (Some(history_list), Some(history)) =
-                (history_list_for_close.upgrade(), history_for_close.as_ref()) {
-                close_tab(&notebook, &page, &tabs, &session_for_close, &web_context_for_close, &permission_manager_for_close,
-                          &active_for_close, &next_for_close, &controls_for_close,
-                          history, &history_list);
-            }
-        }
-    });
-
     // Pages may request their own closure through window.close().
-    let weak_notebook = notebook.downgrade();
-    let weak_page = page.downgrade();
-    let weak_tabs = Rc::downgrade(tabs);
-    let session_for_web_close = session.clone();
-    let web_context_for_web_close = web_context.clone();
-    let permission_manager_for_web_close = Rc::clone(permission_manager);
-    let active_for_web_close = Rc::clone(active_id);
-    let next_for_web_close = Rc::clone(next_id);
-    let controls_for_web_close = controls.clone();
-    let history_list_for_web_close = history_list.downgrade();
-    let history_for_web_close = history.cloned();
+    let weak_tab_view_for_close = tab_view.downgrade();
+    let weak_page_for_close = page.downgrade();
     web_view.connect_close(move |_| {
-        if let (Some(notebook), Some(page), Some(tabs)) =
-            (weak_notebook.upgrade(), weak_page.upgrade(), weak_tabs.upgrade()) {
-            if let (Some(history_list), Some(history)) =
-                (history_list_for_web_close.upgrade(), history_for_web_close.as_ref()) {
-                close_tab(&notebook, &page, &tabs, &session_for_web_close, &web_context_for_web_close, &permission_manager_for_web_close,
-                          &active_for_web_close, &next_for_web_close,
-                          &controls_for_web_close, history, &history_list);
-            }
+        if let (Some(tab_view), Some(page)) =
+            (weak_tab_view_for_close.upgrade(), weak_page_for_close.upgrade()) {
+            close_tab(&tab_view, &page);
         }
     });
 
     // A page may request a related browsing context via target=_blank/window.open().
-    let weak_notebook_for_create = notebook.downgrade();
+    let weak_tab_view_for_create = tab_view.downgrade();
     let weak_tabs_for_create = Rc::downgrade(tabs);
     let session_for_create = session.clone();
+    let settings_for_create = Rc::clone(settings);
     let web_context_for_create = web_context.clone();
     let permission_manager_for_create = Rc::clone(permission_manager);
     let active_for_create = Rc::clone(active_id);
@@ -739,13 +1109,12 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
     let history_for_create = history.cloned();
     let history_list_for_create = history_list.downgrade();
     web_view.connect_create(move |source_view, navigation_action| {
-        // Reject unsolicited popups; keep new contexts requested by a user gesture.
         if !navigation_action.is_user_gesture() {
             return None;
         }
 
-        let (Some(notebook), Some(tabs), Some(history), Some(history_list)) = (
-            weak_notebook_for_create.upgrade(),
+        let (Some(tab_view), Some(tabs), Some(history), Some(history_list)) = (
+            weak_tab_view_for_create.upgrade(),
             weak_tabs_for_create.upgrade(),
             history_for_create.as_ref(),
             history_list_for_create.upgrade(),
@@ -754,24 +1123,23 @@ fn append_tab(notebook: &gtk::Notebook, tabs: &Tabs, session: &webkit6::NetworkS
         };
 
         let popup = append_tab(
-            &notebook, &tabs, &session_for_create, &web_context_for_create, &permission_manager_for_create,
-            &active_for_create, &next_for_create, &controls_for_create,
-            Some(history), &history_list, Some(source_view), true,
+            &tab_view, &tabs, &settings_for_create, &session_for_create, &web_context_for_create,
+            &permission_manager_for_create, &active_for_create, &next_for_create,
+            &controls_for_create, Some(history), &history_list, Some(source_view), true,
         );
 
         let weak_page = popup.1;
         let popup_view = popup.0;
-        let weak_notebook = notebook.downgrade();
+        let weak_tab_view = tab_view.downgrade();
         popup_view.connect_ready_to_show(move |_| {
-            let (Some(page), Some(notebook)) =
-                (weak_page.upgrade(), weak_notebook.upgrade())
+            let (Some(page), Some(tab_view)) =
+                (weak_page.upgrade(), weak_tab_view.upgrade())
             else {
                 return;
             };
             page.set_visible(true);
-            if let Some(index) = notebook.page_num(&page) {
-                notebook.set_current_page(Some(index));
-            }
+            let tab_page = tab_view.page(&page);
+            tab_view.set_selected_page(&tab_page);
         });
         Some(popup_view.upcast())
     });
@@ -811,7 +1179,10 @@ fn add_search_provider_option(
         }
 
         if let Some(button) = menu_button_for_click.upgrade() {
-            button.set_label(&provider_for_click.name);
+            let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
+            content.append(&gtk::Label::new(Some(&provider_for_click.name)));
+            button.set_child(Some(&content));
         }
         status.set_text(&format!("Buscador cambiado a {}", provider_for_click.name));
     });
@@ -868,6 +1239,21 @@ fn main() -> gtk::glib::ExitCode {
         .flags(gtk::gio::ApplicationFlags::HANDLES_OPEN)
         .build();
     let controller: Rc<RefCell<Option<BrowserController>>> = Rc::new(RefCell::new(None));
+
+    app.connect_startup(|_| {
+        if let Err(error) = adw::init() {
+            eprintln!("No se pudo inicializar libadwaita: {error}");
+        } else {
+            // Use libadwaita's supported API instead of the deprecated
+            // GtkSettings:gtk-application-prefer-dark-theme setting.
+            adw::StyleManager::default()
+                .set_color_scheme(adw::ColorScheme::PreferDark);
+        }
+        if let Some(display) = gtk::gdk::Display::default() {
+            let icon_theme = gtk::IconTheme::for_display(&display);
+            icon_theme.add_search_path(concat!(env!("CARGO_MANIFEST_DIR"), "/data/icons/hicolor/scalable/apps"));
+        }
+    });
 
     {
         let controller = Rc::clone(&controller);
@@ -968,24 +1354,25 @@ fn main() -> gtk::glib::ExitCode {
         let active_id = Rc::new(Cell::new(0_u32));
         let next_id = Rc::new(Cell::new(1_u32));
         let history = Rc::new(RefCell::new(VisitHistory::new(30)));
+        let bookmarks = Rc::new(RefCell::new(bookmarks::BookmarkStore::load().ok()));
 
-        let home = gtk::Button::with_label("⌂");
-        home.set_tooltip_text(Some("Inicio"));
-        let back = gtk::Button::with_label("←");
-        back.set_tooltip_text(Some("Atrás"));
-        let forward = gtk::Button::with_label("→");
-        forward.set_tooltip_text(Some("Adelante"));
-        let reload = gtk::Button::with_label("↻");
-        reload.set_tooltip_text(Some("Recargar"));
-        let stop = gtk::Button::with_label("×");
-        stop.set_tooltip_text(Some("Detener"));
+        let home = icon_button("go-home-symbolic", "Inicio");
+        let back = icon_button("go-previous-symbolic", "Atrás");
+        let forward = icon_button("go-next-symbolic", "Adelante");
+        let reload = icon_button("view-refresh-symbolic", "Recargar");
+        let stop = icon_button("process-stop-symbolic", "Detener");
         let history_button = gtk::MenuButton::new();
-        history_button.set_label("Historial");
+        let history_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        history_content.append(&gtk::Image::from_icon_name("document-open-recent-symbolic"));
+        history_content.append(&gtk::Label::new(Some("Historial")));
+        history_button.set_child(Some(&history_content));
+        history_button.add_css_class("kalsit-toolbar-menu");
         let downloads_button = gtk::MenuButton::new();
         let downloads_indicator = gtk::Spinner::new();
         downloads_indicator.stop();
         let downloads_label = gtk::Label::new(Some("Descargas"));
         let downloads_content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        downloads_content.append(&gtk::Image::from_icon_name("folder-download-symbolic"));
         downloads_content.append(&downloads_indicator);
         downloads_content.append(&downloads_label);
         downloads_button.set_child(Some(&downloads_content));
@@ -1006,11 +1393,35 @@ fn main() -> gtk::glib::ExitCode {
         history_list.set_margin_end(8);
         history_popover.set_child(Some(&history_list));
         history_button.set_popover(Some(&history_popover));
+
+        // Build the history menu when it is opened, not on every page commit.
+        let history_for_popover = Rc::clone(&history);
+        let tabs_for_popover = Rc::downgrade(&tabs);
+        let active_for_popover = Rc::clone(&active_id);
+        let history_list_for_popover = history_list.downgrade();
+        history_popover.connect_show(move |_| {
+            if let (Some(list), Some(tabs)) =
+                (history_list_for_popover.upgrade(), tabs_for_popover.upgrade())
+            {
+                refresh_history_list(
+                    &list,
+                    &history_for_popover,
+                    &Rc::downgrade(&tabs),
+                    &active_for_popover,
+                );
+            }
+        });
+        let bookmark_button = icon_button("star-new-symbolic", "Guardar esta página en marcadores");
         let address = gtk::Entry::new();
         address.add_css_class("kalsit-address");
         address.set_placeholder_text(Some("Buscar o escribir una dirección"));
+        // Keep the omnibox close to the familiar proportions used by desktop browsers.
+        // It should not consume every remaining pixel in the toolbar.
+        address.set_width_chars(42);
+        address.set_max_width_chars(52);
         address.set_hexpand(true);
-        let new_tab = gtk::Button::with_label("+");
+        let new_tab = gtk::Button::new();
+        new_tab.set_child(Some(&gtk::Image::from_icon_name("list-add-symbolic")));
         new_tab.set_tooltip_text(Some("Nueva pestaña"));
         let status = gtk::Label::new(Some("Página de inicio"));
         status.add_css_class("kalsit-status");
@@ -1018,9 +1429,16 @@ fn main() -> gtk::glib::ExitCode {
         status.set_margin_start(8);
         status.set_margin_end(8);
 
-        let notebook = gtk::Notebook::new();
-        notebook.set_scrollable(true);
-        notebook.add_css_class("kalsit-notebook");
+        let tab_view = adw::TabView::new();
+        tab_view.set_hexpand(true);
+        tab_view.set_vexpand(true);
+        let tab_bar = adw::TabBar::new();
+        tab_bar.set_view(Some(&tab_view));
+        tab_bar.set_autohide(false);
+        tab_bar.set_expand_tabs(false);
+        tab_bar.set_hexpand(true);
+        tab_bar.add_css_class("inline");
+        tab_bar.set_end_action_widget(Some(&new_tab));
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
 
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -1031,11 +1449,16 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&reload);
         toolbar.append(&stop);
         toolbar.append(&address);
-        toolbar.append(&history_button);
-        toolbar.append(&downloads_button);
+        toolbar.append(&bookmark_button);
+        // Window-width adaptation is attached to libadwaita breakpoints below.
+        // History and downloads live in the main application menu, not the always-visible toolbar.
 
         let search_menu_button = gtk::MenuButton::new();
-        search_menu_button.set_label(&settings.borrow().search_provider.name);
+        let search_provider_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        search_provider_content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
+        search_provider_content.append(&gtk::Label::new(Some(&settings.borrow().search_provider.name)));
+        search_menu_button.set_child(Some(&search_provider_content));
+        search_menu_button.add_css_class("kalsit-toolbar-menu");
         search_menu_button.set_tooltip_text(Some("Cambiar buscador"));
         let search_popover = gtk::Popover::new();
         let search_options = gtk::Box::new(gtk::Orientation::Vertical, 4);
@@ -1062,8 +1485,117 @@ fn main() -> gtk::glib::ExitCode {
                 &search_menu_button,
             );
         }
-        toolbar.append(&search_menu_button);
-        toolbar.append(&new_tab);
+
+        let bookmarks_button = gtk::MenuButton::new();
+        let bookmarks_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        bookmarks_content.append(&gtk::Image::from_icon_name("starred-symbolic"));
+        bookmarks_content.append(&gtk::Label::new(Some("Marcadores")));
+        bookmarks_button.set_child(Some(&bookmarks_content));
+        bookmarks_button.set_tooltip_text(Some("Administrar marcadores"));
+        bookmarks_button.add_css_class("kalsit-toolbar-menu");
+        let bookmarks_popover = gtk::Popover::new();
+        let bookmarks_list = gtk::Box::new(gtk::Orientation::Vertical, 5);
+        bookmarks_list.set_margin_top(8);
+        bookmarks_list.set_margin_bottom(8);
+        bookmarks_list.set_margin_start(8);
+        bookmarks_list.set_margin_end(8);
+        bookmarks_list.set_width_request(300);
+        bookmarks_popover.set_child(Some(&bookmarks_list));
+        bookmarks_button.set_popover(Some(&bookmarks_popover));
+
+        let menu_button = gtk::MenuButton::new();
+        menu_button.set_child(Some(&gtk::Image::from_icon_name("open-menu-symbolic")));
+        menu_button.set_tooltip_text(Some("Menú de Kalsit"));
+        menu_button.add_css_class("kalsit-menu-trigger");
+
+        let main_menu = gtk::Popover::new();
+        let menu_content = gtk::Box::new(gtk::Orientation::Vertical, 5);
+        menu_content.set_margin_top(10);
+        menu_content.set_margin_bottom(10);
+        menu_content.set_margin_start(10);
+        menu_content.set_margin_end(10);
+        menu_content.set_width_request(270);
+        menu_content.add_css_class("kalsit-menu-content");
+        bookmarks_button.set_hexpand(true);
+        history_button.set_hexpand(true);
+        downloads_button.set_hexpand(true);
+        search_menu_button.set_hexpand(true);
+
+        menu_content.append(&menu_section_label("Pestañas"));
+        let menu_new_tab = menu_action_button("tab-new-symbolic", "Nueva pestaña");
+        menu_content.append(&menu_new_tab);
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+
+        menu_content.append(&menu_section_label("Página actual"));
+        let menu_home = menu_action_button("go-home-symbolic", "Inicio");
+        let menu_reload = menu_action_button("view-refresh-symbolic", "Recargar página");
+        let menu_stop = menu_action_button("process-stop-symbolic", "Detener carga");
+        menu_content.append(&menu_home);
+        menu_content.append(&menu_reload);
+        menu_content.append(&menu_stop);
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+
+        menu_content.append(&menu_section_label("Biblioteca"));
+        menu_content.append(&bookmarks_button);
+        menu_content.append(&history_button);
+        menu_content.append(&downloads_button);
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+
+        menu_content.append(&menu_section_label("Búsqueda"));
+        menu_content.append(&search_menu_button);
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+
+        menu_content.append(&menu_section_label("Ventana"));
+        let menu_fullscreen = menu_action_button("view-fullscreen-symbolic", "Pantalla completa");
+        menu_content.append(&menu_fullscreen);
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        menu_content.append(&menu_section_label("Ayuda"));
+        let menu_about = menu_action_button("help-about-symbolic", "Acerca de Kalsit");
+        menu_content.append(&menu_about);
+        let menu_quit = menu_action_button("application-exit-symbolic", "Salir de Kalsit");
+        menu_content.append(&menu_quit);
+
+        main_menu.set_child(Some(&menu_content));
+        menu_button.set_popover(Some(&main_menu));
+        toolbar.append(&menu_button);
+
+        let bookmark_bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        bookmark_bar.add_css_class("kalsit-bookmark-bar");
+        bookmark_bar.set_margin_start(10);
+        bookmark_bar.set_margin_end(10);
+        refresh_bookmark_bar(&bookmark_bar, &bookmarks, &tabs, &active_id);
+        refresh_bookmark_manager(&bookmarks_list, &bookmarks, &tabs, &active_id, &bookmark_bar);
+
+        let bookmarks_for_button = Rc::clone(&bookmarks);
+        let tabs_for_bookmark_button = Rc::clone(&tabs);
+        let active_for_bookmark_button = Rc::clone(&active_id);
+        let bookmark_bar_for_button = bookmark_bar.clone();
+        let bookmarks_list_for_button = bookmarks_list.clone();
+        let status_for_bookmark_button = status.downgrade();
+        bookmark_button.connect_clicked(move |_| {
+            let current = tabs_for_bookmark_button.borrow().get(&active_for_bookmark_button.get())
+                .map(|tab| (tab.web_view.clone(), tab.stack.clone()));
+            let Some((view, _stack)) = current else { return };
+            let Some(uri) = view.uri().map(|uri| uri.to_string()) else {
+                if let Some(status) = status_for_bookmark_button.upgrade() { status.set_text("No hay una página web que guardar."); }
+                return;
+            };
+            let title = view.title().map(|title| title.to_string())
+                .filter(|title| !title.trim().is_empty()).unwrap_or_else(|| uri.clone());
+            let result = bookmarks_for_button.borrow_mut().as_mut()
+                .ok_or_else(|| "No se pudo cargar el almacén de marcadores.".to_string())
+                .and_then(|store| store.add(&title, &uri));
+            if let Some(status) = status_for_bookmark_button.upgrade() {
+                match result {
+                    Ok(()) => status.set_text("Página guardada en marcadores."),
+                    Err(error) => status.set_text(&format!("No se pudo guardar el marcador: {error}")),
+                }
+            }
+            refresh_bookmark_bar(&bookmark_bar_for_button, &bookmarks_for_button,
+                &tabs_for_bookmark_button, &active_for_bookmark_button);
+            refresh_bookmark_manager(&bookmarks_list_for_button, &bookmarks_for_button,
+                &tabs_for_bookmark_button, &active_for_bookmark_button, &bookmark_bar_for_button);
+        });
 
         let tabs_for_address = Rc::clone(&tabs);
         let active_for_address = Rc::clone(&active_id);
@@ -1137,9 +1669,10 @@ fn main() -> gtk::glib::ExitCode {
             }
         });
 
-        let notebook_for_new_tab = notebook.clone();
+        let tab_view_for_new_tab = tab_view.clone();
         let tabs_for_new_tab = Rc::clone(&tabs);
         let session_for_new_tab = session.clone();
+        let settings_for_new_tab = Rc::clone(&settings);
         let context_for_new_tab = web_context.clone();
         let permissions_for_new_tab = Rc::clone(&permission_manager);
         let active_for_new_tab = Rc::clone(&active_id);
@@ -1149,8 +1682,9 @@ fn main() -> gtk::glib::ExitCode {
         let history_list_for_new_tab = history_list.clone();
         new_tab.connect_clicked(move |_| {
             append_tab(
-                &notebook_for_new_tab,
+                &tab_view_for_new_tab,
                 &tabs_for_new_tab,
+                &settings_for_new_tab,
                 &session_for_new_tab,
                 &context_for_new_tab,
                 &permissions_for_new_tab,
@@ -1164,15 +1698,77 @@ fn main() -> gtk::glib::ExitCode {
             );
         });
 
+        let tab_view_for_menu = tab_view.clone();
+        let tabs_for_menu = Rc::clone(&tabs);
+        let session_for_menu = session.clone();
+        let settings_for_menu = Rc::clone(&settings);
+        let context_for_menu = web_context.clone();
+        let permissions_for_menu = Rc::clone(&permission_manager);
+        let active_for_menu = Rc::clone(&active_id);
+        let next_for_menu = Rc::clone(&next_id);
+        let controls_for_menu = controls.clone();
+        let history_for_menu = Rc::clone(&history);
+        let history_list_for_menu = history_list.clone();
+        let menu_popover_for_new_tab = main_menu.clone();
+        menu_new_tab.connect_clicked(move |_| {
+            append_tab(
+                &tab_view_for_menu, &tabs_for_menu, &settings_for_menu, &session_for_menu, &context_for_menu,
+                &permissions_for_menu, &active_for_menu, &next_for_menu, &controls_for_menu,
+                Some(&history_for_menu), &history_list_for_menu, None, false,
+            );
+            menu_popover_for_new_tab.popdown();
+        });
+
+        let tabs_for_menu_home = Rc::clone(&tabs);
+        let active_for_menu_home = Rc::clone(&active_id);
+        let controls_for_menu_home = controls.clone();
+        let popover_for_home = main_menu.clone();
+        menu_home.connect_clicked(move |_| {
+            if let Some(tab) = tabs_for_menu_home.borrow().get(&active_for_menu_home.get()) {
+                tab.web_view.stop_loading();
+                tab.stack.set_visible_child_name("start");
+                refresh_active(
+                    active_for_menu_home.get(),
+                    &Rc::downgrade(&tabs_for_menu_home),
+                    &active_for_menu_home,
+                    &controls_for_menu_home,
+                );
+            }
+            popover_for_home.popdown();
+        });
+
+        let tabs_for_menu_reload = Rc::clone(&tabs);
+        let active_for_menu_reload = Rc::clone(&active_id);
+        let popover_for_reload = main_menu.clone();
+        menu_reload.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_menu_reload, &active_for_menu_reload) {
+                view.reload();
+            }
+            popover_for_reload.popdown();
+        });
+
+        let tabs_for_menu_stop = Rc::clone(&tabs);
+        let active_for_menu_stop = Rc::clone(&active_id);
+        let popover_for_stop = main_menu.clone();
+        menu_stop.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_menu_stop, &active_for_menu_stop) {
+                view.stop_loading();
+            }
+            popover_for_stop.popdown();
+        });
+
+        let app_for_quit = app.clone();
+        menu_quit.connect_clicked(move |_| app_for_quit.quit());
+
         let tabs_for_switch = Rc::clone(&tabs);
         let active_for_switch = Rc::clone(&active_id);
         let controls_for_switch = controls.clone();
-        notebook.connect_switch_page(move |_notebook, page, _page_num| {
-            let selected = page.downcast_ref::<gtk::Box>().and_then(|page| {
-                tabs_for_switch.borrow().iter().find_map(|(id, tab)| {
-                    (tab.page == *page).then_some(*id)
-                })
-            });
+        tab_view.connect_selected_page_notify(move |view| {
+            let Some(selected_page) = view.selected_page() else { return };
+            let child = selected_page.child();
+            let Ok(page) = child.downcast::<gtk::Box>() else { return };
+            let selected = tabs_for_switch.borrow().iter()
+                .find_map(|(id, tab)| (tab.page == page).then_some(*id));
             if let Some(id) = selected {
                 active_for_switch.set(id);
                 refresh_active(
@@ -1184,26 +1780,178 @@ fn main() -> gtk::glib::ExitCode {
             }
         });
 
+        let tabs_for_close = Rc::clone(&tabs);
+        let permissions_for_close = Rc::clone(&permission_manager);
+        let active_for_close = Rc::clone(&active_id);
+        let controls_for_close = controls.clone();
+        let app_for_close = app.clone();
+        tab_view.connect_close_page(move |view, tab_page| {
+            let child = tab_page.child();
+            let closing_page = child.downcast::<gtk::Box>().ok();
+            view.close_page_finish(tab_page, true);
+
+            if let Some(page) = closing_page {
+                let removed_id = tabs_for_close.borrow().iter()
+                    .find_map(|(id, tab)| (tab.page == page).then_some(*id));
+                if let Some(id) = removed_id {
+                    permissions_for_close.borrow_mut().clear_tab(u64::from(id));
+                    // Closing a tab must not leave its camera, microphone, or
+                    // display capture active while WebKit tears the view down.
+                    if let Some(tab) = tabs_for_close.borrow().get(&id) {
+                        stop_media_capture(&tab.web_view);
+                    }
+                    tabs_for_close.borrow_mut().remove(&id);
+                }
+            }
+
+            // Closing the final tab closes the browser instead of silently
+            // creating a replacement start tab.
+            if view.n_pages() == 0 {
+                app_for_close.quit();
+            } else if let Some(selected_page) = view.selected_page() {
+                let child = selected_page.child();
+                if let Ok(page) = child.downcast::<gtk::Box>() {
+                    let selected = tabs_for_close.borrow().iter()
+                        .find_map(|(id, tab)| (tab.page == page).then_some(*id));
+                    if let Some(id) = selected {
+                        active_for_close.set(id);
+                        refresh_active(
+                            id, &Rc::downgrade(&tabs_for_close),
+                            &active_for_close, &controls_for_close,
+                        );
+                    }
+                }
+            }
+            gtk::glib::Propagation::Stop
+        });
+
+        let tabs_for_indicator = Rc::clone(&tabs);
+        tab_view.connect_indicator_activated(move |_view, tab_page| {
+            let child = tab_page.child();
+            let Ok(page) = child.downcast::<gtk::Box>() else { return };
+            let web_view = tabs_for_indicator.borrow().values()
+                .find(|tab| tab.page == page)
+                .map(|tab| tab.web_view.clone());
+            if let Some(web_view) = web_view {
+                stop_media_capture(&web_view);
+                refresh_capture_indicator(&web_view, tab_page);
+            }
+        });
+
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+
+        // AdwApplicationWindow manages its own decorations; its header bar
+        // belongs in the content hierarchy, not GtkWindow::set_titlebar().
+        let titlebar = adw::HeaderBar::new();
+        titlebar.set_title_widget(Some(&tab_bar));
+        titlebar.set_show_end_title_buttons(true);
+        titlebar.set_show_start_title_buttons(false);
+        root.append(&titlebar);
         root.append(&toolbar);
-        root.append(&notebook);
+        let bookmark_scroller = gtk::ScrolledWindow::new();
+        bookmark_scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
+        bookmark_scroller.set_child(Some(&bookmark_bar));
+        bookmark_scroller.set_min_content_height(38);
+        root.append(&bookmark_scroller);
+        root.append(&tab_view);
         root.append(&status);
 
-        let window = gtk::ApplicationWindow::builder()
+        let window = adw::ApplicationWindow::builder()
             .application(app).title("Kalsit").default_width(1100)
-            .default_height(760).child(&root).build();
+            .default_height(760).content(&root).build();
+
+
+        // AdwBreakpoint reacts to the real window allocation and restores
+        // original widget properties automatically when a breakpoint ends.
+        let narrow = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse("max-width: 619px")
+                .expect("valid narrow-window breakpoint"),
+        );
+        narrow.add_setter(&home, "visible", Some(&false.to_value()));
+        narrow.add_setter(&stop, "visible", Some(&false.to_value()));
+        narrow.add_setter(&address, "width-chars", Some(&16_i32.to_value()));
+        narrow.add_setter(&address, "max-width-chars", Some(&28_i32.to_value()));
+        narrow.add_setter(&toolbar, "spacing", Some(&4_i32.to_value()));
+        window.add_breakpoint(narrow);
+
+        let medium = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse("min-width: 620px and max-width: 849px")
+                .expect("valid medium-window breakpoint"),
+        );
+        medium.add_setter(&home, "visible", Some(&true.to_value()));
+        medium.add_setter(&stop, "visible", Some(&false.to_value()));
+        medium.add_setter(&address, "width-chars", Some(&26_i32.to_value()));
+        medium.add_setter(&address, "max-width-chars", Some(&38_i32.to_value()));
+        medium.add_setter(&toolbar, "spacing", Some(&6_i32.to_value()));
+        window.add_breakpoint(medium);
+
+        let window_for_fullscreen = window.downgrade();
+        let popover_for_fullscreen = main_menu.clone();
+        menu_fullscreen.connect_clicked(move |_| {
+            if let Some(window) = window_for_fullscreen.upgrade() {
+                if window.is_fullscreen() {
+                    window.unfullscreen();
+                } else {
+                    window.fullscreen();
+                }
+            }
+            popover_for_fullscreen.popdown();
+        });
+
+        let window_for_about = window.clone();
+        let popover_for_about = main_menu.clone();
+        menu_about.connect_clicked(move |_| {
+            let about = gtk::AboutDialog::builder()
+                .program_name("Kalsit")
+                .comments("Navegador web de escritorio basado en GTK y WebKit.")
+                .modal(true)
+                .transient_for(&window_for_about)
+                .build();
+            about.present();
+            popover_for_about.popdown();
+        });
 
         let style = gtk::CssProvider::new();
         style.load_from_data(
-            ".kalsit-toolbar { padding: 8px 12px; border-top: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.96); }\
-             .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 36px; min-width: 36px; border-radius: 10px; padding-left: 9px; padding-right: 9px; }\
+            "tabbar.inline { padding: 0 8px; border-bottom: none; min-height: 42px; }\
+             .kalsit-toolbar { padding: 6px 12px; border-top: 1px solid alpha(@theme_fg_color, 0.08); background: alpha(@theme_bg_color, 0.98); }\
+             .kalsit-toolbar-compact { padding-left: 5px; padding-right: 5px; }\
+             .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
+             .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 36px; min-width: 36px; border-radius: 18px; padding-left: 8px; padding-right: 8px; }\
+             .kalsit-nav-button image { -gtk-icon-size: 18px; }\
+             .kalsit-bookmark-bar { min-height: 38px; padding: 3px 6px; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.94); }\
+             .kalsit-bookmark-item { min-height: 29px; border-radius: 8px; padding: 2px 10px; }\
+             .kalsit-bookmark-item:hover { background: alpha(@accent_bg_color, 0.18); }\
+             .kalsit-bookmark-empty { opacity: 0.48; padding: 4px 8px; font-size: 0.86em; }\
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
-             .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
-             .kalsit-address:focus { border-color: @accent_color; }\
-             notebook.kalsit-notebook > header { padding: 5px 8px 0; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); }\
-             .kalsit-start { padding: 48px 24px; }\
-             .kalsit-start-title { font-size: 32px; font-weight: 700; }\
-             .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.72; }\
+             .kalsit-menu-trigger { min-width: 42px; min-height: 40px; border-radius: 12px; }\
+             .kalsit-menu-trigger image { -gtk-icon-size: 20px; }\
+             .kalsit-menu-content > button, .kalsit-menu-content > menubutton { min-height: 38px; border-radius: 9px; }\
+             .kalsit-menu-content > menubutton { padding: 4px 8px; }\
+             .kalsit-menu-item { min-height: 38px; border-radius: 9px; }\
+             .kalsit-menu-item:hover, .kalsit-menu-content > menubutton:hover { background: alpha(@accent_bg_color, 0.20); }\
+             .kalsit-menu-section { padding: 5px 8px 2px; opacity: 0.72; font-size: 0.82em; }\
+             .kalsit-address { min-height: 38px; border-radius: 20px; padding-left: 16px; padding-right: 16px; border: 1px solid alpha(@theme_fg_color, 0.12); background: alpha(@theme_base_color, 0.72); }\
+             .kalsit-address:focus { border-color: @accent_color; background: @theme_base_color; }\
+             .kalsit-start { background-color: #101a2b; }\
+             .kalsit-start-shade { background: alpha(#071027, 0.20); }\
+             .kalsit-start-logo { -gtk-icon-size: 48px; }\
+             .kalsit-bg-castle { background-color: #091329; }\
+             .kalsit-bg-aurora { background: radial-gradient(ellipse at 72% 18%, alpha(#8ad8d1, 0.38), transparent 25%), radial-gradient(ellipse at 26% 30%, alpha(#6576c9, 0.42), transparent 34%), linear-gradient(155deg, transparent 53%, #263d55 53.2%, #263d55 100%), linear-gradient(25deg, transparent 61%, #3c5870 61.2%, #3c5870 100%), linear-gradient(180deg, #101b36 0%, #263b59 62%, #111d2b 100%); }
+             .kalsit-bg-dusk { background: radial-gradient(ellipse at 50% 34%, alpha(#ffc68b, 0.72), transparent 17%), linear-gradient(155deg, transparent 55%, #49344a 55.2%, #49344a 100%), linear-gradient(25deg, transparent 63%, #70495a 63.2%, #70495a 100%), linear-gradient(180deg, #292b50 0%, #a45e68 58%, #28263d 100%); }
+             .kalsit-bg-forest { background: radial-gradient(ellipse at 78% 22%, alpha(#d2e8a0, 0.26), transparent 22%), linear-gradient(155deg, transparent 53%, #1d3c36 53.2%, #1d3c36 100%), linear-gradient(25deg, transparent 62%, #31594a 62.2%, #31594a 100%), linear-gradient(180deg, #102b31 0%, #31574b 58%, #142b2b 100%); }
+             .kalsit-bg-ocean { background: radial-gradient(ellipse at 68% 28%, alpha(#b8e8f0, 0.42), transparent 20%), linear-gradient(170deg, transparent 58%, #17485a 58.2%, #17485a 100%), linear-gradient(12deg, transparent 66%, #287184 66.2%, #287184 100%), linear-gradient(180deg, #142b4a 0%, #28627a 58%, #102d42 100%); }
+             .kalsit-bg-night { background: radial-gradient(ellipse at 76% 18%, alpha(#c9c8f5, 0.34), transparent 18%), radial-gradient(ellipse at 18% 22%, alpha(#8495d9, 0.20), transparent 30%), linear-gradient(155deg, transparent 56%, #202c4b 56.2%, #202c4b 100%), linear-gradient(25deg, transparent 64%, #303d61 64.2%, #303d61 100%), linear-gradient(180deg, #080f25 0%, #1c2948 65%, #090f1d 100%); }
+             .kalsit-background-label { opacity: 0.78; font-size: 0.9em; }
+             .kalsit-background-picker { min-height: 34px; border-radius: 10px; }\
+.kalsit-start-eyebrow { font-size: 0.78em; letter-spacing: 3px; opacity: 0.58; font-weight: 700; }\
+                                       .kalsit-start-title { font-size: 38px; font-weight: 700; letter-spacing: 1.4px; }\
+             .kalsit-start-search { min-height: 52px; min-width: 280px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
+             .kalsit-start-search:focus { border-color: @accent_color; }\
+             .kalsit-shortcut { min-height: 48px; min-width: 142px; border-radius: 15px; padding: 0 18px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\
+             .kalsit-shortcut image { -gtk-icon-size: 18px; }\
+             .kalsit-shortcut:hover { background: alpha(@accent_bg_color, 0.20); border-color: alpha(@accent_color, 0.36); }\
+.kalsit-start-subtitle { font-size: 1.05em; opacity: 0.76; margin-top: 8px; }\
              .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }"
         );
         gtk::style_context_add_provider_for_display(
@@ -1217,9 +1965,10 @@ fn main() -> gtk::glib::ExitCode {
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let address_for_keys = address.clone();
-        let notebook_for_keys = notebook.clone();
+        let tab_view_for_keys = tab_view.clone();
         let tabs_for_keys = Rc::clone(&tabs);
         let session_for_keys = session.clone();
+        let settings_for_keys = Rc::clone(&settings);
         let context_for_keys = web_context.clone();
         let permissions_for_keys = Rc::clone(&permission_manager);
         let active_for_keys = Rc::clone(&active_id);
@@ -1228,7 +1977,24 @@ fn main() -> gtk::glib::ExitCode {
         let history_for_keys = Rc::clone(&history);
         let history_list_for_keys = history_list.clone();
         keys.connect_key_pressed(move |_controller, key, _keycode, state| {
-            if !state.contains(gtk::gdk::ModifierType::CONTROL_MASK) {
+            let alt = state.contains(gtk::gdk::ModifierType::ALT_MASK);
+            let control = state.contains(gtk::gdk::ModifierType::CONTROL_MASK);
+
+            if alt {
+                let view = active_view(&tabs_for_keys, &active_for_keys);
+                match key {
+                    gtk::gdk::Key::Left if view.as_ref().is_some_and(|view| view.can_go_back()) => {
+                        if let Some(view) = view { view.go_back(); }
+                        return gtk::glib::Propagation::Stop;
+                    }
+                    gtk::gdk::Key::Right if view.as_ref().is_some_and(|view| view.can_go_forward()) => {
+                        if let Some(view) = view { view.go_forward(); }
+                        return gtk::glib::Propagation::Stop;
+                    }
+                    _ => {}
+                }
+            }
+            if !control {
                 return gtk::glib::Propagation::Proceed;
             }
 
@@ -1239,7 +2005,7 @@ fn main() -> gtk::glib::ExitCode {
                 }
                 gtk::gdk::Key::t => {
                     append_tab(
-                        &notebook_for_keys, &tabs_for_keys, &session_for_keys,
+                        &tab_view_for_keys, &tabs_for_keys, &settings_for_keys, &session_for_keys,
                         &context_for_keys, &permissions_for_keys, &active_for_keys,
                         &next_for_keys, &controls_for_keys, Some(&history_for_keys),
                         &history_list_for_keys, None, false,
@@ -1251,17 +2017,10 @@ fn main() -> gtk::glib::ExitCode {
                     }
                 }
                 gtk::gdk::Key::w => {
-                    if let Some(index) = notebook_for_keys.current_page() {
-                        if let Some(page) = notebook_for_keys.nth_page(Some(index)) {
-                            if let Some(page) = page.downcast_ref::<gtk::Box>() {
-                                close_tab(
-                                    &notebook_for_keys, page, &tabs_for_keys,
-                                    &session_for_keys, &context_for_keys,
-                                    &permissions_for_keys, &active_for_keys,
-                                    &next_for_keys, &controls_for_keys,
-                                    &history_for_keys, &history_list_for_keys,
-                                );
-                            }
+                    if let Some(tab_page) = tab_view_for_keys.selected_page() {
+                        let child = tab_page.child();
+                        if let Ok(page) = child.downcast::<gtk::Box>() {
+                            close_tab(&tab_view_for_keys, &page);
                         }
                     }
                 }
@@ -1272,9 +2031,40 @@ fn main() -> gtk::glib::ExitCode {
         });
         window.add_controller(keys);
 
+        // Mouse back/forward buttons (commonly buttons 8 and 9) share the
+        // active tab's WebKit history with the toolbar controls.
+        let pointer = gtk::EventControllerLegacy::new();
+        pointer.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let tabs_for_pointer = Rc::clone(&tabs);
+        let active_for_pointer = Rc::clone(&active_id);
+        pointer.connect_event(move |_controller, event| {
+            if event.event_type() != gtk::gdk::EventType::ButtonPress {
+                return gtk::glib::Propagation::Proceed;
+            }
+            let Ok(button_event) = event.clone().downcast::<gtk::gdk::ButtonEvent>() else {
+                return gtk::glib::Propagation::Proceed;
+            };
+            let view = match button_event.button() {
+                8 => active_view(&tabs_for_pointer, &active_for_pointer)
+                    .filter(|view| view.can_go_back())
+                    .map(|view| { view.go_back(); }),
+                9 => active_view(&tabs_for_pointer, &active_for_pointer)
+                    .filter(|view| view.can_go_forward())
+                    .map(|view| { view.go_forward(); }),
+                _ => return gtk::glib::Propagation::Proceed,
+            };
+            if view.is_some() {
+                gtk::glib::Propagation::Stop
+            } else {
+                gtk::glib::Propagation::Proceed
+            }
+        });
+        window.add_controller(pointer);
+
         append_tab(
-            &notebook,
+            &tab_view,
             &tabs,
+            &settings,
             &session,
             &web_context,
             &permission_manager,
@@ -1289,13 +2079,13 @@ fn main() -> gtk::glib::ExitCode {
 
         if let Some(error) = settings_error {
             status.set_text(&format!(
-                "No se pudo cargar la configuración del buscador; se usará DuckDuckGo: {error}"
+                "No se pudo cargar la configuración; se usarán los valores predeterminados: {error}"
             ));
         }
 
         window.present();
         *controller.borrow_mut() = Some(BrowserController {
-            window, notebook, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list,
+            window, tab_view, tabs, session, web_context, permission_manager, active_id, next_id, controls, history, history_list, settings,
         });
         });
     }

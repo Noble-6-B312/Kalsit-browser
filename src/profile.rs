@@ -111,6 +111,13 @@ pub fn download_history_path() -> Result<std::path::PathBuf, String> {
     Ok(directory.join("download-history.json"))
 }
 
+/// Prepare the private directory and return the persistent bookmark document path.
+pub fn bookmarks_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir().join("rhovian-browser");
+    prepare_directory(&directory)?;
+    Ok(directory.join("bookmarks.json"))
+}
+
 /// Prepare the private directory used for verified local threat-feed snapshots.
 pub fn threat_cache_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let directory = glib::user_data_dir()
