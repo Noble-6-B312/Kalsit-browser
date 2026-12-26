@@ -579,6 +579,29 @@ fn close_tab(tab_view: &adw::TabView, page: &gtk::Box) {
     tab_view.close_page(&tab_page);
 }
 
+thread_local! {
+    // Decode the bundled start-page artwork once per UI thread. Every tab can
+    // share the immutable GDK texture instead of decoding a fresh copy.
+    static START_BACKGROUND_TEXTURE: RefCell<Option<gtk::gdk::Texture>> =
+        const { RefCell::new(None) };
+}
+
+fn shared_start_background_texture() -> gtk::gdk::Texture {
+    START_BACKGROUND_TEXTURE.with(|cached| {
+        if let Some(texture) = cached.borrow().as_ref() {
+            return texture.clone();
+        }
+
+        let bytes = gtk::glib::Bytes::from_static(
+            include_bytes!("../data/kalsit-night-landscape.jpg"),
+        );
+        let texture = gtk::gdk::Texture::from_bytes(&bytes)
+            .expect("El fondo integrado de Kalsit debe ser una imagen válida");
+        *cached.borrow_mut() = Some(texture.clone());
+        texture
+    })
+}
+
 fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background: &str) {
     for class in ["kalsit-bg-castle", "kalsit-bg-aurora", "kalsit-bg-dusk", "kalsit-bg-forest", "kalsit-bg-ocean", "kalsit-bg-night"] {
         start.remove_css_class(class);
@@ -641,9 +664,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     start.set_hexpand(true);
     start.set_vexpand(true);
     let background_picture = gtk::Picture::new();
-    let background_bytes = gtk::glib::Bytes::from_static(include_bytes!("../data/kalsit-night-landscape.jpg"));
-    let background_texture = gtk::gdk::Texture::from_bytes(&background_bytes)
-        .expect("El fondo integrado de Kalsit debe ser una imagen válida");
+    let background_texture = shared_start_background_texture();
     background_picture.set_paintable(Some(&background_texture));
     background_picture.set_content_fit(gtk::ContentFit::Cover);
     background_picture.set_can_shrink(true);
