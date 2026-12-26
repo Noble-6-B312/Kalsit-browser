@@ -2435,7 +2435,7 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-shortcut { min-height: 96px; min-width: 104px; border-radius: 13px; padding: 8px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\
              .kalsit-shortcut image { -gtk-icon-size: 18px; }\
              .kalsit-shortcut:hover { background: alpha(@accent_bg_color, 0.20); border-color: alpha(@accent_color, 0.36); }\
- .kalsit-start-title { font-size: 4.2em; letter-spacing: 0; }\
+.kalsit-start-title { font-size: 4.2em; letter-spacing: 0; }\
 .kalsit-start-eyebrow { font-size: 1.35em; letter-spacing: 0; font-weight: 500; }\
 button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba(140,155,255,0.5); border-radius: 18px; }\
 .kalsit-features { background: rgba(20,28,60,0.82); border: 1px solid rgba(140,155,255,0.3); border-radius: 18px; padding: 12px; margin-top: 18px; color: #ffffff; }\
