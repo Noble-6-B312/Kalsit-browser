@@ -784,44 +784,65 @@ pub fn attach(
                 }
                 if let Some(path) = destination.as_ref().filter(|path| is_regular_file(path)) {
                     if let Some(filename) = path.file_name().and_then(|name| name.to_str()) {
-                        if let Err(error) = remember_download(
-                            &history_for_finish,
-                            filename.to_string(),
-                            download.received_data_length(),
-                        ) {
-                            show_history_error(&error);
-                        }
+                        // The persisted history intentionally stores only a filename
+                        // and size, not arbitrary absolute paths. Keep that history scoped
+                        // to the standard Downloads directory so entries never point to a
+                        // different file with the same name in another chosen folder.
+                        let recorded_in_history = downloads_directory()
+                            .and_then(|directory| fs::canonicalize(directory).ok())
+                            .is_some_and(|directory| {
+                                path.parent()
+                                    .and_then(|parent| fs::canonicalize(parent).ok())
+                                    .is_some_and(|parent| parent == directory)
+                            });
+                        let recorded_in_history = if recorded_in_history {
+                            match remember_download(
+                                &history_for_finish,
+                                filename.to_string(),
+                                download.received_data_length(),
+                            ) {
+                                Ok(()) => true,
+                                Err(error) => {
+                                    show_history_error(&error);
+                                    false
+                                }
+                            }
+                        } else {
+                            false
+                        };
                         if let Some(name) = name_for_finish.upgrade() {
                             name.set_text(&format!("{filename} — Completada"));
                         }
-                        if let Some(row) = row_for_finish.upgrade() {
-                            let remove = gtk::Button::with_label("Quitar");
-                            remove.add_css_class("flat");
-                            let history_for_remove = Rc::clone(&history_for_finish);
-                            let row_for_remove = row.downgrade();
-                            let list_for_remove = list_for_finish.clone();
-                            let filename_for_remove = filename.to_string();
-                            remove.connect_clicked(move |_| {
-                                let mut updated = history_for_remove.borrow().clone();
-                                updated.retain(|entry| entry.filename != filename_for_remove);
-                                match save_history(&updated) {
-                                    Ok(()) => {
-                                        *history_for_remove.borrow_mut() = updated;
-                                        if let (Some(list), Some(row)) =
-                                            (list_for_remove.upgrade(), row_for_remove.upgrade())
-                                        {
-                                            list.remove(&row);
+                        if recorded_in_history {
+                            if let Some(row) = row_for_finish.upgrade() {
+                                let remove = gtk::Button::with_label("Quitar");
+                                remove.add_css_class("flat");
+                                let history_for_remove = Rc::clone(&history_for_finish);
+                                let row_for_remove = row.downgrade();
+                                let list_for_remove = list_for_finish.clone();
+                                let filename_for_remove = filename.to_string();
+                                remove.connect_clicked(move |_| {
+                                    let mut updated = history_for_remove.borrow().clone();
+                                    updated.retain(|entry| entry.filename != filename_for_remove);
+                                    match save_history(&updated) {
+                                        Ok(()) => {
+                                            *history_for_remove.borrow_mut() = updated;
+                                            if let (Some(list), Some(row)) =
+                                                (list_for_remove.upgrade(), row_for_remove.upgrade())
+                                            {
+                                                list.remove(&row);
+                                            }
                                         }
+                                        Err(error) => show_history_error(&error),
                                     }
-                                    Err(error) => show_history_error(&error),
+                                });
+                                if let Some(details) = row.first_child()
+                                    .and_then(|child| child.downcast::<gtk::Box>().ok())
+                                {
+                                    details.append(&remove);
                                 }
-                            });
-                            if let Some(details) = row.first_child()
-                                .and_then(|child| child.downcast::<gtk::Box>().ok())
-                            {
-                                details.append(&remove);
+                                row.add_css_class("download-history-row");
                             }
-                            row.add_css_class("download-history-row");
                         }
                     }
                 } else if let Some(name) = name_for_finish.upgrade() {
