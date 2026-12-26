@@ -535,6 +535,107 @@ fn refresh_bookmark_bar(
     }
 }
 
+fn show_rename_bookmark_dialog(
+    parent: Option<&gtk::Window>,
+    current_title: &str,
+    url: String,
+    store: &Rc<RefCell<Option<bookmarks::BookmarkStore>>>,
+    container: &gtk::Box,
+    tabs: &Tabs,
+    active_id: &Rc<Cell<u32>>,
+    bookmark_bar: &gtk::Box,
+) {
+    let dialog = gtk::Window::builder()
+        .title("Renombrar marcador")
+        .modal(true)
+        .default_width(380)
+        .resizable(false)
+        .build();
+    if let Some(parent) = parent {
+        dialog.set_transient_for(Some(parent));
+    }
+
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    content.set_margin_top(18);
+    content.set_margin_bottom(18);
+    content.set_margin_start(18);
+    content.set_margin_end(18);
+
+    let description = gtk::Label::new(Some("Escribe el nuevo nombre para este marcador."));
+    description.set_xalign(0.0);
+    description.set_wrap(true);
+    let entry = gtk::Entry::new();
+    entry.set_text(current_title);
+    entry.set_activates_default(true);
+    entry.set_placeholder_text(Some("Nombre del marcador"));
+
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    actions.set_halign(gtk::Align::End);
+    let cancel = gtk::Button::with_label("Cancelar");
+    let save = gtk::Button::with_label("Guardar");
+    save.add_css_class("suggested-action");
+    actions.append(&cancel);
+    actions.append(&save);
+
+    content.append(&description);
+    content.append(&entry);
+    content.append(&actions);
+    dialog.set_child(Some(&content));
+
+    let dialog_weak = dialog.downgrade();
+    cancel.connect_clicked(move |_| {
+        if let Some(dialog) = dialog_weak.upgrade() {
+            dialog.close();
+        }
+    });
+
+    let dialog_weak = dialog.downgrade();
+    let entry_for_save = entry.clone();
+    let store_for_save = Rc::clone(store);
+    let list_for_save = container.downgrade();
+    let tabs_for_save = tabs.clone();
+    let active_for_save = Rc::clone(active_id);
+    let bar_for_save = bookmark_bar.clone();
+    let parent_for_error = parent.cloned();
+    save.connect_clicked(move |_| {
+        let new_title = entry_for_save.text().to_string();
+        let result = match store_for_save.borrow_mut().as_mut() {
+            Some(store) => store.rename(&url, &new_title),
+            None => Err("No se pudo cargar el almacén de marcadores.".to_string()),
+        };
+
+        match result {
+            Ok(true) => {
+                if let Some(list) = list_for_save.upgrade() {
+                    refresh_bookmark_manager(
+                        &list, &store_for_save, &tabs_for_save, &active_for_save, &bar_for_save,
+                    );
+                }
+                refresh_bookmark_bar(
+                    &bar_for_save, &store_for_save, &tabs_for_save, &active_for_save,
+                );
+                if let Some(dialog) = dialog_weak.upgrade() {
+                    dialog.close();
+                }
+            }
+            Ok(false) => show_alert(
+                parent_for_error.as_ref(),
+                "No se encontró el marcador",
+                "La lista cambió antes de guardar. Cierra este diálogo y vuelve a abrir el administrador de marcadores.",
+            ),
+            Err(error) => show_alert(
+                parent_for_error.as_ref(),
+                "No se pudo renombrar el marcador",
+                &error,
+            ),
+        }
+    });
+
+    dialog.present();
+    entry.grab_focus();
+    entry.select_region(0, -1);
+}
+
 fn refresh_bookmark_manager(
     container: &gtk::Box,
     store: &Rc<RefCell<Option<bookmarks::BookmarkStore>>>,
@@ -563,6 +664,34 @@ fn refresh_bookmark_manager(
                 tab.web_view.load_uri(&url);
             }
         });
+        let rename = gtk::Button::new();
+        rename.set_child(Some(&gtk::Image::from_icon_name("document-edit-symbolic")));
+        rename.set_tooltip_text(Some("Renombrar marcador"));
+        rename.add_css_class("flat");
+        let store_for_rename = Rc::clone(store);
+        let list_for_rename = container.downgrade();
+        let tabs_for_rename = tabs.clone();
+        let active_for_rename = Rc::clone(active_id);
+        let bar_for_rename = bookmark_bar.clone();
+        let title_for_rename = bookmark.title.clone();
+        let url_for_rename = bookmark.url.clone();
+        let parent_for_rename = container.root()
+            .and_then(|root| root.downcast::<gtk::Window>().ok());
+        rename.connect_clicked(move |_| {
+            if let Some(list) = list_for_rename.upgrade() {
+                show_rename_bookmark_dialog(
+                    parent_for_rename.as_ref(),
+                    &title_for_rename,
+                    url_for_rename.clone(),
+                    &store_for_rename,
+                    &list,
+                    &tabs_for_rename,
+                    &active_for_rename,
+                    &bar_for_rename,
+                );
+            }
+        });
+
         let remove = gtk::Button::new();
         remove.set_child(Some(&gtk::Image::from_icon_name("user-trash-symbolic")));
         remove.set_tooltip_text(Some("Eliminar marcador"));
@@ -585,6 +714,7 @@ fn refresh_bookmark_manager(
                 &tabs_for_remove, &active_for_remove);
         });
         row.append(&open);
+        row.append(&rename);
         row.append(&remove);
         container.append(&row);
     }
