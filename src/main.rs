@@ -1616,6 +1616,11 @@ fn main() -> gtk::glib::ExitCode {
                     .find_map(|(id, tab)| (tab.page == page).then_some(*id));
                 if let Some(id) = removed_id {
                     permissions_for_close.borrow_mut().clear_tab(u64::from(id));
+                    // Closing a tab must not leave its camera, microphone, or
+                    // display capture active while WebKit tears the view down.
+                    if let Some(tab) = tabs_for_close.borrow().get(&id) {
+                        stop_media_capture(&tab.web_view);
+                    }
                     tabs_for_close.borrow_mut().remove(&id);
                 }
             }
