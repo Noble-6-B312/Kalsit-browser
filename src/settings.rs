@@ -225,7 +225,6 @@ mod tests {
                 "https://search.example/find?q=%s",
             ),
             start_background: "forest".to_string(),
-            start_background: "forest".to_string(),
         };
 
         settings.save_to_path(&path).unwrap();
@@ -315,6 +314,7 @@ mod tests {
                 "Insecure",
                 "http://search.example/?q=%s",
             ),
+            start_background: "aurora".to_string(),
         };
 
         assert!(invalid.save_to_path(&path).is_err());
