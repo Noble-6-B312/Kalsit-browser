@@ -65,6 +65,8 @@ La lógica de historial, resolución, codificación de búsquedas y lectura/escr
 
 The history, address-resolution, search-encoding, and preference load/save logic has unit tests, but neither a build nor the tests have yet been run on Debian 13.
 
+La página de inicio incluye el paisaje nocturno de Kalsit y conserva otros fondos seleccionables. El emblema SVG se usa como logo del navegador y como icono de escritorio; `make install` lo instala en el tema hicolor del sistema. / The start page includes the Kalsit night landscape and keeps other selectable backgrounds. The SVG emblem is used as the browser logo and desktop application icon; `make install` installs it into the system hicolor icon theme.
+
 ## Instalación local / Local installation
 
 Para probar la integración con el escritorio, primero compila como usuario normal y después instala:
