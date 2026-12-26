@@ -421,6 +421,7 @@ fn available_destination_with_reservations(
     unreachable!("the filename search space is exhausted")
 }
 
+#[cfg(test)]
 fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
     available_destination_with_reservations(directory, suggested, &HashSet::new())
 }
