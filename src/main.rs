@@ -442,8 +442,11 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     if !showing_web && !address.text().is_empty() { address.set_text(""); }
     back.set_sensitive(showing_web && tab.web_view.can_go_back());
     forward.set_sensitive(showing_web && tab.web_view.can_go_forward());
-    reload.set_sensitive(showing_web && !tab.web_view.is_loading() && !uri.is_empty());
-    stop.set_sensitive(showing_web && tab.web_view.is_loading());
+    let loading = showing_web && tab.web_view.is_loading();
+    reload.set_sensitive(showing_web && !loading && !uri.is_empty());
+    stop.set_sensitive(loading);
+    reload.set_visible(showing_web && !loading);
+    stop.set_visible(loading);
     home.set_sensitive(showing_web);
     let status_text = if !showing_web {
         "Página de inicio".to_string()
@@ -1433,6 +1436,7 @@ fn main() -> gtk::glib::ExitCode {
         tab_bar.set_view(Some(&tab_view));
         tab_bar.set_autohide(false);
         tab_bar.set_expand_tabs(false);
+        tab_bar.set_hexpand(true);
         tab_bar.add_css_class("inline");
         tab_bar.set_end_action_widget(Some(&new_tab));
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
@@ -1839,11 +1843,10 @@ fn main() -> gtk::glib::ExitCode {
         // AdwApplicationWindow manages its own decorations; its header bar
         // belongs in the content hierarchy, not GtkWindow::set_titlebar().
         let titlebar = adw::HeaderBar::new();
-        titlebar.set_title_widget(Some(&adw::WindowTitle::new("Kalsit", "Navegador")));
+        titlebar.set_title_widget(Some(&tab_bar));
         titlebar.set_show_end_title_buttons(true);
         titlebar.set_show_start_title_buttons(false);
         root.append(&titlebar);
-        root.append(&tab_bar);
         root.append(&toolbar);
         let bookmark_scroller = gtk::ScrolledWindow::new();
         bookmark_scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
@@ -1910,11 +1913,11 @@ fn main() -> gtk::glib::ExitCode {
 
         let style = gtk::CssProvider::new();
         style.load_from_data(
-            "tabbar.inline { padding: 4px 8px; border-bottom: 1px solid alpha(@theme_fg_color, 0.12); }\
-             .kalsit-toolbar { padding: 8px 12px; border-top: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.96); }\
+            "tabbar.inline { padding: 0 8px; border-bottom: none; min-height: 42px; }\
+             .kalsit-toolbar { padding: 6px 12px; border-top: 1px solid alpha(@theme_fg_color, 0.08); background: alpha(@theme_bg_color, 0.98); }\
              .kalsit-toolbar-compact { padding-left: 5px; padding-right: 5px; }\
              .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
-             .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 38px; min-width: 38px; border-radius: 11px; padding-left: 9px; padding-right: 9px; }\
+             .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 36px; min-width: 36px; border-radius: 18px; padding-left: 8px; padding-right: 8px; }\
              .kalsit-nav-button image { -gtk-icon-size: 18px; }\
              .kalsit-bookmark-bar { min-height: 38px; padding: 3px 6px; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); background: alpha(@theme_bg_color, 0.94); }\
              .kalsit-bookmark-item { min-height: 29px; border-radius: 8px; padding: 2px 10px; }\
@@ -1928,8 +1931,8 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-menu-item { min-height: 38px; border-radius: 9px; }\
              .kalsit-menu-item:hover, .kalsit-menu-content > menubutton:hover { background: alpha(@accent_bg_color, 0.20); }\
              .kalsit-menu-section { padding: 5px 8px 2px; opacity: 0.72; font-size: 0.82em; }\
-             .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
-             .kalsit-address:focus { border-color: @accent_color; }\
+             .kalsit-address { min-height: 38px; border-radius: 20px; padding-left: 16px; padding-right: 16px; border: 1px solid alpha(@theme_fg_color, 0.12); background: alpha(@theme_base_color, 0.72); }\
+             .kalsit-address:focus { border-color: @accent_color; background: @theme_base_color; }\
              .kalsit-start { background-color: #101a2b; }\
              .kalsit-start-shade { background: alpha(#071027, 0.20); }\
              .kalsit-start-logo { -gtk-icon-size: 48px; }\
