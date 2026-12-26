@@ -1296,6 +1296,7 @@ fn main() -> gtk::glib::ExitCode {
         let tabs_for_bookmark_button = Rc::clone(&tabs);
         let active_for_bookmark_button = Rc::clone(&active_id);
         let bookmark_bar_for_button = bookmark_bar.clone();
+        let bookmarks_list_for_button = bookmarks_list.clone();
         let status_for_bookmark_button = status.downgrade();
         bookmark_button.connect_clicked(move |_| {
             let current = tabs_for_bookmark_button.borrow().get(&active_for_bookmark_button.get())
@@ -1318,6 +1319,8 @@ fn main() -> gtk::glib::ExitCode {
             }
             refresh_bookmark_bar(&bookmark_bar_for_button, &bookmarks_for_button,
                 &tabs_for_bookmark_button, &active_for_bookmark_button);
+            refresh_bookmark_manager(&bookmarks_list_for_button, &bookmarks_for_button,
+                &tabs_for_bookmark_button, &active_for_bookmark_button, &bookmark_bar_for_button);
         });
 
         let tabs_for_address = Rc::clone(&tabs);
@@ -1556,7 +1559,12 @@ fn main() -> gtk::glib::ExitCode {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.append(&tab_bar);
         root.append(&toolbar);
-        root.append(&bookmark_bar);
+        let bookmark_scroller = gtk::ScrolledWindow::new();
+        bookmark_scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
+        bookmark_scroller.set_child(Some(&bookmark_bar));
+        bookmark_scroller.set_min_content_height(38);
+        bookmark_scroller.set_max_content_height(38);
+        root.append(&bookmark_scroller);
         root.append(&tab_view);
         root.append(&status);
 
