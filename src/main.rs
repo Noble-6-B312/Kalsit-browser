@@ -635,6 +635,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let start = gtk::Box::new(gtk::Orientation::Vertical, 0);
     start.add_css_class("kalsit-start");
     start.add_css_class("kalsit-bg-aurora");
+    set_start_background(&start, settings.borrow().start_background.as_str());
     start.set_halign(gtk::Align::Fill);
     start.set_valign(gtk::Align::Fill);
     start.set_hexpand(true);
