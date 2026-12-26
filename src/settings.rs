@@ -15,12 +15,14 @@ static SETTINGS_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BrowserSettings {
     pub search_provider: SearchProvider,
+    pub start_background: String,
 }
 
 impl Default for BrowserSettings {
     fn default() -> Self {
         Self {
             search_provider: SearchProvider::duckduckgo(),
+            start_background: "aurora".to_string(),
         }
     }
 }
@@ -85,6 +87,13 @@ impl BrowserSettings {
             .string(SETTINGS_GROUP, "provider-template")
             .map_err(|error| error.to_string())?;
         let provider = SearchProvider::new(id, name, template);
+        // Older settings files predate start-page backgrounds.
+        let start_background = key_file
+            .string(SETTINGS_GROUP, "start-background")
+            .unwrap_or_else(|_| "aurora".to_string());
+        if !matches!(start_background.as_str(), "aurora" | "dusk" | "forest" | "ocean" | "night") {
+            return Err("El fondo de inicio guardado no es válido.".to_string());
+        }
 
         provider
             .build_search_url("validation")
@@ -92,6 +101,7 @@ impl BrowserSettings {
 
         Ok(Self {
             search_provider: provider,
+            start_background,
         })
     }
 
@@ -104,6 +114,9 @@ impl BrowserSettings {
         self.search_provider
             .build_search_url("validation")
             .map_err(|error| error.to_string())?;
+        if !matches!(self.start_background.as_str(), "aurora" | "dusk" | "forest" | "ocean" | "night") {
+            return Err("El fondo de inicio no es válido.".to_string());
+        }
 
         match fs::symlink_metadata(path) {
             Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
@@ -128,6 +141,7 @@ impl BrowserSettings {
             "provider-template",
             &self.search_provider.template,
         );
+        key_file.set_string(SETTINGS_GROUP, "start-background", &self.start_background);
         write_settings_atomically(path, key_file.to_data().as_bytes())
     }
 }
@@ -210,6 +224,8 @@ mod tests {
                 "Example Search",
                 "https://search.example/find?q=%s",
             ),
+            start_background: "forest".to_string(),
+            start_background: "forest".to_string(),
         };
 
         settings.save_to_path(&path).unwrap();
@@ -240,6 +256,7 @@ mod tests {
                 "Google",
                 "https://www.google.com/search?q=%s",
             ),
+            start_background: "aurora".to_string(),
         };
         assert!(replacement.save_to_path(&path).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), original);
