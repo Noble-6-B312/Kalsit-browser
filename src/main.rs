@@ -517,6 +517,61 @@ fn refresh_bookmark_bar(
     }
 }
 
+fn refresh_bookmark_manager(
+    container: &gtk::Box,
+    store: &Rc<RefCell<Option<bookmarks::BookmarkStore>>>,
+    tabs: &Tabs,
+    active_id: &Rc<Cell<u32>>,
+    bookmark_bar: &gtk::Box,
+) {
+    while let Some(child) = container.first_child() { container.remove(&child); }
+    let entries = store.borrow().as_ref().map(|store| store.entries().to_vec()).unwrap_or_default();
+    if entries.is_empty() {
+        container.append(&gtk::Label::new(Some("Aún no tienes marcadores guardados.")));
+        return;
+    }
+    for bookmark in entries {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let open = gtk::Button::with_label(&bookmark.title);
+        open.set_tooltip_text(Some(&bookmark.url));
+        open.set_hexpand(true);
+        open.set_halign(gtk::Align::Fill);
+        let tabs_for_open = tabs.clone();
+        let active_for_open = Rc::clone(active_id);
+        let url = bookmark.url.clone();
+        open.connect_clicked(move |_| {
+            if let Some(tab) = tabs_for_open.borrow().get(&active_for_open.get()) {
+                tab.stack.set_visible_child_name("web");
+                tab.web_view.load_uri(&url);
+            }
+        });
+        let remove = gtk::Button::new();
+        remove.set_child(Some(&gtk::Image::from_icon_name("user-trash-symbolic")));
+        remove.set_tooltip_text(Some("Eliminar marcador"));
+        remove.add_css_class("flat");
+        let store_for_remove = Rc::clone(store);
+        let url_for_remove = bookmark.url.clone();
+        let list_ref = container.downgrade();
+        let bar_for_remove = bookmark_bar.clone();
+        let tabs_for_remove = tabs.clone();
+        let active_for_remove = Rc::clone(active_id);
+        remove.connect_clicked(move |_| {
+            if let Some(store) = store_for_remove.borrow_mut().as_mut() {
+                let _ = store.remove(&url_for_remove);
+            }
+            if let Some(list) = list_ref.upgrade() {
+                refresh_bookmark_manager(&list, &store_for_remove, &tabs_for_remove,
+                    &active_for_remove, &bar_for_remove);
+            }
+            refresh_bookmark_bar(&bar_for_remove, &store_for_remove,
+                &tabs_for_remove, &active_for_remove);
+        });
+        row.append(&open);
+        row.append(&remove);
+        container.append(&row);
+    }
+}
+
 fn close_tab(tab_view: &adw::TabView, page: &gtk::Box) {
     let tab_page = tab_view.page(page);
     tab_view.close_page(&tab_page);
@@ -561,10 +616,19 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
 
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
-    let start = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    let start = gtk::Box::new(gtk::Orientation::Vertical, 0);
     start.add_css_class("kalsit-start");
-    start.set_halign(gtk::Align::Center);
-    start.set_valign(gtk::Align::Center);
+    start.set_halign(gtk::Align::Fill);
+    start.set_valign(gtk::Align::Fill);
+    start.set_hexpand(true);
+    start.set_vexpand(true);
+    let start_content = gtk::Box::new(gtk::Orientation::Vertical, 14);
+    start_content.set_halign(gtk::Align::Center);
+    start_content.set_valign(gtk::Align::Center);
+    start_content.set_margin_top(48);
+    start_content.set_margin_bottom(48);
+    start_content.set_margin_start(24);
+    start_content.set_margin_end(24);
     let heading = gtk::Label::new(Some("Kalsit"));
     heading.add_css_class("kalsit-start-title");
     let search = gtk::Entry::new();
@@ -587,8 +651,13 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
             }
         });
     }
-    let shortcuts = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    let shortcuts = gtk::FlowBox::new();
     shortcuts.set_halign(gtk::Align::Center);
+    shortcuts.set_selection_mode(gtk::SelectionMode::None);
+    shortcuts.set_max_children_per_line(3);
+    shortcuts.set_min_children_per_line(1);
+    shortcuts.set_row_spacing(10);
+    shortcuts.set_column_spacing(10);
     for (label, icon_name, uri) in [
         ("DuckDuckGo", "system-search-symbolic", "https://duckduckgo.com/"),
         ("Wikipedia", "accessories-dictionary-symbolic", "https://www.wikipedia.org/"),
@@ -617,10 +686,14 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, session: &webkit6::NetworkSe
     let message = gtk::Label::new(Some("Un espacio tranquilo para explorar, descubrir y seguir tu camino."));
     message.add_css_class("kalsit-start-subtitle");
     message.set_justify(gtk::Justification::Center);
-    start.append(&heading);
-    start.append(&search);
-    start.append(&shortcuts);
-    start.append(&message);
+    let eyebrow = gtk::Label::new(Some("TU ESPACIO EN LA WEB"));
+    eyebrow.add_css_class("kalsit-start-eyebrow");
+    start_content.append(&eyebrow);
+    start_content.append(&heading);
+    start_content.append(&search);
+    start_content.append(&shortcuts);
+    start_content.append(&message);
+    start.append(&start_content);
     stack.add_named(&start, Some("start"));
     stack.add_named(&web_view, Some("web"));
     stack.set_visible_child_name("start");
@@ -1139,6 +1212,23 @@ fn main() -> gtk::glib::ExitCode {
             );
         }
 
+        let bookmarks_button = gtk::MenuButton::new();
+        let bookmarks_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        bookmarks_content.append(&gtk::Image::from_icon_name("starred-symbolic"));
+        bookmarks_content.append(&gtk::Label::new(Some("Marcadores")));
+        bookmarks_button.set_child(Some(&bookmarks_content));
+        bookmarks_button.set_tooltip_text(Some("Administrar marcadores"));
+        bookmarks_button.add_css_class("kalsit-toolbar-menu");
+        let bookmarks_popover = gtk::Popover::new();
+        let bookmarks_list = gtk::Box::new(gtk::Orientation::Vertical, 5);
+        bookmarks_list.set_margin_top(8);
+        bookmarks_list.set_margin_bottom(8);
+        bookmarks_list.set_margin_start(8);
+        bookmarks_list.set_margin_end(8);
+        bookmarks_list.set_width_request(300);
+        bookmarks_popover.set_child(Some(&bookmarks_list));
+        bookmarks_button.set_popover(Some(&bookmarks_popover));
+
         let menu_button = gtk::MenuButton::new();
         menu_button.set_child(Some(&gtk::Image::from_icon_name("open-menu-symbolic")));
         menu_button.set_tooltip_text(Some("Menú de Kalsit"));
@@ -1152,6 +1242,7 @@ fn main() -> gtk::glib::ExitCode {
         menu_content.set_margin_end(10);
         menu_content.set_width_request(270);
         menu_content.add_css_class("kalsit-menu-content");
+        bookmarks_button.set_hexpand(true);
         history_button.set_hexpand(true);
         downloads_button.set_hexpand(true);
         search_menu_button.set_hexpand(true);
@@ -1171,6 +1262,7 @@ fn main() -> gtk::glib::ExitCode {
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
 
         menu_content.append(&menu_section_label("Biblioteca"));
+        menu_content.append(&bookmarks_button);
         menu_content.append(&history_button);
         menu_content.append(&downloads_button);
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -1198,6 +1290,7 @@ fn main() -> gtk::glib::ExitCode {
         bookmark_bar.set_margin_start(10);
         bookmark_bar.set_margin_end(10);
         refresh_bookmark_bar(&bookmark_bar, &bookmarks, &tabs, &active_id);
+        refresh_bookmark_manager(&bookmarks_list, &bookmarks, &tabs, &active_id, &bookmark_bar);
 
         let bookmarks_for_button = Rc::clone(&bookmarks);
         let tabs_for_bookmark_button = Rc::clone(&tabs);
@@ -1520,13 +1613,14 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-address { min-height: 40px; border-radius: 13px; padding-left: 14px; padding-right: 14px; border: 1px solid alpha(@theme_fg_color, 0.14); }\
              .kalsit-address:focus { border-color: @accent_color; }\
              .kalsit-start { padding: 56px 24px; background: radial-gradient(ellipse at 16% 18%, alpha(@accent_bg_color, 0.34), transparent 48%), radial-gradient(ellipse at 86% 78%, alpha(@accent_color, 0.22), transparent 44%), linear-gradient(135deg, @theme_bg_color, alpha(@accent_bg_color, 0.10) 52%, @theme_base_color); }\
-             .kalsit-start-title { font-size: 38px; font-weight: 700; letter-spacing: 1.4px; }\
+.kalsit-start-eyebrow { font-size: 0.78em; letter-spacing: 3px; opacity: 0.58; font-weight: 700; }\\
+                          .kalsit-start-title { font-size: 38px; font-weight: 700; letter-spacing: 1.4px; }\
              .kalsit-start-search { min-height: 52px; min-width: 320px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
              .kalsit-start-search:focus { border-color: @accent_color; }\
              .kalsit-shortcut { min-height: 48px; min-width: 142px; border-radius: 15px; padding: 0 18px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\
              .kalsit-shortcut image { -gtk-icon-size: 18px; }\
              .kalsit-shortcut:hover { background: alpha(@accent_bg_color, 0.20); border-color: alpha(@accent_color, 0.36); }\
-             .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.76; margin-top: 8px; }\
+.kalsit-start-subtitle { font-size: 1.05em; opacity: 0.76; margin-top: 8px; }\
              .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }"
         );
         gtk::style_context_add_provider_for_display(
