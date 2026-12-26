@@ -1660,6 +1660,14 @@ fn main() -> gtk::glib::ExitCode {
         });
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+
+        // AdwApplicationWindow manages its own decorations; its header bar
+        // belongs in the content hierarchy, not GtkWindow::set_titlebar().
+        let titlebar = adw::HeaderBar::new();
+        titlebar.set_title_widget(Some(&adw::WindowTitle::new("Kalsit", "Navegador")));
+        titlebar.set_show_end_title_buttons(true);
+        titlebar.set_show_start_title_buttons(false);
+        root.append(&titlebar);
         root.append(&tab_bar);
         root.append(&toolbar);
         let bookmark_scroller = gtk::ScrolledWindow::new();
@@ -1674,14 +1682,6 @@ fn main() -> gtk::glib::ExitCode {
             .application(app).title("Kalsit").default_width(1100)
             .default_height(760).content(&root).build();
 
-        // Provide a native GTK/libadwaita titlebar. Without a titlebar,
-        // client-side-decorated GTK windows can appear frameless on Wayland,
-        // leaving no obvious drag area or window controls.
-        let titlebar = adw::HeaderBar::new();
-        titlebar.set_title_widget(Some(&adw::WindowTitle::new("Kalsit", "Navegador")));
-        titlebar.set_show_end_title_buttons(true);
-        titlebar.set_show_start_title_buttons(false);
-        window.set_titlebar(Some(&titlebar));
 
         // AdwBreakpoint reacts to the real window allocation and restores
         // original widget properties automatically when a breakpoint ends.
