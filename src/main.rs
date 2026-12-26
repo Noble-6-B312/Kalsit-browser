@@ -767,7 +767,8 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
             icon.set_icon_name(Some("web-browser-symbolic"));
         }
         icon.set_pixel_size(16);
-        let title = gtk::Label::new(Some(page.title().as_str()));
+        let title = gtk::Label::new(None);
+        page.bind_property("title", &title, "label").sync_create().build();
         title.set_xalign(0.0);
         title.set_ellipsize(gtk::pango::EllipsizeMode::End);
         title.set_hexpand(true);
@@ -923,8 +924,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let start_content = gtk::Box::new(gtk::Orientation::Vertical, 14);
     start_content.set_halign(gtk::Align::Center);
     start_content.set_valign(gtk::Align::Center);
-    start_content.set_margin_top(48);
-    start_content.set_margin_bottom(48);
+    start_content.set_margin_top(24);
+    start_content.set_margin_bottom(24);
+    start_content.set_hexpand(true);
     start_content.set_margin_start(24);
     start_content.set_margin_end(24);
     let heading_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
@@ -960,7 +962,8 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     shortcuts.set_halign(gtk::Align::Center);
     shortcuts.set_selection_mode(gtk::SelectionMode::None);
     shortcuts.set_max_children_per_line(3);
-    shortcuts.set_min_children_per_line(1);
+    shortcuts.set_min_children_per_line(3);
+    shortcuts.set_homogeneous(true);
     shortcuts.set_row_spacing(10);
     shortcuts.set_column_spacing(10);
     for (label, icon_name, uri) in [
@@ -972,9 +975,11 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         ("Steam", "applications-games-symbolic", "https://store.steampowered.com/"),
     ] {
         let shortcut = gtk::Button::new();
-        let shortcut_content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let shortcut_content = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        shortcut_content.set_halign(gtk::Align::Center);
+        shortcut_content.set_valign(gtk::Align::Center);
         let shortcut_icon = gtk::Image::from_icon_name(icon_name);
-        shortcut_icon.set_pixel_size(18);
+        shortcut_icon.set_pixel_size(26);
         let shortcut_label = gtk::Label::new(Some(label));
         shortcut_content.append(&shortcut_icon);
         shortcut_content.append(&shortcut_label);
@@ -2102,7 +2107,7 @@ fn main() -> gtk::glib::ExitCode {
                                        .kalsit-start-title { font-size: 38px; font-weight: 700; letter-spacing: 1.4px; }\
              .kalsit-start-search { min-height: 52px; min-width: 280px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
              .kalsit-start-search:focus { border-color: @accent_color; }\
-             .kalsit-shortcut { min-height: 48px; min-width: 142px; border-radius: 15px; padding: 0 18px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\
+             .kalsit-shortcut { min-height: 112px; min-width: 112px; border-radius: 15px; padding: 12px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\
              .kalsit-shortcut image { -gtk-icon-size: 18px; }\
              .kalsit-shortcut:hover { background: alpha(@accent_bg_color, 0.20); border-color: alpha(@accent_color, 0.36); }\
 .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.76; margin-top: 8px; }\
