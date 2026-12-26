@@ -443,7 +443,7 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     back.set_sensitive(showing_web && tab.web_view.can_go_back());
     forward.set_sensitive(showing_web && tab.web_view.can_go_forward());
     let loading = showing_web && tab.web_view.is_loading();
-    reload.set_sensitive(showing_web && !loading && !uri.is_empty());
+    reload.set_sensitive(showing_web && !uri.is_empty());
     reload.set_visible(true);
     stop.set_sensitive(loading);
     stop.set_visible(false);
