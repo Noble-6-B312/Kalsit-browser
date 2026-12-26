@@ -1441,7 +1441,7 @@ fn main() -> gtk::glib::ExitCode {
         let tab_bar = adw::TabBar::new();
         tab_bar.set_view(Some(&tab_view));
         tab_bar.set_autohide(false);
-        tab_bar.set_expand_tabs(false);
+        tab_bar.set_expand_tabs(true);
         tab_bar.set_hexpand(false);
         tab_bar.add_css_class("inline");
         tab_bar.set_end_action_widget(Some(&new_tab));
@@ -1864,7 +1864,7 @@ fn main() -> gtk::glib::ExitCode {
         titlebar.pack_start(&brand);
 
         tab_bar.add_css_class("kalsit-tab-bar");
-        titlebar.set_title_widget(Some(&tab_bar));
+        titlebar.pack_start(&tab_bar);
         titlebar.set_show_end_title_buttons(true);
         titlebar.set_show_start_title_buttons(false);
         root.append(&titlebar);
@@ -1941,20 +1941,21 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-brand image { -gtk-icon-size: 27px; }\
              .kalsit-brand-label { color: #e8e7ff; font-weight: 700; letter-spacing: 0.5px; }\
              .kalsit-tab-bar { background: #101a30; }\
-             .kalsit-tab-bar tabbox button { background: transparent; border-radius: 9px 9px 0 0; }\
-             .kalsit-tab-bar tabbox button:checked { background: #17243d; color: #f0efff; box-shadow: none; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }\
+             .kalsit-tab-bar tab { min-width: 220px; }\
+             .kalsit-tab-bar tab:selected { background: #17243d; color: #f0efff; box-shadow: none; border-radius: 9px 9px 0 0; }\
+             .kalsit-tab-bar tab:not(:selected) { background: transparent; }\
              .kalsit-toolbar { min-height: 46px; padding: 5px 10px; border: 0; background: #17243d; }\
              .kalsit-toolbar-compact { padding-left: 5px; padding-right: 5px; }\
              .kalsit-toolbar-medium { padding-left: 8px; padding-right: 8px; }\
              .kalsit-toolbar button, .kalsit-toolbar menubutton { min-height: 32px; min-width: 32px; border-radius: 16px; padding: 0; }\
              .kalsit-nav-button { min-height: 32px; min-width: 32px; padding: 0; background: transparent; box-shadow: none; }\
              .kalsit-nav-button:hover { background: alpha(#b7a6ff, 0.16); }\
-             .kalsit-nav-button:disabled { opacity: 0.68; color: #8292b5; }\
-             .kalsit-nav-button:disabled image { color: #8292b5; opacity: 1; }\
+             button.kalsit-nav-button:disabled { opacity: 1; color: #a0b2d6; }\
+             button.kalsit-nav-button:disabled image { opacity: 1; color: #a0b2d6; -gtk-icon-filter: none; }\
              .kalsit-nav-button image { -gtk-icon-size: 17px; }\
              .kalsit-bookmark-scroller { background: #17243d; }\
              .kalsit-bookmark-scroller undershoot, .kalsit-bookmark-scroller overshoot { background: #17243d; }\
-             .kalsit-bookmark-bar { min-height: 38px; padding: 3px 6px; border-bottom: 1px solid #273653; background: #17243d; }\
+             .kalsit-bookmark-bar { min-height: 38px; padding: 3px 10px; border-bottom: 1px solid #273653; background: #17243d; }\
              .kalsit-bookmark-item { min-height: 29px; border-radius: 8px; padding: 2px 10px; }\
              .kalsit-bookmark-item:hover { background: alpha(@accent_bg_color, 0.18); }\
              .kalsit-bookmark-empty { opacity: 0.48; padding: 4px 8px; font-size: 0.86em; }\
