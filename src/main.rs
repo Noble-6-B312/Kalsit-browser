@@ -788,6 +788,42 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
         let view_for_close = tab_view.clone();
         let page_for_close = page.clone();
         close.connect_clicked(move |_| { view_for_close.close_page(&page_for_close); });
+        // Clic central: cerrar la pestaña.
+        let middle = gtk::GestureClick::new();
+        middle.set_button(gtk::gdk::BUTTON_MIDDLE);
+        let view_for_middle = tab_view.clone();
+        let page_for_middle = page.clone();
+        middle.connect_released(move |_, _, _, _| view_for_middle.close_page(&page_for_middle));
+        item.add_controller(middle);
+
+        // Arrastrar una pestaña sobre otra para cambiar su posición.
+        let drag = gtk::DragSource::new();
+        drag.set_actions(gtk::gdk::DragAction::MOVE);
+        drag.set_propagation_phase(gtk::PropagationPhase::Capture);
+        drag.set_content(Some(&gtk::gdk::ContentProvider::for_value(&index.to_value())));
+        select.add_controller(drag);
+        let drop = gtk::DropTarget::new(i32::static_type(), gtk::gdk::DragAction::MOVE);
+        let view_for_drop = tab_view.clone();
+        let strip_for_drop = strip.downgrade();
+        drop.connect_drop(move |_, value, _, _| {
+            let Ok(from) = value.get::<i32>() else { return false };
+            if from == index || from < 0 || from >= view_for_drop.n_pages() {
+                return false;
+            }
+            let moved = view_for_drop.nth_page(from);
+            view_for_drop.reorder_page(&moved, index);
+            // Redibujar después de que termine el arrastre.
+            let view = view_for_drop.clone();
+            let strip = strip_for_drop.clone();
+            gtk::glib::idle_add_local_once(move || {
+                if let Some(strip) = strip.upgrade() {
+                    refresh_custom_tab_strip(&view, &strip);
+                }
+            });
+            true
+        });
+        item.add_controller(drop);
+
         item.append(&select);
         item.append(&close);
         strip.append(&item);
@@ -872,6 +908,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let web_view = if let Some(source) = related_source {
         webkit6::WebView::builder().related_view(source).build()
     } else {
+        if let Some(data) = session.website_data_manager() {
+            data.set_favicons_enabled(true);
+        }
         webkit6::WebView::builder().web_context(web_context).network_session(session).build()
     };
     attach_permission_policy(&web_view);
@@ -1534,7 +1573,8 @@ fn main() -> gtk::glib::ExitCode {
         tab_strip.set_homogeneous(true);
         let tab_strip_scroll = gtk::ScrolledWindow::new();
         tab_strip_scroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
-        tab_strip_scroll.set_hexpand(true);
+        tab_strip_scroll.set_hexpand(false);
+        tab_strip_scroll.set_propagate_natural_width(true);
         tab_strip_scroll.set_vexpand(false);
         tab_strip_scroll.add_css_class("kalsit-tab-strip-scroll");
         tab_strip_scroll.set_child(Some(&tab_strip));
@@ -1960,7 +2000,6 @@ fn main() -> gtk::glib::ExitCode {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
         // Custom client-side chrome. TabView remains the source of truth for tabs.
-        let window_handle = gtk::WindowHandle::new();
         let chrome_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         chrome_row.add_css_class("kalsit-titlebar");
         let brand = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -1972,18 +2011,22 @@ fn main() -> gtk::glib::ExitCode {
         brand.append(&brand_logo);
         brand.append(&brand_name);
         brand.set_tooltip_text(Some("Kalsit"));
-        chrome_row.append(&brand);
+        let brand_handle = gtk::WindowHandle::new();
+        brand_handle.set_child(Some(&brand));
+        chrome_row.append(&brand_handle);
         chrome_row.append(&tab_strip_scroll);
         new_tab.add_css_class("kalsit-new-tab");
         chrome_row.append(&new_tab);
         let flexible_space = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         flexible_space.set_hexpand(true);
-        chrome_row.append(&flexible_space);
+        let space_handle = gtk::WindowHandle::new();
+        space_handle.set_hexpand(true);
+        space_handle.set_child(Some(&flexible_space));
+        chrome_row.append(&space_handle);
         let window_controls = gtk::WindowControls::new(gtk::PackType::End);
         window_controls.add_css_class("kalsit-window-controls");
         chrome_row.append(&window_controls);
-        window_handle.set_child(Some(&chrome_row));
-        root.append(&window_handle);
+        root.append(&chrome_row);
         root.append(&toolbar);
         let bookmark_scroller = gtk::ScrolledWindow::new();
         bookmark_scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
