@@ -899,13 +899,16 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         if event == LoadEvent::Committed {
             if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
                 history.borrow_mut().record(uri.as_str());
+                // Keep an already-open history menu current, but avoid rebuilding
+                // its GTK widget tree while the menu is hidden.
                 if let (Some(list), Some(history)) = (history_list_ref.upgrade(), &history_for_load) {
-                    refresh_history_list(&list, history, &tabs_for_history, &active_for_history);
+                    if list.is_mapped() {
+                        refresh_history_list(&list, history, &tabs_for_history, &active_for_history);
+                    }
                 }
             }
         }
         refresh_active(id, &weak_tabs, &active, &controls_for_load);
-        let _ = (&tabs_for_history, &active_for_history);
     });
 
     let weak_tabs_for_error = Rc::downgrade(tabs);
@@ -1252,6 +1255,24 @@ fn main() -> gtk::glib::ExitCode {
         history_list.set_margin_end(8);
         history_popover.set_child(Some(&history_list));
         history_button.set_popover(Some(&history_popover));
+
+        // Build the history menu when it is opened, not on every page commit.
+        let history_for_popover = Rc::clone(&history);
+        let tabs_for_popover = Rc::downgrade(&tabs);
+        let active_for_popover = Rc::clone(&active_id);
+        let history_list_for_popover = history_list.downgrade();
+        history_popover.connect_show(move |_| {
+            if let (Some(list), Some(tabs)) =
+                (history_list_for_popover.upgrade(), tabs_for_popover.upgrade())
+            {
+                refresh_history_list(
+                    &list,
+                    &history_for_popover,
+                    &Rc::downgrade(&tabs),
+                    &active_for_popover,
+                );
+            }
+        });
         let bookmark_button = icon_button("star-new-symbolic", "Guardar esta página en marcadores");
         let address = gtk::Entry::new();
         address.add_css_class("kalsit-address");
