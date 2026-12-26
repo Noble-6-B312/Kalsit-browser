@@ -22,7 +22,7 @@ impl Default for BrowserSettings {
     fn default() -> Self {
         Self {
             search_provider: SearchProvider::duckduckgo(),
-            start_background: "aurora".to_string(),
+            start_background: "castle".to_string(),
         }
     }
 }
@@ -90,8 +90,8 @@ impl BrowserSettings {
         // Older settings files predate start-page backgrounds.
         let start_background = key_file
             .string(SETTINGS_GROUP, "start-background")
-            .unwrap_or_else(|_| "aurora".to_string());
-        if !matches!(start_background.as_str(), "aurora" | "dusk" | "forest" | "ocean" | "night") {
+            .unwrap_or_else(|_| "castle".to_string());
+        if !matches!(start_background.as_str(), "castle" | "aurora" | "dusk" | "forest" | "ocean" | "night") {
             return Err("El fondo de inicio guardado no es válido.".to_string());
         }
 
@@ -114,7 +114,7 @@ impl BrowserSettings {
         self.search_provider
             .build_search_url("validation")
             .map_err(|error| error.to_string())?;
-        if !matches!(self.start_background.as_str(), "aurora" | "dusk" | "forest" | "ocean" | "night") {
+        if !matches!(self.start_background.as_str(), "castle" | "aurora" | "dusk" | "forest" | "ocean" | "night") {
             return Err("El fondo de inicio no es válido.".to_string());
         }
 
@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn legacy_settings_without_background_default_to_aurora() {
+    fn legacy_settings_without_background_default_to_castle() {
         let path = temporary_path();
         std::fs::write(
             &path,
@@ -243,7 +243,7 @@ mod tests {
         ).unwrap();
 
         let loaded = BrowserSettings::load_from_path(&path).unwrap();
-        assert_eq!(loaded.start_background, "aurora");
+        assert_eq!(loaded.start_background, "castle");
         let _ = std::fs::remove_file(&path);
     }
 
