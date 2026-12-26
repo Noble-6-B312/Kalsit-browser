@@ -618,6 +618,29 @@ fn shared_start_background_texture() -> gtk::gdk::Texture {
     })
 }
 
+fn background_id(index: u32) -> Option<&'static str> {
+    match index {
+        0 => Some("castle"),
+        1 => Some("aurora"),
+        2 => Some("dusk"),
+        3 => Some("forest"),
+        4 => Some("ocean"),
+        5 => Some("night"),
+        _ => None,
+    }
+}
+
+fn background_index(background: &str) -> u32 {
+    match background {
+        "aurora" => 1,
+        "dusk" => 2,
+        "forest" => 3,
+        "ocean" => 4,
+        "night" => 5,
+        _ => 0,
+    }
+}
+
 fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background: &str) {
     for class in ["kalsit-bg-castle", "kalsit-bg-aurora", "kalsit-bg-dusk", "kalsit-bg-forest", "kalsit-bg-ocean", "kalsit-bg-night"] {
         start.remove_css_class(class);
@@ -779,36 +802,32 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     background_row.set_halign(gtk::Align::Center);
     let background_label = gtk::Label::new(Some("Paisaje"));
     background_label.add_css_class("kalsit-background-label");
-    let background_picker = gtk::ComboBoxText::new();
-    background_picker.append(Some("castle"), "Castillo lunar");
-    background_picker.append(Some("aurora"), "Aurora");
-    background_picker.append(Some("dusk"), "Atardecer");
-    background_picker.append(Some("forest"), "Bosque");
-    background_picker.append(Some("ocean"), "Océano");
-    background_picker.append(Some("night"), "Noche");
-    background_picker.set_active_id(Some(settings.borrow().start_background.as_str()));
+    let background_picker = gtk::DropDown::from_strings(&[
+        "Castillo lunar", "Aurora", "Atardecer", "Bosque", "Océano", "Noche",
+    ]);
+    background_picker.set_selected(background_index(settings.borrow().start_background.as_str()));
     background_picker.set_tooltip_text(Some("Cambiar el paisaje de la página de inicio"));
     background_picker.add_css_class("kalsit-background-picker");
     let start_for_background = start.downgrade();
     let picture_for_background = background_picture.downgrade();
     let settings_for_background = Rc::clone(settings);
     let status_for_background = controls.status.clone();
-    background_picker.connect_changed(move |picker| {
-        let Some(background) = picker.active_id() else { return };
+    background_picker.connect_selected_notify(move |picker| {
+        let Some(background) = background_id(picker.selected()) else { return };
         let previous = settings_for_background.borrow().start_background.clone();
-        if previous == background.as_str() { return; }
+        if previous == background { return; }
         settings_for_background.borrow_mut().start_background = background.to_string();
         let save_result = { settings_for_background.borrow().save() };
         if let Err(error) = save_result {
             settings_for_background.borrow_mut().start_background = previous.clone();
-            picker.set_active_id(Some(previous.as_str()));
+            picker.set_selected(background_index(previous.as_str()));
             if let Some(status) = status_for_background.upgrade() {
                 status.set_text(&format!("No se pudo guardar el fondo: {error}"));
             }
             return;
         }
         if let (Some(start), Some(picture)) = (start_for_background.upgrade(), picture_for_background.upgrade()) {
-            set_start_background(&start, &picture, background.as_str());
+            set_start_background(&start, &picture, background);
         }
     });
     background_row.append(&background_label);
