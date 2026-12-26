@@ -44,6 +44,8 @@ Instala los paquetes de desarrollo nativos / Install the native development pack
 
 ```sh
 sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev
+
+Kalsit uses libadwaita 1.4 or newer for native adaptive window breakpoints. / Kalsit requires libadwaita 1.4 or newer for native adaptive window breakpoints.
 ```
 
 Instala una versión de Rust que cumpla los requisitos del proyecto y ejecuta / Install a Rust toolchain that satisfies the project requirements, then run:
