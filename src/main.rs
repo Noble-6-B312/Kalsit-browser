@@ -21,6 +21,7 @@ use navigation::NavigationTarget;
 use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
 use rhovian_browser::permission_store::PermissionManager;
 use rhovian_browser::profile;
+use adw::prelude::*;
 use webkit6::{gtk, prelude::*};
 use webkit6::LoadEvent;
 
@@ -1147,39 +1148,7 @@ fn main() -> gtk::glib::ExitCode {
         toolbar.append(&stop);
         toolbar.append(&address);
         toolbar.append(&bookmark_button);
-        // Adapt the toolbar to the actual allocated width, not just the window's
-        // configured default size. Secondary actions remain available in the app menu.
-        let home_for_layout = home.clone();
-        let stop_for_layout = stop.clone();
-        let address_for_layout = address.clone();
-        toolbar.connect_notify_local(Some("width"), move |toolbar, _| {
-            let width = toolbar.width();
-            if width > 0 && width < 620 {
-                home_for_layout.set_visible(false);
-                stop_for_layout.set_visible(false);
-                address_for_layout.set_width_chars(16);
-                address_for_layout.set_max_width_chars(28);
-                toolbar.set_spacing(4);
-                toolbar.add_css_class("kalsit-toolbar-compact");
-                toolbar.remove_css_class("kalsit-toolbar-medium");
-            } else if width >= 620 && width < 850 {
-                home_for_layout.set_visible(true);
-                stop_for_layout.set_visible(false);
-                address_for_layout.set_width_chars(26);
-                address_for_layout.set_max_width_chars(38);
-                toolbar.set_spacing(6);
-                toolbar.remove_css_class("kalsit-toolbar-compact");
-                toolbar.add_css_class("kalsit-toolbar-medium");
-            } else if width >= 850 {
-                home_for_layout.set_visible(true);
-                stop_for_layout.set_visible(true);
-                address_for_layout.set_width_chars(42);
-                address_for_layout.set_max_width_chars(52);
-                toolbar.set_spacing(8);
-                toolbar.remove_css_class("kalsit-toolbar-compact");
-                toolbar.remove_css_class("kalsit-toolbar-medium");
-            }
-        });
+        // Window-width adaptation is attached to libadwaita breakpoints below.
         // History and downloads live in the main application menu, not the always-visible toolbar.
 
         let search_menu_button = gtk::MenuButton::new();
@@ -1574,6 +1543,30 @@ fn main() -> gtk::glib::ExitCode {
         let window = gtk::ApplicationWindow::builder()
             .application(app).title("Kalsit").default_width(1100)
             .default_height(760).child(&root).build();
+
+        // AdwBreakpoint reacts to the real window allocation and restores
+        // original widget properties automatically when a breakpoint ends.
+        let narrow = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse("max-width: 619px")
+                .expect("valid narrow-window breakpoint"),
+        );
+        narrow.add_setter(&home, "visible", Some(&false.to_value()));
+        narrow.add_setter(&stop, "visible", Some(&false.to_value()));
+        narrow.add_setter(&address, "width-chars", Some(&16_i32.to_value()));
+        narrow.add_setter(&address, "max-width-chars", Some(&28_i32.to_value()));
+        narrow.add_setter(&toolbar, "spacing", Some(&4_i32.to_value()));
+        window.add_breakpoint(narrow);
+
+        let medium = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse("min-width: 620px and max-width: 849px")
+                .expect("valid medium-window breakpoint"),
+        );
+        medium.add_setter(&home, "visible", Some(&true.to_value()));
+        medium.add_setter(&stop, "visible", Some(&false.to_value()));
+        medium.add_setter(&address, "width-chars", Some(&26_i32.to_value()));
+        medium.add_setter(&address, "max-width-chars", Some(&38_i32.to_value()));
+        medium.add_setter(&toolbar, "spacing", Some(&6_i32.to_value()));
+        window.add_breakpoint(medium);
 
         let window_for_fullscreen = window.downgrade();
         let popover_for_fullscreen = main_menu.clone();
