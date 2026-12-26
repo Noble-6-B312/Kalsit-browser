@@ -921,14 +921,14 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     shade.set_can_target(false);
     start.add_overlay(&shade);
     set_start_background(&start, &background_picture, settings.borrow().start_background.as_str());
-    let start_content = gtk::Box::new(gtk::Orientation::Vertical, 14);
+    let start_content = gtk::Box::new(gtk::Orientation::Vertical, 8);
     start_content.set_halign(gtk::Align::Center);
     start_content.set_valign(gtk::Align::Center);
-    start_content.set_margin_top(24);
-    start_content.set_margin_bottom(24);
+    start_content.set_margin_top(8);
+    start_content.set_margin_bottom(8);
     start_content.set_hexpand(true);
-    start_content.set_margin_start(24);
-    start_content.set_margin_end(24);
+    start_content.set_margin_start(12);
+    start_content.set_margin_end(12);
     let heading_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     heading_row.set_halign(gtk::Align::Center);
     let logo = gtk::Image::from_icon_name("dev.rhovian.Browser");
@@ -975,7 +975,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         ("Steam", "applications-games-symbolic", "https://store.steampowered.com/"),
     ] {
         let shortcut = gtk::Button::new();
-        let shortcut_content = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        let shortcut_content = gtk::Box::new(gtk::Orientation::Vertical, 5);
         shortcut_content.set_halign(gtk::Align::Center);
         shortcut_content.set_valign(gtk::Align::Center);
         let shortcut_icon = gtk::Image::from_icon_name(icon_name);
@@ -2107,7 +2107,7 @@ fn main() -> gtk::glib::ExitCode {
                                        .kalsit-start-title { font-size: 38px; font-weight: 700; letter-spacing: 1.4px; }\
              .kalsit-start-search { min-height: 52px; min-width: 280px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
              .kalsit-start-search:focus { border-color: @accent_color; }\
-             .kalsit-shortcut { min-height: 112px; min-width: 112px; border-radius: 15px; padding: 12px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\
+             .kalsit-shortcut { min-height: 96px; min-width: 104px; border-radius: 13px; padding: 8px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\
              .kalsit-shortcut image { -gtk-icon-size: 18px; }\
              .kalsit-shortcut:hover { background: alpha(@accent_bg_color, 0.20); border-color: alpha(@accent_color, 0.36); }\
 .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.76; margin-top: 8px; }\
