@@ -1535,7 +1535,6 @@ fn main() -> gtk::glib::ExitCode {
         bookmark_scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
         bookmark_scroller.set_child(Some(&bookmark_bar));
         bookmark_scroller.set_min_content_height(38);
-        bookmark_scroller.set_max_content_height(38);
         root.append(&bookmark_scroller);
         root.append(&tab_view);
         root.append(&status);
