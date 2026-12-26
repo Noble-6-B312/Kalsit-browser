@@ -741,7 +741,7 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
         strip.remove_css_class("kalsit-tabs-compact");
     }
     for index in 0..tab_view.n_pages() {
-        let Some(page) = tab_view.nth_page(index) else { continue };
+        let page = tab_view.nth_page(index);
         let item = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         item.add_css_class("kalsit-tab-item");
         if tab_view.selected_page().as_ref().is_some_and(|selected| selected == &page) {
@@ -751,8 +751,21 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
         select.add_css_class("flat");
         select.add_css_class("kalsit-tab-select");
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 7);
-        let icon = page.icon().map(|icon| gtk::Image::from_gicon(&icon))
-            .unwrap_or_else(|| gtk::Image::from_icon_name("web-browser-symbolic"));
+        let icon = gtk::Image::new();
+        let page_child = page.child();
+        let favicon = page_child.downcast::<gtk::Box>().ok()
+            .and_then(|container| container.first_child())
+            .and_then(|child| child.downcast::<gtk::Stack>().ok())
+            .and_then(|stack| stack.child_by_name("web"))
+            .and_then(|view| view.downcast::<webkit6::WebView>().ok())
+            .and_then(|view| view.favicon());
+        if let Some(favicon) = favicon {
+            icon.set_paintable(Some(&favicon));
+        } else if let Some(page_icon) = page.icon() {
+            icon.set_from_gicon(&page_icon);
+        } else {
+            icon.set_from_icon_name(Some("web-browser-symbolic"));
+        }
         icon.set_pixel_size(16);
         let title = gtk::Label::new(Some(page.title().as_str()));
         title.set_xalign(0.0);
@@ -1149,6 +1162,17 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
             });
         }
         refresh_active(id, &weak_tabs, &active_for_title, &controls_for_title);
+    });
+
+    let weak_tab_view_for_favicon = tab_view.downgrade();
+    web_view.connect_favicon_notify(move |_| {
+        if let Some(tab_view) = weak_tab_view_for_favicon.upgrade() {
+            CUSTOM_TAB_STRIP.with(|stored| {
+                if let Some(strip) = stored.borrow().as_ref().and_then(|weak| weak.upgrade()) {
+                    refresh_custom_tab_strip(&tab_view, &strip);
+                }
+            });
+        }
     });
 
     // Pages may request their own closure through window.close().
