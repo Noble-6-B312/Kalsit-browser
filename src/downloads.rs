@@ -578,7 +578,7 @@ pub fn attach(
         let name_for_destination = name.downgrade();
         download.connect_decide_destination(move |download, suggested| {
             let dialog = gtk::FileDialog::new();
-            dialog.set_title(Some("Guardar descarga"));
+            dialog.set_title("Guardar descarga");
             let suggested_name = safe_filename(suggested);
             dialog.set_initial_name(Some(&suggested_name));
             if let Some(directory) = downloads_directory() {
