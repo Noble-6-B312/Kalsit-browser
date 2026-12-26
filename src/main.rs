@@ -1054,7 +1054,7 @@ fn main() -> gtk::glib::ExitCode {
         }
         if let Some(display) = gtk::gdk::Display::default() {
             let icon_theme = gtk::IconTheme::for_display(&display);
-            icon_theme.add_search_path(concat!(env!("CARGO_MANIFEST_DIR"), "/data/icons"));
+            icon_theme.add_search_path(concat!(env!("CARGO_MANIFEST_DIR"), "/data/icons/hicolor/scalable/apps"));
         }
     });
 
