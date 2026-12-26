@@ -764,7 +764,7 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
         } else if let Some(page_icon) = page.icon() {
             icon.set_from_gicon(&page_icon);
         } else {
-            icon.set_from_icon_name(Some("web-browser-symbolic"));
+            icon.set_icon_name(Some("web-browser-symbolic"));
         }
         icon.set_pixel_size(16);
         let title = gtk::Label::new(Some(page.title().as_str()));
