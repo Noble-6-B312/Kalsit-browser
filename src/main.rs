@@ -1110,6 +1110,11 @@ fn main() -> gtk::glib::ExitCode {
     app.connect_startup(|_| {
         if let Err(error) = adw::init() {
             eprintln!("No se pudo inicializar libadwaita: {error}");
+        } else {
+            // Use libadwaita's supported API instead of the deprecated
+            // GtkSettings:gtk-application-prefer-dark-theme setting.
+            adw::StyleManager::default()
+                .set_color_scheme(adw::ColorScheme::PreferDark);
         }
         if let Some(display) = gtk::gdk::Display::default() {
             let icon_theme = gtk::IconTheme::for_display(&display);
