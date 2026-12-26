@@ -964,7 +964,6 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     background_row.append(&background_label);
     background_row.append(&background_picker);
     start_content.append(&background_row);
-    start_content.append(&message);
     start.add_overlay(&start_content);
     stack.add_named(&start, Some("start"));
     stack.add_named(&web_view, Some("web"));
