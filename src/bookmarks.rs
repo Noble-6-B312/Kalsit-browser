@@ -174,7 +174,7 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
         Ok(_) => {
             // Preserve malformed data rather than silently destroying it.
             let mut existing = Vec::new();
-            let mut file = File::open(path).map_err(|error| error.to_string())?;
+            let file = File::open(path).map_err(|error| error.to_string())?;
             file.take(MAX_BOOKMARK_FILE_BYTES + 1)
                 .read_to_end(&mut existing).map_err(|error| error.to_string())?;
             let _: BookmarkDocument = serde_json::from_slice(&existing)
