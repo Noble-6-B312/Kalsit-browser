@@ -118,6 +118,13 @@ pub fn bookmarks_path() -> Result<std::path::PathBuf, String> {
     Ok(directory.join("bookmarks.json"))
 }
 
+/// Return the separate persistent store used by custom start-page shortcuts.
+pub fn start_shortcuts_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir().join("rhovian-browser");
+    prepare_directory(&directory)?;
+    Ok(directory.join("start-shortcuts.json"))
+}
+
 /// Prepare the private directory used for verified local threat-feed snapshots.
 pub fn threat_cache_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let directory = glib::user_data_dir()
