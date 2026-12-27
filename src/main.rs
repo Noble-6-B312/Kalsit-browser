@@ -2896,9 +2896,9 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
              .kalsit-menu-trigger { min-width: 42px; min-height: 40px; border-radius: 12px; }\
              .kalsit-menu-trigger image { -gtk-icon-size: 20px; }\
-             .kalsit-menu-content { background: #101a30; }\
-             .kalsit-main-menu, .kalsit-main-menu contents { background: #101a30; }\
-             popover.kalsit-main-menu, popover.kalsit-main-menu > contents { border: 0; box-shadow: none; padding: 0; }\
+             .kalsit-menu-content { background: #101a30; border-radius: 12px; }\
+             .kalsit-main-menu, .kalsit-main-menu contents { background: #101a30; border-radius: 12px; }\
+             popover.kalsit-main-menu, popover.kalsit-main-menu > contents { border: 0; box-shadow: none; padding: 0; border-radius: 12px; }\
              .kalsit-menu-content > button, .kalsit-menu-content > menubutton { min-height: 38px; border-radius: 9px; }\
              .kalsit-menu-content > menubutton { padding: 0; }\
              .kalsit-menu-content > menubutton > button { min-height: 38px; border-radius: 9px; padding: 0 8px; background: transparent; box-shadow: none; }\
@@ -2938,8 +2938,9 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
 .kalsit-features image { color: #7aa2ff; }\
 .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.76; margin-top: 8px; }\
              .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }\
-             .kalsit-panel-popover, .kalsit-panel-popover contents { background: #101a30; padding: 0; }\
-             .kalsit-data-panel { background: #101a30; color: #edf1ff; }\
+             .kalsit-panel-popover, .kalsit-panel-popover contents { background: #101a30; padding: 0; border-radius: 12px; }\
+             popover.kalsit-panel-popover, popover.kalsit-panel-popover > contents { border: 0; box-shadow: none; border-radius: 12px; }\
+             .kalsit-data-panel { background: #101a30; color: #edf1ff; border-radius: 12px; }\
              .kalsit-panel-search { min-height: 34px; border-radius: 10px; background: #17243d; border: 1px solid #2c3c5c; color: #edf1ff; }\
              .kalsit-panel-scroll { background: transparent; }\
              .kalsit-panel-row { min-height: 48px; padding: 5px 4px; border-radius: 9px; }\
