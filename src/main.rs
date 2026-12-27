@@ -539,7 +539,7 @@ fn icon_action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
 
 fn panel_shell(title: &str) -> (gtk::Box, gtk::Entry, gtk::Box, gtk::Button) {
     let panel = gtk::Box::new(gtk::Orientation::Vertical, 9);
-    panel.set_width_request(380);
+    panel.set_width_request(356);
     panel.set_margin_top(12);
     panel.set_margin_bottom(12);
     panel.set_margin_start(12);
@@ -2258,16 +2258,19 @@ fn main() -> gtk::glib::ExitCode {
         let (bookmarks_panel, bookmarks_search, bookmarks_list, bookmarks_clear) =
             panel_shell("Marcadores");
         bookmarks_popover.set_child(Some(&bookmarks_panel));
+        let bookmarks_list_for_popover = bookmarks_list.downgrade();
         let bookmarks_for_panel = Rc::clone(&bookmarks);
         let tabs_for_panel = tabs.clone();
         let active_for_panel = Rc::clone(&active_id);
         let bar_for_panel = bookmark_bar.clone();
         let search_for_panel = bookmarks_search.clone();
         bookmarks_popover.connect_show(move |_| {
-            refresh_bookmark_manager(
-                &bookmarks_list, &bookmarks_for_panel, &tabs_for_panel,
-                &active_for_panel, &bar_for_panel, &search_for_panel,
-            );
+            if let Some(list) = bookmarks_list_for_popover.upgrade() {
+                refresh_bookmark_manager(
+                    &list, &bookmarks_for_panel, &tabs_for_panel,
+                    &active_for_panel, &bar_for_panel, &search_for_panel,
+                );
+            }
         });
         let list_for_search = bookmarks_list.downgrade();
         let store_for_search = Rc::clone(&bookmarks);
