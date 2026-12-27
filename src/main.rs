@@ -1427,7 +1427,8 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     }
     search_row.append(&start_search_button);
     let shortcuts = gtk::FlowBox::new();
-    shortcuts.set_halign(gtk::Align::Center);
+    shortcuts.set_halign(gtk::Align::Fill);
+    shortcuts.set_hexpand(true);
     shortcuts.set_selection_mode(gtk::SelectionMode::None);
     shortcuts.set_max_children_per_line(5);
     shortcuts.set_min_children_per_line(3);
