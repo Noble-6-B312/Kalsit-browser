@@ -2287,8 +2287,8 @@ fn main() -> gtk::glib::ExitCode {
 
         let bookmarks_button = gtk::Button::new();
         let bookmarks_content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        bookmarks_content.set_margin_top(5);
-        bookmarks_content.set_margin_bottom(5);
+        bookmarks_content.set_margin_top(1);
+        bookmarks_content.set_margin_bottom(1);
         bookmarks_content.set_margin_start(8);
         bookmarks_content.set_margin_end(8);
         let bookmarks_icon = gtk::Image::from_icon_name("starred-symbolic");
@@ -3134,7 +3134,7 @@ fn main() -> gtk::glib::ExitCode {
              popover.kalsit-main-menu, popover.kalsit-main-menu > contents { border: 0; box-shadow: none; padding: 0; border-radius: 12px; }\
              .kalsit-menu-search { min-height: 36px; border-radius: 9px; background: #17243d; border: 1px solid #344568; color: #edf1ff; }\
              .kalsit-menu-tiles { margin: 2px 0 5px; }\
-             .kalsit-menu-tile { min-width: 88px; min-height: 78px; padding: 8px 4px; border-radius: 10px; background: #17243d; color: #edf1ff; }\
+             .kalsit-menu-tile { min-width: 88px; min-height: 84px; padding: 8px 4px; border-radius: 10px; background: #17243d; color: #edf1ff; }\
              .kalsit-menu-tile:hover { background: alpha(#a78bfa, 0.22); }\
              .kalsit-menu-tile image { color: #b7a6ff; }\
              .kalsit-menu-tile label { font-size: 0.82em; }\
