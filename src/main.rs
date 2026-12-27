@@ -1431,7 +1431,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     shortcuts.set_hexpand(true);
     shortcuts.set_selection_mode(gtk::SelectionMode::None);
     shortcuts.set_max_children_per_line(5);
-    shortcuts.set_min_children_per_line(3);
+    shortcuts.set_min_children_per_line(1);
     shortcuts.set_homogeneous(true);
     shortcuts.set_row_spacing(10);
     shortcuts.set_column_spacing(10);
@@ -2899,6 +2899,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
              .kalsit-panel-action:hover { background: alpha(#b7a6ff, 0.20); }\
              .kalsit-panel-clear { color: #aab6cc; font-size: 0.86em; padding: 4px 8px; }\
              .kalsit-panel-clear:hover { color: #e5e9f5; background: alpha(#a78bfa, 0.12); }\
+             .kalsit-start-search { min-width: 0; }\
              .kalsit-shortcut { transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\
              .kalsit-shortcut:hover { box-shadow: 0 4px 16px alpha(#8c9bff, 0.18); }\
              .kalsit-background-picker { min-height: 28px; padding: 0 5px; font-size: 0.82em; }\
