@@ -520,7 +520,7 @@ pub fn attach(
     while let Some(child) = list.first_child() {
         list.remove(&child);
     }
-    list.set_width_request(380);
+    list.set_width_request(356);
     list.add_css_class("kalsit-data-panel");
     list.set_margin_top(12);
     list.set_margin_bottom(12);
@@ -690,6 +690,8 @@ pub fn attach(
 
         if let Some(list) = weak_list.upgrade() {
             list.append(&row);
+            let query = filter.borrow().to_lowercase();
+            row.set_visible(query.is_empty() || row.widget_name().to_lowercase().contains(&query));
         }
 
         let failed = Rc::new(Cell::new(false));
@@ -700,6 +702,8 @@ pub fn attach(
         let reservations_for_destination = Rc::clone(&reserved_destinations);
         let failed_for_destination = Rc::clone(&failed);
         let name_for_destination = name.downgrade();
+        let row_for_destination = row.downgrade();
+        let filter_for_destination = Rc::clone(&filter);
         download.connect_decide_destination(move |download, suggested| {
             let dialog = gtk::FileDialog::new();
             dialog.set_title("Guardar descarga");
@@ -806,6 +810,14 @@ pub fn attach(
                                 .and_then(|value| value.to_str())
                                 .unwrap_or("Descarga"),
                         );
+                    }
+                    if let Some(row) = row_for_destination.upgrade() {
+                        let filename = destination.file_name()
+                            .and_then(|value| value.to_str())
+                            .unwrap_or("Descarga");
+                        row.set_widget_name(filename);
+                        let query = filter_for_destination.borrow().to_lowercase();
+                        row.set_visible(query.is_empty() || filename.to_lowercase().contains(&query));
                     }
                 },
             );
