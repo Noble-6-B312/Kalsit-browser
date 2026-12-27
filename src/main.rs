@@ -1628,12 +1628,12 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     });
     background_row.append(&background_label);
     background_row.append(&background_picker);
-    start.add_overlay(&background_row);
     let start_scroll = gtk::ScrolledWindow::new();
     start_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     start_scroll.set_vexpand(true);
     start_scroll.set_child(Some(&start_content));
     start.add_overlay(&start_scroll);
+    start.add_overlay(&background_row);
     stack.add_named(&start, Some("start"));
     stack.add_named(&web_view, Some("web"));
     stack.set_visible_child_name("start");
