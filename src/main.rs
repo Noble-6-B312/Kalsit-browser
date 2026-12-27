@@ -2137,6 +2137,9 @@ fn main() -> gtk::glib::ExitCode {
         menu_search.add_css_class("kalsit-menu-search");
         menu_content.append(&menu_search);
 
+        // Botón de nueva pestaña: se conserva para el callback y el filtro del menú.
+        let menu_new_tab = gtk::Button::new();
+
         // Acciones rápidas en filas planas; sin tarjetas grandes en la cabecera.
         let flat_row = |button: &gtk::Button, icon_name: &str, label: &str, shortcut: &str| {
             let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
