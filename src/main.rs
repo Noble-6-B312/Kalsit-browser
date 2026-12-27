@@ -794,6 +794,21 @@ thread_local! {
         const { RefCell::new(None) };
 }
 
+fn kalsit_asset_image(name: &str, size: i32) -> gtk::Image {
+    let path = format!("{}/assets/icons/{name}.svg", env!("CARGO_MANIFEST_DIR"));
+    let image = gtk::Image::from_file(path);
+    image.set_pixel_size(size);
+    image
+}
+
+fn search_provider_icon(provider_id: &str) -> gtk::Image {
+    if provider_id == "duckduckgo" {
+        kalsit_asset_image("duckduckgo", 18)
+    } else {
+        gtk::Image::from_icon_name("system-search-symbolic")
+    }
+}
+
 fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
     while let Some(child) = strip.first_child() {
         strip.remove(&child);
@@ -814,22 +829,32 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
         select.add_css_class("flat");
         select.add_css_class("kalsit-tab-select");
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 7);
-        let icon = gtk::Image::new();
         let page_child = page.child();
+        let is_start_page = page_child.clone().downcast::<gtk::Box>().ok()
+            .and_then(|container| container.first_child())
+            .and_then(|child| child.downcast::<gtk::Stack>().ok())
+            .is_some_and(|stack| stack.visible_child_name().as_deref() == Some("start"));
         let favicon = page_child.downcast::<gtk::Box>().ok()
             .and_then(|container| container.first_child())
             .and_then(|child| child.downcast::<gtk::Stack>().ok())
             .and_then(|stack| stack.child_by_name("web"))
             .and_then(|view| view.downcast::<webkit6::WebView>().ok())
             .and_then(|view| view.favicon());
-        if let Some(favicon) = favicon {
-            icon.set_paintable(Some(&favicon));
+        let icon = if is_start_page {
+            kalsit_asset_image("dragon", 16)
+        } else if let Some(favicon) = favicon {
+            let image = gtk::Image::new();
+            image.set_paintable(Some(&favicon));
+            image.set_pixel_size(16);
+            image
         } else if let Some(page_icon) = page.icon() {
-            icon.set_from_gicon(&page_icon);
+            let image = gtk::Image::new();
+            image.set_from_gicon(&page_icon);
+            image.set_pixel_size(16);
+            image
         } else {
-            icon.set_icon_name(Some("web-browser-symbolic"));
-        }
-        icon.set_pixel_size(16);
+            kalsit_asset_image("web", 16)
+        };
         let title = gtk::Label::new(None);
         page.bind_property("title", &title, "label").sync_create().build();
         title.set_xalign(0.0);
@@ -996,7 +1021,7 @@ fn refresh_search_provider_buttons(provider: &navigation::SearchProvider) {
         buttons.retain(|weak| {
             let Some(button) = weak.upgrade() else { return false };
             let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
+            content.append(&search_provider_icon(&provider.id));
             content.append(&gtk::Label::new(Some(&provider.name)));
             content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
             button.set_child(Some(&content));
@@ -1009,8 +1034,14 @@ fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, lab
     let content = gtk::Box::new(gtk::Orientation::Vertical, 5);
     content.set_halign(gtk::Align::Center);
     content.set_valign(gtk::Align::Center);
-    let icon = gtk::Image::from_icon_name(icon_name);
-    icon.set_pixel_size(26);
+    let icon = match icon_name {
+        "youtube" | "discord" | "github" | "steam" => kalsit_asset_image(icon_name, 30),
+        _ => {
+            let image = gtk::Image::from_icon_name(icon_name);
+            image.set_pixel_size(26);
+            image
+        }
+    };
     let title = gtk::Label::new(Some(label));
     title.set_ellipsize(gtk::pango::EllipsizeMode::End);
     title.set_max_width_chars(16);
@@ -1101,8 +1132,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     start_content.set_margin_end(12);
     let heading_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     heading_row.set_halign(gtk::Align::Start);
-    let logo = gtk::Image::from_icon_name("dev.rhovian.Browser");
-    logo.set_pixel_size(150);
+    let logo = kalsit_asset_image("dragon", 150);
     logo.add_css_class("kalsit-start-logo");
     let heading = gtk::Label::new(Some("Kalsit"));
     heading.add_css_class("kalsit-start-title");
@@ -1122,6 +1152,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     search.set_width_chars(12);
     search.set_max_width_chars(52);
     search.set_halign(gtk::Align::Fill);
+    search.set_valign(gtk::Align::Center);
     search.set_hexpand(true);
     if let Some(address) = controls.address.upgrade() {
         let address_ref = address.downgrade();
@@ -1136,10 +1167,13 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     search_row.add_css_class("kalsit-search-pill");
     search_row.set_halign(gtk::Align::Fill);
     search_row.set_hexpand(true);
+    search_row.set_height_request(60);
     search_row.append(&search);
     let start_search_button = gtk::MenuButton::new();
+    start_search_button.set_valign(gtk::Align::Center);
     let provider_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    provider_content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
+    provider_content.set_valign(gtk::Align::Center);
+    provider_content.append(&search_provider_icon(&settings.borrow().search_provider.id));
     provider_content.append(&gtk::Label::new(Some(&settings.borrow().search_provider.name)));
     provider_content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
     start_search_button.set_child(Some(&provider_content));
@@ -1173,10 +1207,10 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     shortcuts.set_row_spacing(10);
     shortcuts.set_column_spacing(10);
     for (label, icon_name, uri) in [
-        ("YouTube", "media-playback-start-symbolic", "https://www.youtube.com/"),
-        ("Discord", "network-server-symbolic", "https://discord.com/app"),
-        ("GitHub", "web-browser-symbolic", "https://github.com/"),
-        ("Steam", "applications-games-symbolic", "https://store.steampowered.com/"),
+        ("YouTube", "youtube", "https://www.youtube.com/"),
+        ("Discord", "discord", "https://discord.com/app"),
+        ("GitHub", "github", "https://github.com/"),
+        ("Steam", "steam", "https://store.steampowered.com/"),
     ] {
         append_start_shortcut(&shortcuts, tabs, id, label, icon_name, uri);
     }
@@ -1295,11 +1329,16 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     for (icon_name, title, detail) in [
         ("security-high-symbolic", "Navegación segura", "Tu privacidad, primero."),
         ("weather-storm-symbolic", "Rápido y ligero", "Para una mejor experiencia."),
-        ("application-x-addon-symbolic", "Personalizable", "A tu manera."),
+        ("customize", "Personalizable", "A tu manera."),
     ] {
         let item = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        let icon = gtk::Image::from_icon_name(icon_name);
-        icon.set_pixel_size(30);
+        let icon = if icon_name == "customize" {
+            kalsit_asset_image("customize", 30)
+        } else {
+            let image = gtk::Image::from_icon_name(icon_name);
+            image.set_pixel_size(30);
+            image
+        };
         let text = gtk::Label::new(None);
         text.set_markup(&format!("<b>{title}</b>\n<small>{detail}</small>"));
         text.set_xalign(0.0);
@@ -2430,8 +2469,9 @@ fn main() -> gtk::glib::ExitCode {
 .kalsit-search-pill menubutton > button { background: transparent; }\
 .kalsit-start-eyebrow { font-size: 1.08em; letter-spacing: 1.2px; opacity: 1; font-weight: 700; color: #ffffff; }\
                                        .kalsit-start-title { font-size: 38px; font-weight: 700; letter-spacing: 1.4px; }\
-             .kalsit-start-search { min-height: 52px; min-width: 280px; border-radius: 16px; padding: 0 18px; margin-top: 16px; margin-bottom: 8px; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
+             .kalsit-start-search { min-height: 54px; min-width: 280px; border-radius: 16px; padding: 0 18px; margin-top: 0; margin-bottom: 0; background: alpha(@theme_base_color, 0.92); border: 1px solid alpha(@theme_fg_color, 0.16); }\
              .kalsit-start-search:focus { border-color: @accent_color; }\
+             .kalsit-search-pill menubutton > button { min-height: 54px; padding-top: 0; padding-bottom: 0; }\
              .kalsit-shortcut { min-height: 96px; min-width: 104px; border-radius: 13px; padding: 8px; background: alpha(@theme_base_color, 0.62); border: 1px solid alpha(@theme_fg_color, 0.10); }\
              .kalsit-shortcut image { -gtk-icon-size: 18px; }\
              .kalsit-shortcut:hover { background: alpha(@accent_bg_color, 0.20); border-color: alpha(@accent_color, 0.36); }\
