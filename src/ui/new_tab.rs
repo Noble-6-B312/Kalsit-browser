@@ -277,6 +277,6 @@ pub(crate) fn build(
     start.add_overlay(&start_scroll);
     start.add_overlay(&background_row);
     stack.add_named(&start, Some("start"));
-    stack.add_named(&web_view, Some("web"));
+    stack.add_named(web_view, Some("web"));
     stack.set_visible_child_name("start");
 }
