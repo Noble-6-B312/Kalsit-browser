@@ -61,14 +61,6 @@ fn menu_action_button(icon_name: &str, label: &str, shortcut: &str) -> gtk::Butt
     button
 }
 
-fn menu_section_label(label: &str) -> gtk::Label {
-    let heading = gtk::Label::new(Some(label));
-    heading.set_xalign(0.0);
-    heading.add_css_class("heading");
-    heading.add_css_class("kalsit-menu-section");
-    heading
-}
-
 fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
     gtk::AlertDialog::builder()
         .message(message)
