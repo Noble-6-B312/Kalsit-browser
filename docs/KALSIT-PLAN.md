@@ -82,6 +82,16 @@ No añadir cuentas, sincronización, extensiones, gestor de contraseñas ni opci
 - **Compilación de esta revisión:** pendiente de ejecución local; no afirmar que está compilado.
 - **Pruebas funcionales:** pendientes en Debian.
 
+
+### Incidencia GTK — widgets con padre duplicado (2026-12-27)
+
+- El usuario reportó cuatro mensajes GTK Critical consecutivos: `gtk_box_append: assertion 'gtk_widget_get_parent (child) == NULL' failed`.
+- Causa localizada en la construcción de los accesos rápidos del menú: los widgets `history_icon`, `history_label`, `downloads_icon_slot` y `downloads_label` se añadían primero a sus filas horizontales y después se intentaban añadir otra vez a las tarjetas verticales. GTK no permite que un widget tenga dos padres.
+- Corrección: se retiraron las cuatro inserciones iniciales; los widgets se mantienen sin padre hasta incorporarse una sola vez a sus tarjetas del menú. Commit: `8269e88e7ff572639f1f4aa843b43623fd1569f8`.
+- El aviso de libadwaita sobre `GtkSettings:gtk-application-prefer-dark-theme` no corresponde a una llamada explícita encontrada en `src/main.rs`: el arranque ya usa `adw::StyleManager::default().set_color_scheme(adw::ColorScheme::PreferDark)`. Queda pendiente identificar si el aviso procede del entorno, tema o alguna dependencia; no se cambió el esquema de color a ciegas.
+- Los avisos `MESA-INTEL` sobre formatos YUV/modificadores DRM parecen informativos del controlador Intel y no explican los errores de parenting GTK. No se alteró Mesa.
+- **Verificación:** cambio revisado estáticamente; todavía no compilado ni probado en la sesión local del usuario. Confirmar con `cargo check`, `cargo test` y `cargo run`.
+
 ## Protocolo para cada tanda
 
 1. Revisar el estado actual de la rama y los archivos afectados.
