@@ -153,12 +153,15 @@ pub(crate) fn build(
     add_content.set_halign(gtk::Align::Center);
     add_content.set_valign(gtk::Align::Center);
     let add_tile = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    add_tile.set_size_request(95, 95);
-    add_tile.set_halign(gtk::Align::Center);
-    add_tile.set_valign(gtk::Align::Center);
+    add_tile.set_size_request(88, 64);
+    add_tile.set_halign(gtk::Align::Fill);
+    add_tile.set_valign(gtk::Align::Fill);
+    add_tile.set_homogeneous(true);
     add_tile.add_css_class("kalsit-shortcut-icon-tile");
     let add_icon = gtk::Image::from_icon_name("list-add-symbolic");
     add_icon.set_pixel_size(32);
+    add_icon.set_halign(gtk::Align::Center);
+    add_icon.set_valign(gtk::Align::Center);
     add_tile.append(&add_icon);
     add_content.append(&add_tile);
     let add_label = gtk::Label::new(Some("Agregar"));
