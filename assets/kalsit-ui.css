@@ -1,0 +1,96 @@
+/* Nueva pestaña de Kalsit: paleta oscura sólida, sin tarjetas promocionales. */
+.kalsit-start {
+  background-color: #202124;
+}
+.kalsit-start-shade {
+  background: alpha(#202124, 0.18);
+}
+.kalsit-start-logo {
+  min-width: 80px;
+  min-height: 80px;
+}
+.kalsit-start-search {
+  min-height: 44px;
+  border-radius: 22px;
+  padding: 0 14px;
+  background: #2b2d31;
+  color: #e8eaed;
+  border: 1px solid #3c4043;
+  box-shadow: none;
+  font-size: 13px;
+}
+.kalsit-start-search:focus {
+  border-color: #8ab4f8;
+}
+.kalsit-search-pill {
+  min-height: 44px;
+  background: #2b2d31;
+  border: 1px solid #3c4043;
+  border-radius: 22px;
+  padding: 0 8px;
+}
+.kalsit-search-pill entry {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #e8eaed;
+}
+.kalsit-search-pill menubutton > button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+}
+.kalsit-search-pill menubutton > button:hover {
+  background: #35363a;
+}
+.kalsit-shortcuts-grid {
+  background: transparent;
+}
+button.kalsit-shortcut {
+  min-width: 76px;
+  min-height: 76px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #e8eaed;
+  box-shadow: none;
+}
+button.kalsit-shortcut:hover {
+  background: alpha(#35363a, 0.72);
+  border: 0;
+  box-shadow: none;
+}
+.kalsit-shortcut-icon-tile {
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 12px;
+  background: #35363a;
+  color: #e8eaed;
+  border: 0;
+  box-shadow: none;
+}
+.kalsit-shortcut-icon-tile image {
+  min-width: 32px;
+  min-height: 32px;
+}
+.kalsit-shortcut-label {
+  color: #e8eaed;
+  font-size: 12px;
+}
+.kalsit-background-label {
+  color: #9aa0a6;
+  font-size: 11px;
+}
+.kalsit-background-picker {
+  min-height: 28px;
+  border-radius: 8px;
+  background: #2b2d31;
+  color: #e8eaed;
+  border: 1px solid #3c4043;
+  font-size: 11px;
+}
