@@ -1,6 +1,8 @@
 //! Vistas GTK de Kalsit. El estado del navegador permanece en main.rs.
 
 pub(crate) mod new_tab;
+pub(crate) mod toolbar;
+pub(crate) mod menu;
 
 // Mantener el mismo GTK que utiliza WebKitGTK en main.rs.
 pub(crate) use webkit6::{gtk, prelude::*};
