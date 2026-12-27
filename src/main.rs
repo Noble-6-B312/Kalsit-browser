@@ -2186,7 +2186,7 @@ fn main() -> gtk::glib::ExitCode {
         });
         let bookmark_button = icon_button("star-new-symbolic", "Guardar esta página en marcadores");
         let address = gtk::Entry::new();
-        address.set_alignment(0.0);
+        gtk::prelude::EntryExt::set_alignment(&address, 0.0);
         address.add_css_class("kalsit-address");
         address.set_placeholder_text(Some("Buscar o escribir una dirección"));
         // Keep the omnibox close to the familiar proportions used by desktop browsers.
