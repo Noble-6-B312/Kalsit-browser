@@ -803,6 +803,8 @@ fn kalsit_asset_image(name: &str, size: i32) -> gtk::Image {
         "steam" => include_bytes!("../assets/icons/steam.svg"),
         "duckduckgo" => include_bytes!("../assets/icons/duckduckgo.svg"),
         "customize" => include_bytes!("../assets/icons/customize.svg"),
+        "zap" => include_bytes!("../assets/icons/zap.svg"),
+        "puzzle" => include_bytes!("../assets/icons/puzzle.svg"),
         _ => include_bytes!("../assets/icons/web.svg"),
     };
     let image = match gtk::gdk_pixbuf::Pixbuf::from_read(std::io::Cursor::new(svg)) {
@@ -1216,7 +1218,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let shortcuts = gtk::FlowBox::new();
     shortcuts.set_halign(gtk::Align::Center);
     shortcuts.set_selection_mode(gtk::SelectionMode::None);
-    shortcuts.set_max_children_per_line(6);
+    shortcuts.set_max_children_per_line(5);
     shortcuts.set_min_children_per_line(3);
     shortcuts.set_homogeneous(true);
     shortcuts.set_row_spacing(10);
@@ -1343,12 +1345,12 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     features.add_css_class("kalsit-features");
     for (icon_name, title, detail) in [
         ("security-high-symbolic", "Navegación segura", "Tu privacidad, primero."),
-        ("weather-storm-symbolic", "Rápido y ligero", "Para una mejor experiencia."),
-        ("customize", "Personalizable", "A tu manera."),
+        ("zap", "Rápido y ligero", "Para una mejor experiencia."),
+        ("puzzle", "Personalizable", "A tu manera."),
     ] {
         let item = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        let icon = if icon_name == "customize" {
-            kalsit_asset_image("customize", 30)
+        let icon = if icon_name == "puzzle" {
+            kalsit_asset_image("puzzle", 30)
         } else {
             let image = gtk::Image::from_icon_name(icon_name);
             image.set_pixel_size(30);
