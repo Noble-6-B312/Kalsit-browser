@@ -114,3 +114,19 @@ button.kalsit-shortcut:hover {
   letter-spacing: 0.4px;
   text-shadow: 0 2px 8px #111318;
 }
+
+.kalsit-bookmark-bar {
+  min-height: 0;
+}
+.kalsit-menu-group {
+  padding: 4px;
+  border-radius: 10px;
+  background: alpha(#2b2d31, 0.72);
+}
+.kalsit-menu-group + .kalsit-menu-group {
+  margin-top: 5px;
+}
+.kalsit-menu-pending,
+.kalsit-menu-pending:disabled {
+  opacity: 0.42;
+}
