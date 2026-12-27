@@ -795,8 +795,23 @@ thread_local! {
 }
 
 fn kalsit_asset_image(name: &str, size: i32) -> gtk::Image {
-    let path = format!("{}/assets/icons/{name}.svg", env!("CARGO_MANIFEST_DIR"));
-    let image = gtk::Image::from_file(path);
+    let svg: &'static [u8] = match name {
+        "dragon" => include_bytes!("../assets/icons/dragon.svg"),
+        "youtube" => include_bytes!("../assets/icons/youtube.svg"),
+        "discord" => include_bytes!("../assets/icons/discord.svg"),
+        "github" => include_bytes!("../assets/icons/github.svg"),
+        "steam" => include_bytes!("../assets/icons/steam.svg"),
+        "duckduckgo" => include_bytes!("../assets/icons/duckduckgo.svg"),
+        "customize" => include_bytes!("../assets/icons/customize.svg"),
+        _ => include_bytes!("../assets/icons/web.svg"),
+    };
+    let image = match gtk::gdk_pixbuf::Pixbuf::from_read(std::io::Cursor::new(svg)) {
+        Ok(pixbuf) => gtk::Image::from_pixbuf(Some(&pixbuf)),
+        Err(error) => {
+            eprintln!("No se pudo cargar el icono SVG integrado ({name}): {error}");
+            gtk::Image::new()
+        }
+    };
     image.set_pixel_size(size);
     image
 }
