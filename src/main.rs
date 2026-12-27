@@ -2194,23 +2194,30 @@ fn main() -> gtk::glib::ExitCode {
 
         bookmarks_button.set_hexpand(true);
         search_menu_button.set_hexpand(true);
-        menu_list.append(&bookmarks_button);
 
-        // Navegación: estas acciones reutilizan el WebView activo.
+        // Grupo 1: marcadores.
+        let menu_group_bookmarks = ui::menu::group();
+        menu_group_bookmarks.append(&bookmarks_button);
+        menu_list.append(&menu_group_bookmarks);
+
+        // Grupo 2: navegación de la pestaña activa.
+        let menu_group_navigation = ui::menu::group();
         let menu_back = ui::menu::action_button("go-previous-symbolic", "Atrás", "Alt+←");
-        let menu_forward = menu_action_button("go-next-symbolic", "Adelante", "Alt+→");
-        let menu_reload = menu_action_button("view-refresh-symbolic", "Recargar", "Ctrl+R");
-        let menu_stop = menu_action_button("process-stop-symbolic", "Detener", "Esc");
-        menu_list.append(&menu_back);
-        menu_list.append(&menu_forward);
-        menu_list.append(&menu_reload);
-        menu_list.append(&menu_stop);
-        menu_list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        let menu_forward = ui::menu::action_button("go-next-symbolic", "Adelante", "Alt+→");
+        let menu_reload = ui::menu::action_button("view-refresh-symbolic", "Recargar", "Ctrl+R");
+        let menu_stop = ui::menu::action_button("process-stop-symbolic", "Detener", "Esc");
+        menu_group_navigation.append(&menu_back);
+        menu_group_navigation.append(&menu_forward);
+        menu_group_navigation.append(&menu_reload);
+        menu_group_navigation.append(&menu_stop);
+        menu_list.append(&menu_group_navigation);
 
+        // Grupo 3: ajustes rápidos.
+        let menu_group_tools = ui::menu::group();
         let menu_toggle_bookmarks =
-            menu_action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra", "Ctrl+Shift+B");
-        menu_list.append(&menu_toggle_bookmarks);
-        menu_list.append(&search_menu_button);
+            ui::menu::action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra", "Ctrl+Shift+B");
+        menu_group_tools.append(&menu_toggle_bookmarks);
+        menu_group_tools.append(&search_menu_button);
 
         let menu_zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         menu_zoom_row.add_css_class("kalsit-zoom-row");
@@ -2232,19 +2239,36 @@ fn main() -> gtk::glib::ExitCode {
         menu_zoom_row.append(&menu_zoom_label);
         menu_zoom_row.append(&menu_zoom_in);
         menu_zoom_row.append(&menu_fullscreen);
-        menu_list.append(&menu_zoom_row);
+        menu_group_tools.append(&menu_zoom_row);
+        menu_list.append(&menu_group_tools);
 
-        let menu_find = menu_action_button("edit-find-symbolic", "Buscar en la página", "Ctrl+F");
-        let menu_print = menu_action_button("document-print-symbolic", "Imprimir", "Ctrl+P");
-        menu_list.append(&menu_find);
-        menu_list.append(&menu_print);
+        // Grupo 4: herramientas de la página.
+        let menu_group_page = ui::menu::group();
+        let menu_find = ui::menu::action_button("edit-find-symbolic", "Buscar en la página", "Ctrl+F");
+        let menu_print = ui::menu::action_button("document-print-symbolic", "Imprimir", "Ctrl+P");
+        menu_group_page.append(&menu_find);
+        menu_group_page.append(&menu_print);
+
+        // Acciones sin backend: se muestran deshabilitadas, sin simular funcionalidad.
+        for (icon, label) in [
+            ("window-new-symbolic", "Nueva ventana"),
+            ("security-high-symbolic", "Ventana privada"),
+            ("application-x-addon-symbolic", "Extensiones"),
+            ("dialog-password-symbolic", "Contraseñas"),
+        ] {
+            let item = ui::menu::action_button(icon, label, "");
+            item.set_sensitive(false);
+            item.add_css_class("kalsit-menu-pending");
+            menu_group_page.append(&item);
+        }
+        menu_list.append(&menu_group_page);
         menu_content.append(&menu_scroll);
 
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         let menu_footer = gtk::Box::new(gtk::Orientation::Vertical, 2);
         menu_footer.add_css_class("kalsit-menu-footer");
-        let menu_about = menu_action_button("help-about-symbolic", "Acerca de Kalsit", "");
-        let menu_quit = menu_action_button("application-exit-symbolic", "Salir de Kalsit", "Ctrl+Q");
+        let menu_about = ui::menu::action_button("help-about-symbolic", "Acerca de Kalsit", "");
+        let menu_quit = ui::menu::action_button("application-exit-symbolic", "Salir de Kalsit", "Ctrl+Q");
         menu_footer.append(&menu_about);
         menu_footer.append(&menu_quit);
         menu_content.append(&menu_footer);
