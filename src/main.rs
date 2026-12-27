@@ -2101,6 +2101,42 @@ fn main() -> gtk::glib::ExitCode {
         downloads_button.set_child(Some(&downloads_content));
         downloads_button.add_css_class("flat");
         downloads_button.add_css_class("kalsit-menu-item");
+
+        let downloads_status_button = gtk::Button::new();
+        downloads_status_button.add_css_class("flat");
+        downloads_status_button.add_css_class("kalsit-download-status");
+        let downloads_status_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        downloads_status_content.set_margin_start(8);
+        downloads_status_content.set_margin_end(8);
+        let downloads_status_spinner = gtk::Spinner::new();
+        downloads_status_spinner.set_size_request(16, 16);
+        downloads_status_spinner.stop();
+        let downloads_status_label = gtk::Label::new(Some("Descargando"));
+        downloads_status_content.append(&downloads_status_spinner);
+        downloads_status_content.append(&downloads_status_label);
+        downloads_status_button.set_child(Some(&downloads_status_content));
+        downloads_status_button.set_tooltip_text(Some("Ver descargas"));
+        downloads_status_button.set_visible(false);
+
+        let downloads_toast = gtk::Popover::new();
+        downloads_toast.add_css_class("kalsit-download-toast");
+        let downloads_toast_content = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        downloads_toast_content.set_margin_top(10);
+        downloads_toast_content.set_margin_bottom(10);
+        downloads_toast_content.set_margin_start(12);
+        downloads_toast_content.set_margin_end(12);
+        let downloads_toast_title = gtk::Label::new(Some("Descarga lista"));
+        downloads_toast_title.set_xalign(0.0);
+        downloads_toast_title.add_css_class("heading");
+        let downloads_toast_detail = gtk::Label::new(Some(""));
+        downloads_toast_detail.set_xalign(0.0);
+        downloads_toast_detail.set_wrap(true);
+        downloads_toast_detail.set_max_width_chars(42);
+        downloads_toast_content.append(&downloads_toast_title);
+        downloads_toast_content.append(&downloads_toast_detail);
+        downloads_toast.set_child(Some(&downloads_toast_content));
+        downloads_toast.set_parent(&downloads_status_button);
+
         let downloads_popover = gtk::Popover::new();
         downloads_popover.add_css_class("kalsit-panel-popover");
         let downloads_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
@@ -2109,7 +2145,13 @@ fn main() -> gtk::glib::ExitCode {
         downloads_list.set_margin_start(8);
         downloads_list.set_margin_end(8);
         downloads_popover.set_child(Some(&downloads_list));
-        downloads::attach(&session, &downloads_list, &downloads_indicator, &downloads_label, &downloads_popover);
+        downloads::attach(
+            &session, &downloads_list, &downloads_indicator, &downloads_label, &downloads_popover,
+            &downloads_status_button, &downloads_status_spinner, &downloads_status_label,
+            &downloads_toast, &downloads_toast_title, &downloads_toast_detail,
+        );
+        let downloads_popover_for_status = downloads_popover.clone();
+        downloads_status_button.connect_clicked(move |_| downloads_popover_for_status.popup());
         let history_popover = gtk::Popover::new();
         history_popover.add_css_class("kalsit-panel-popover");
         let (history_panel, history_search, history_list, history_clear) =
@@ -2462,6 +2504,7 @@ fn main() -> gtk::glib::ExitCode {
         main_menu.add_css_class("kalsit-main-menu");
         main_menu.set_child(Some(&menu_content));
         menu_button.set_popover(Some(&main_menu));
+        toolbar.append(&downloads_status_button);
         toolbar.append(&menu_button);
 
         let find_popover = gtk::Popover::new();
@@ -3189,7 +3232,10 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
              .kalsit-shortcut { transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\
              .kalsit-shortcut:hover { box-shadow: 0 4px 16px alpha(#8c9bff, 0.18); }\
              .kalsit-background-picker { min-height: 28px; padding: 0 5px; font-size: 0.82em; }\
-             .kalsit-background-label { font-size: 0.78em; }"
+             .kalsit-background-label { font-size: 0.78em; }\\
+             .kalsit-download-status { min-height: 32px; padding: 0 4px; border-radius: 10px; color: #e5e9f5; background: alpha(#8b9cff, 0.12); }\\
+             .kalsit-download-status:hover { background: alpha(#a78bfa, 0.22); }\\
+             .kalsit-download-toast { background: #17243c; border: 1px solid alpha(#a78bfa, 0.48); border-radius: 12px; }"
         );
         gtk::style_context_add_provider_for_display(
             &gtk::prelude::WidgetExt::display(&window),
