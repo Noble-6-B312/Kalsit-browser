@@ -1349,8 +1349,8 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         ("puzzle", "Personalizable", "A tu manera."),
     ] {
         let item = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        let icon = if icon_name == "puzzle" {
-            kalsit_asset_image("puzzle", 30)
+        let icon = if icon_name == "puzzle" || icon_name == "zap" {
+            kalsit_asset_image(icon_name, 30)
         } else {
             let image = gtk::Image::from_icon_name(icon_name);
             image.set_pixel_size(30);
