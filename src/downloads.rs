@@ -246,29 +246,83 @@ fn confirm_and_open_file(path: PathBuf) {
     );
 }
 
+fn format_size(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
+    if bytes < 1024 {
+        return format!("{bytes} B");
+    }
+    let mut value = bytes as f64;
+    let mut unit = 0usize;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    format!("{value:.1} {}", UNITS[unit])
+}
+
+fn icon_action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
+    let button = gtk::Button::new();
+    let image = gtk::Image::from_icon_name(icon_name);
+    image.set_pixel_size(17);
+    button.set_child(Some(&image));
+    button.set_tooltip_text(Some(tooltip));
+    button.add_css_class("flat");
+    button.add_css_class("kalsit-panel-action");
+    button
+}
+
+fn apply_download_filter(list: &gtk::Box, query: &str) {
+    let query = query.trim().to_lowercase();
+    let mut child = list.first_child();
+    while let Some(row) = child {
+        let next = row.next_sibling();
+        let name = row.widget_name().to_lowercase();
+        row.set_visible(query.is_empty() || name.contains(&query));
+        child = next;
+    }
+}
+
 fn append_history_row(
     list: &gtk::Box,
     record: &DownloadRecord,
     history: &Rc<RefCell<Vec<DownloadRecord>>>,
 ) {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    row.set_margin_top(4);
-    row.set_margin_bottom(4);
-    let label = gtk::Label::new(Some(&format!("{} — {} bytes", record.filename, record.bytes)));
-    label.set_xalign(0.0);
-    label.set_hexpand(true);
-    label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-    let open = gtk::Button::with_label("Abrir…");
-    open.add_css_class("flat");
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    row.set_widget_name(&record.filename);
+    row.add_css_class("download-history-row");
+    row.add_css_class("kalsit-panel-row");
+    let icon = gtk::Image::from_icon_name("text-x-generic-symbolic");
+    icon.set_pixel_size(20);
+
+    let details = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    details.set_hexpand(true);
+    details.set_valign(gtk::Align::Center);
+    let name = gtk::Label::new(Some(&record.filename));
+    name.set_xalign(0.0);
+    name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    name.set_max_width_chars(26);
+    name.add_css_class("kalsit-panel-primary");
+    let size = gtk::Label::new(Some(&format_size(record.bytes)));
+    size.set_xalign(0.0);
+    size.add_css_class("kalsit-panel-secondary");
+    details.append(&name);
+    details.append(&size);
+
     let filename = record.filename.clone();
+    let open = icon_action_button("document-open-symbolic", "Abrir archivo");
+    open.set_sensitive(downloads_directory().is_some_and(|directory| {
+        is_regular_file(&directory.join(&filename))
+    }));
     let open_filename = filename.clone();
-    open.set_sensitive(downloads_directory().is_some_and(|directory| is_regular_file(&directory.join(&filename))));
     open.connect_clicked(move |_| {
         let Some(directory) = downloads_directory() else { return };
         confirm_and_open_file(directory.join(&open_filename));
     });
-    let folder = gtk::Button::with_label("Mostrar carpeta");
-    folder.add_css_class("flat");
+
+    let folder = icon_action_button("folder-open-symbolic", "Mostrar carpeta");
+    folder.set_sensitive(downloads_directory().is_some_and(|directory| {
+        is_regular_file(&directory.join(&filename))
+    }));
     folder.connect_clicked(move |_| {
         let Some(directory) = downloads_directory() else { return };
         if !is_regular_file(&directory.join(&filename)) { return; }
@@ -277,11 +331,13 @@ fn append_history_row(
             uri.as_str(),
             None::<&gtk::gio::AppLaunchContext>,
             None::<&gtk::gio::Cancellable>,
-            move |result| { if let Err(error) = result { show_open_error(error); } },
+            move |result| {
+                if let Err(error) = result { show_open_error(error); }
+            },
         );
     });
-    let remove = gtk::Button::with_label("Quitar");
-    remove.add_css_class("flat");
+
+    let remove = icon_action_button("user-trash-symbolic", "Quitar del historial");
     let history_for_remove = Rc::clone(history);
     let filename_for_remove = record.filename.clone();
     let list_for_remove = list.downgrade();
@@ -292,16 +348,17 @@ fn append_history_row(
         match save_history(&updated) {
             Ok(()) => {
                 *history_for_remove.borrow_mut() = updated;
-                if let (Some(list), Some(row)) = (list_for_remove.upgrade(), row_for_remove.upgrade()) {
+                if let (Some(list), Some(row)) =
+                    (list_for_remove.upgrade(), row_for_remove.upgrade()) {
                     list.remove(&row);
                 }
             }
             Err(error) => show_history_error(&error),
         }
     });
-    row.add_css_class("download-finished");
-    row.add_css_class("download-history-row");
-    row.append(&label);
+
+    row.append(&icon);
+    row.append(&details);
     row.append(&open);
     row.append(&folder);
     row.append(&remove);
@@ -456,12 +513,56 @@ pub fn attach(
 ) {
     let active: Rc<std::cell::RefCell<HashMap<u64, webkit6::Download>>> =
         Rc::new(std::cell::RefCell::new(HashMap::new()));
-    // WebKit's destination decision callbacks run on the UI context. Reserve
-    // paths immediately so simultaneous same-name downloads get distinct files.
     let reserved_destinations: Rc<RefCell<HashSet<PathBuf>>> =
         Rc::new(RefCell::new(HashSet::new()));
     let next_id = Rc::new(Cell::new(1_u64));
-    let weak_list = list.downgrade();
+
+    while let Some(child) = list.first_child() {
+        list.remove(&child);
+    }
+    list.set_width_request(380);
+    list.add_css_class("kalsit-data-panel");
+    list.set_margin_top(12);
+    list.set_margin_bottom(12);
+    list.set_margin_start(12);
+    list.set_margin_end(12);
+
+    let heading = gtk::Label::new(Some("Descargas"));
+    heading.set_xalign(0.0);
+    heading.add_css_class("title-4");
+    list.append(&heading);
+
+    let search = gtk::Entry::new();
+    search.set_placeholder_text(Some("Buscar"));
+    search.set_icon_from_icon_name(
+        gtk::EntryIconPosition::Primary,
+        Some("system-search-symbolic"),
+    );
+    search.add_css_class("kalsit-panel-search");
+    list.append(&search);
+
+    let rows = gtk::Box::new(gtk::Orientation::Vertical, 5);
+    rows.set_hexpand(true);
+    let scroller = gtk::ScrolledWindow::new();
+    scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    scroller.set_min_content_height(72);
+    scroller.set_max_content_height(420);
+    scroller.set_propagate_natural_height(true);
+    scroller.set_child(Some(&rows));
+    scroller.add_css_class("kalsit-panel-scroll");
+    list.append(&scroller);
+
+    let weak_list = rows.downgrade();
+    let filter = Rc::new(RefCell::new(String::new()));
+    let filter_for_search = Rc::clone(&filter);
+    let rows_for_search = rows.downgrade();
+    search.connect_changed(move |entry| {
+        *filter_for_search.borrow_mut() = entry.text().to_string();
+        if let Some(rows) = rows_for_search.upgrade() {
+            apply_download_filter(&rows, &filter_for_search.borrow());
+        }
+    });
+
     let indicator_for_start = indicator.clone();
     let label_for_start = label.clone();
     let popover_for_start = popover.clone();
@@ -473,20 +574,25 @@ pub fn attach(
     }
     let history = Rc::new(RefCell::new(loaded_history.unwrap_or_default()));
     for record in history.borrow().iter() {
-        append_history_row(list, record, &history);
+        append_history_row(&rows, record, &history);
     }
 
-    let clear_history = gtk::Button::with_label("Borrar historial de descargas");
+    let clear_history = gtk::Button::with_label("Borrar todo");
     clear_history.add_css_class("flat");
+    clear_history.add_css_class("kalsit-panel-clear");
     clear_history.set_halign(gtk::Align::End);
-    let list_for_clear = list.downgrade();
+    let list_for_clear = rows.downgrade();
     let history_for_clear = Rc::clone(&history);
+    let filter_for_clear = Rc::clone(&filter);
+    let search_for_clear = search.downgrade();
     clear_history.connect_clicked(move |_| {
         let list_for_response = list_for_clear.clone();
         let history_for_response = Rc::clone(&history_for_clear);
+        let filter_for_response = Rc::clone(&filter_for_clear);
+        let search_for_response = search_for_clear.clone();
         choose_alert(
-            "¿Borrar el historial de descargas?",
-            "Solo se eliminarán los registros de Caldris. Los archivos descargados permanecerán en tu carpeta Descargas.",
+            "¿Borrar todas las descargas del historial?",
+            "Solo se eliminarán los registros de Kalsit. Los archivos descargados permanecerán en tu carpeta Descargas.",
             &["Cancelar", "Borrar"],
             move |response| {
                 if response != Ok(1) {
@@ -495,6 +601,10 @@ pub fn attach(
                 match save_history(&[]) {
                     Ok(()) => {
                         history_for_response.borrow_mut().clear();
+                        *filter_for_response.borrow_mut() = String::new();
+                        if let Some(search) = search_for_response.upgrade() {
+                            search.set_text("");
+                        }
                         if let Some(list) = list_for_response.upgrade() {
                             let mut child = list.first_child();
                             while let Some(widget) = child {
@@ -511,7 +621,7 @@ pub fn attach(
             },
         );
     });
-    list.prepend(&clear_history);
+    list.append(&clear_history);
 
     session.connect_download_started(move |_session, download| {
         let was_idle = active.borrow().is_empty();
@@ -525,6 +635,7 @@ pub fn attach(
         }
 
         let row = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        row.set_widget_name("preparando descarga");
         row.set_margin_top(6);
         row.set_margin_bottom(6);
         let details = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -532,13 +643,10 @@ pub fn attach(
         name.set_xalign(0.0);
         name.set_hexpand(true);
         name.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-        let cancel = gtk::Button::with_label("Cancelar");
-        cancel.add_css_class("flat");
-        let open_file = gtk::Button::with_label("Abrir…");
-        open_file.add_css_class("flat");
+        let cancel = icon_action_button("process-stop-symbolic", "Cancelar descarga");
+        let open_file = icon_action_button("document-open-symbolic", "Abrir archivo");
         open_file.set_sensitive(false);
-        let show_folder = gtk::Button::with_label("Mostrar carpeta");
-        show_folder.add_css_class("flat");
+        let show_folder = icon_action_button("folder-open-symbolic", "Mostrar carpeta");
         show_folder.set_sensitive(false);
         details.append(&name);
         details.append(&open_file);
@@ -578,6 +686,7 @@ pub fn attach(
         progress.set_show_text(true);
         row.append(&details);
         row.append(&progress);
+        row.add_css_class("kalsit-panel-row");
 
         if let Some(list) = weak_list.upgrade() {
             list.append(&row);
@@ -765,6 +874,7 @@ pub fn attach(
         let indicator_for_finish = indicator_for_finish.clone();
         let label_for_finish = label_for_finish.clone();
         let history_for_finish = Rc::clone(&history);
+        let filter_for_finish = Rc::clone(&filter);
         let selected_for_finish = Rc::clone(&selected_destination);
         let reservations_for_finish = Rc::clone(&reserved_destinations);
         download.connect_finished(move |download| {
@@ -828,10 +938,14 @@ pub fn attach(
                         if let Some(name) = name_for_finish.upgrade() {
                             name.set_text(&format!("{filename} — Completada"));
                         }
+                        if let Some(row) = row_for_finish.upgrade() {
+                            row.set_widget_name(filename);
+                            let query = filter_for_finish.borrow().to_lowercase();
+                            row.set_visible(query.is_empty() || filename.to_lowercase().contains(&query));
+                        }
                         if recorded_in_history {
                             if let Some(row) = row_for_finish.upgrade() {
-                                let remove = gtk::Button::with_label("Quitar");
-                                remove.add_css_class("flat");
+                                let remove = icon_action_button("user-trash-symbolic", "Quitar del historial");
                                 let history_for_remove = Rc::clone(&history_for_finish);
                                 let row_for_remove = row.downgrade();
                                 let list_for_remove = list_for_finish.clone();
