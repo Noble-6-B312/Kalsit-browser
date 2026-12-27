@@ -221,3 +221,33 @@ button.kalsit-shortcut {
   padding-top: 7px;
   border-top: 1px solid rgba(180, 190, 220, 0.16);
 }
+
+/* Corrección de las tarjetas: un solo marco exterior por acceso. */
+button.kalsit-shortcut {
+  min-width: 88px;
+  min-height: 95px;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(53, 54, 58, 0.7);
+  border: 1px solid rgba(140, 155, 255, 0.42);
+}
+button.kalsit-shortcut:hover {
+  background: rgba(70, 75, 95, 0.82);
+  border-color: rgba(170, 180, 255, 0.7);
+}
+.kalsit-shortcut-icon-tile {
+  min-width: 88px;
+  min-height: 70px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.kalsit-shortcut-icon-tile image {
+  min-width: 36px;
+  min-height: 36px;
+  -gtk-icon-size: 36px;
+}
+.kalsit-shortcut-label {
+  font-size: 13px;
+}
