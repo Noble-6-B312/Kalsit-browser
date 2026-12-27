@@ -2797,10 +2797,11 @@ fn main() -> gtk::glib::ExitCode {
             }
             zoom_label_for_reset.set_label("100%");
         });
-        let window_for_fullscreen = window.downgrade();
         let menu_for_fullscreen = main_menu.clone();
         menu_fullscreen.connect_clicked(move |_| {
-            if let Some(window) = window_for_fullscreen.upgrade() {
+            if let Some(window) = menu_for_fullscreen.root()
+                .and_then(|root| root.downcast::<gtk::Window>().ok())
+            {
                 if window.is_fullscreen() { window.unfullscreen(); } else { window.fullscreen(); }
             }
             menu_for_fullscreen.popdown();
@@ -2885,19 +2886,20 @@ fn main() -> gtk::glib::ExitCode {
 
         let tabs_for_print = Rc::clone(&tabs);
         let active_for_print = Rc::clone(&active_id);
-        let window_for_print = window.clone();
         let menu_for_print = main_menu.clone();
         menu_print.connect_clicked(move |_| {
+            let parent = menu_for_print.root()
+                .and_then(|root| root.downcast::<gtk::Window>().ok());
             menu_for_print.popdown();
             if let Some(view) = active_view(&tabs_for_print, &active_for_print) {
                 let operation = webkit6::PrintOperation::new(&view);
                 operation.connect_failed({
-                    let window = window_for_print.clone();
+                    let parent = parent.clone();
                     move |_operation, error| {
-                        show_alert(Some(window.upcast_ref()), "No se pudo imprimir", &error.to_string());
+                        show_alert(parent.as_ref(), "No se pudo imprimir", &error.to_string());
                     }
                 });
-                operation.run_dialog(Some(&window_for_print));
+                operation.run_dialog(parent.as_ref());
             }
         });
 
@@ -3067,19 +3069,6 @@ fn main() -> gtk::glib::ExitCode {
         medium.add_setter(&address, "max-width-chars", Some(&38_i32.to_value()));
         medium.add_setter(&toolbar, "spacing", Some(&6_i32.to_value()));
         window.add_breakpoint(medium);
-
-        let window_for_fullscreen = window.downgrade();
-        let popover_for_fullscreen = main_menu.clone();
-        menu_fullscreen.connect_clicked(move |_| {
-            if let Some(window) = window_for_fullscreen.upgrade() {
-                if window.is_fullscreen() {
-                    window.unfullscreen();
-                } else {
-                    window.fullscreen();
-                }
-            }
-            popover_for_fullscreen.popdown();
-        });
 
         let window_for_about = window.clone();
         let popover_for_about = main_menu.clone();
