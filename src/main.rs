@@ -2127,6 +2127,7 @@ fn main() -> gtk::glib::ExitCode {
         menu_content.set_margin_start(12);
         menu_content.set_margin_end(12);
         menu_content.set_width_request(320);
+        menu_content.set_vexpand(true);
         menu_content.add_css_class("kalsit-menu-content");
 
         let menu_search = gtk::Entry::new();
@@ -2169,9 +2170,13 @@ fn main() -> gtk::glib::ExitCode {
 
         let menu_scroll = gtk::ScrolledWindow::new();
         menu_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-        menu_scroll.set_min_content_height(420);
-        menu_scroll.set_max_content_height(560);
+        menu_scroll.set_min_content_height(360);
+        menu_scroll.set_max_content_height(500);
+        menu_scroll.set_vexpand(true);
+        menu_scroll.set_hexpand(true);
+        menu_scroll.set_propagate_natural_height(false);
         let menu_list = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        menu_list.set_vexpand(true);
         menu_list.add_css_class("kalsit-menu-list");
         menu_scroll.set_child(Some(&menu_list));
 
