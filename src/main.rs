@@ -2258,82 +2258,7 @@ fn main() -> gtk::glib::ExitCode {
         let (bookmarks_panel, bookmarks_search, bookmarks_list, bookmarks_clear) =
             panel_shell("Marcadores");
         bookmarks_popover.set_child(Some(&bookmarks_panel));
-        let bookmarks_list_for_popover = bookmarks_list.downgrade();
-        let bookmarks_for_panel = Rc::clone(&bookmarks);
-        let tabs_for_panel = tabs.clone();
-        let active_for_panel = Rc::clone(&active_id);
-        let bar_for_panel = bookmark_bar.clone();
-        let search_for_panel = bookmarks_search.clone();
-        bookmarks_popover.connect_show(move |_| {
-            if let Some(list) = bookmarks_list_for_popover.upgrade() {
-                refresh_bookmark_manager(
-                    &list, &bookmarks_for_panel, &tabs_for_panel,
-                    &active_for_panel, &bar_for_panel, &search_for_panel,
-                );
-            }
-        });
-        let list_for_search = bookmarks_list.downgrade();
-        let store_for_search = Rc::clone(&bookmarks);
-        let tabs_for_search = tabs.clone();
-        let active_for_search = Rc::clone(&active_id);
-        let bar_for_search = bookmark_bar.clone();
-        let search_for_search = bookmarks_search.clone();
-        bookmarks_search.connect_changed(move |_| {
-            if let Some(list) = list_for_search.upgrade() {
-                refresh_bookmark_manager(
-                    &list, &store_for_search, &tabs_for_search, &active_for_search,
-                    &bar_for_search, &search_for_search,
-                );
-            }
-        });
-        let store_for_clear = Rc::clone(&bookmarks);
-        let list_for_clear = bookmarks_list.downgrade();
-        let tabs_for_clear = tabs.clone();
-        let active_for_clear = Rc::clone(&active_id);
-        let bar_for_clear = bookmark_bar.clone();
-        let search_for_clear = bookmarks_search.clone();
-        let panel_for_clear = bookmarks_panel.downgrade();
-        bookmarks_clear.connect_clicked(move |_| {
-            let parent = panel_for_clear.upgrade()
-                .and_then(|panel| panel.root())
-                .and_then(|root| root.downcast::<gtk::Window>().ok());
-            let store_for_confirm = Rc::clone(&store_for_clear);
-            let list_for_confirm = list_for_clear.clone();
-            let tabs_for_confirm = tabs_for_clear.clone();
-            let active_for_confirm = Rc::clone(&active_for_clear);
-            let bar_for_confirm = bar_for_clear.clone();
-            let search_for_confirm = search_for_clear.clone();
-            choose_alert(
-                parent.as_ref(),
-                "¿Borrar todos los marcadores?",
-                "Se quitarán los marcadores guardados. Los archivos y datos de los sitios no se modificarán.",
-                &["Cancelar", "Borrar"],
-                0,
-                move |response| {
-                    if response != Ok(1) { return; }
-                    let urls = store_for_confirm.borrow().as_ref()
-                        .map(|store| store.entries().iter().map(|entry| entry.url.clone()).collect::<Vec<_>>())
-                        .unwrap_or_default();
-                    if let Some(store) = store_for_confirm.borrow_mut().as_mut() {
-                        for url in urls {
-                            if let Err(error) = store.remove(&url) {
-                                show_alert(None, "No se pudieron borrar todos los marcadores", &error);
-                                break;
-                            }
-                        }
-                    }
-                    if let Some(list) = list_for_confirm.upgrade() {
-                        refresh_bookmark_manager(
-                            &list, &store_for_confirm, &tabs_for_confirm,
-                            &active_for_confirm, &bar_for_confirm, &search_for_confirm,
-                        );
-                    }
-                    refresh_bookmark_bar(
-                        &bar_for_confirm, &store_for_confirm, &tabs_for_confirm, &active_for_confirm,
-                    );
-                },
-            );
-        });
+
 
         let menu_button = gtk::MenuButton::new();
         menu_button.set_child(Some(&gtk::Image::from_icon_name("open-menu-symbolic")));
@@ -2429,7 +2354,86 @@ fn main() -> gtk::glib::ExitCode {
         let bookmark_bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         bookmark_bar.add_css_class("kalsit-bookmark-bar");
         refresh_bookmark_bar(&bookmark_bar, &bookmarks, &tabs, &active_id);
-        refresh_bookmark_manager(&bookmarks_list, &bookmarks, &tabs, &active_id, &bookmark_bar);
+        refresh_bookmark_manager(
+            &bookmarks_list, &bookmarks, &tabs, &active_id, &bookmark_bar, &bookmarks_search,
+        );
+
+        let bookmarks_list_for_popover = bookmarks_list.downgrade();
+        let bookmarks_for_panel = Rc::clone(&bookmarks);
+        let tabs_for_panel = tabs.clone();
+        let active_for_panel = Rc::clone(&active_id);
+        let bar_for_panel = bookmark_bar.clone();
+        let search_for_panel = bookmarks_search.clone();
+        bookmarks_popover.connect_show(move |_| {
+            if let Some(list) = bookmarks_list_for_popover.upgrade() {
+                refresh_bookmark_manager(
+                    &list, &bookmarks_for_panel, &tabs_for_panel,
+                    &active_for_panel, &bar_for_panel, &search_for_panel,
+                );
+            }
+        });
+        let list_for_search = bookmarks_list.downgrade();
+        let store_for_search = Rc::clone(&bookmarks);
+        let tabs_for_search = tabs.clone();
+        let active_for_search = Rc::clone(&active_id);
+        let bar_for_search = bookmark_bar.clone();
+        let search_for_search = bookmarks_search.clone();
+        bookmarks_search.connect_changed(move |_| {
+            if let Some(list) = list_for_search.upgrade() {
+                refresh_bookmark_manager(
+                    &list, &store_for_search, &tabs_for_search, &active_for_search,
+                    &bar_for_search, &search_for_search,
+                );
+            }
+        });
+        let store_for_clear = Rc::clone(&bookmarks);
+        let list_for_clear = bookmarks_list.downgrade();
+        let tabs_for_clear = tabs.clone();
+        let active_for_clear = Rc::clone(&active_id);
+        let bar_for_clear = bookmark_bar.clone();
+        let search_for_clear = bookmarks_search.clone();
+        let panel_for_clear = bookmarks_panel.downgrade();
+        bookmarks_clear.connect_clicked(move |_| {
+            let parent = panel_for_clear.upgrade()
+                .and_then(|panel| panel.root())
+                .and_then(|root| root.downcast::<gtk::Window>().ok());
+            let store_for_confirm = Rc::clone(&store_for_clear);
+            let list_for_confirm = list_for_clear.clone();
+            let tabs_for_confirm = tabs_for_clear.clone();
+            let active_for_confirm = Rc::clone(&active_for_clear);
+            let bar_for_confirm = bar_for_clear.clone();
+            let search_for_confirm = search_for_clear.clone();
+            choose_alert(
+                parent.as_ref(),
+                "¿Borrar todos los marcadores?",
+                "Se quitarán los marcadores guardados. Los archivos y datos de los sitios no se modificarán.",
+                &["Cancelar", "Borrar"],
+                0,
+                move |response| {
+                    if response != Ok(1) { return; }
+                    let urls = store_for_confirm.borrow().as_ref()
+                        .map(|store| store.entries().iter().map(|entry| entry.url.clone()).collect::<Vec<_>>())
+                        .unwrap_or_default();
+                    if let Some(store) = store_for_confirm.borrow_mut().as_mut() {
+                        for url in urls {
+                            if let Err(error) = store.remove(&url) {
+                                show_alert(None, "No se pudieron borrar todos los marcadores", &error);
+                                break;
+                            }
+                        }
+                    }
+                    if let Some(list) = list_for_confirm.upgrade() {
+                        refresh_bookmark_manager(
+                            &list, &store_for_confirm, &tabs_for_confirm,
+                            &active_for_confirm, &bar_for_confirm, &search_for_confirm,
+                        );
+                    }
+                    refresh_bookmark_bar(
+                        &bar_for_confirm, &store_for_confirm, &tabs_for_confirm, &active_for_confirm,
+                    );
+                },
+            );
+        });
 
         let bookmark_button_for_icon = bookmark_button.clone();
         address.connect_icon_press(move |_entry, position| {
@@ -2443,6 +2447,7 @@ fn main() -> gtk::glib::ExitCode {
         let active_for_bookmark_button = Rc::clone(&active_id);
         let bookmark_bar_for_button = bookmark_bar.clone();
         let bookmarks_list_for_button = bookmarks_list.clone();
+        let bookmarks_search_for_button = bookmarks_search.clone();
         let status_for_bookmark_button = status.downgrade();
         bookmark_button.connect_clicked(move |_| {
             let current = tabs_for_bookmark_button.borrow().get(&active_for_bookmark_button.get())
@@ -2466,7 +2471,8 @@ fn main() -> gtk::glib::ExitCode {
             refresh_bookmark_bar(&bookmark_bar_for_button, &bookmarks_for_button,
                 &tabs_for_bookmark_button, &active_for_bookmark_button);
             refresh_bookmark_manager(&bookmarks_list_for_button, &bookmarks_for_button,
-                &tabs_for_bookmark_button, &active_for_bookmark_button, &bookmark_bar_for_button);
+                &tabs_for_bookmark_button, &active_for_bookmark_button, &bookmark_bar_for_button,
+                &bookmarks_search_for_button);
         });
 
         let tabs_for_address = Rc::clone(&tabs);
