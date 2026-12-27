@@ -2171,11 +2171,11 @@ fn main() -> gtk::glib::ExitCode {
 
         let menu_scroll = gtk::ScrolledWindow::new();
         menu_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-        menu_scroll.set_min_content_height(200);
-        menu_scroll.set_max_content_height(650);
+        menu_scroll.set_min_content_height(300);
+        menu_scroll.set_max_content_height(450);
         menu_scroll.set_vexpand(true);
         menu_scroll.set_hexpand(true);
-        menu_scroll.set_propagate_natural_height(true);
+        menu_scroll.set_propagate_natural_height(false);
         let menu_list = gtk::Box::new(gtk::Orientation::Vertical, 2);
         menu_list.set_vexpand(true);
         menu_list.add_css_class("kalsit-menu-list");
@@ -2287,16 +2287,18 @@ fn main() -> gtk::glib::ExitCode {
         settings_item.add_css_class("kalsit-menu-pending");
         menu_group_settings.append(&settings_item);
         menu_list.append(&menu_group_settings);
-        menu_content.append(&menu_scroll);
 
-        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        // El pie forma parte del contenido desplazable para que no reserve
+        // altura fuera del viewport ni oculte el último grupo.
+        menu_list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         let menu_footer = gtk::Box::new(gtk::Orientation::Vertical, 2);
         menu_footer.add_css_class("kalsit-menu-footer");
         let menu_about = ui::menu::action_button("help-about-symbolic", "Acerca de Kalsit", "");
         let menu_quit = ui::menu::action_button("application-exit-symbolic", "Salir de Kalsit", "Ctrl+Q");
         menu_footer.append(&menu_about);
         menu_footer.append(&menu_quit);
-        menu_content.append(&menu_footer);
+        menu_list.append(&menu_footer);
+        menu_content.append(&menu_scroll);
 
         let menu_filter_targets: Vec<(gtk::Widget, &'static str)> = vec![
             (menu_new_tab.clone().upcast(), "nueva pestaña nueva tab"),
