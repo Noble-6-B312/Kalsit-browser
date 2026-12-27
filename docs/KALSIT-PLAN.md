@@ -32,7 +32,7 @@ Objetivo: cobertura funcional comparable a Firefox y Chrome, con identidad visua
 - [x] Zoom − / porcentaje / + y pantalla completa.
 - [x] Buscar en la página y cerrar con Escape.
 - [x] Imprimir.
-- [ ] Revisar navegación: atrás, adelante, recargar y detener, mostrando estados sensibles al contexto.
+- [x] Añadidas al menú las acciones Atrás, Adelante, Recargar y Detener; se habilitan/deshabilitan según el estado del WebView activo. Pendiente validación local de compilación y uso.
 - [ ] Nueva ventana, solo si el ciclo de vida de ventanas está correctamente implementado.
 - [ ] Biblioteca: marcadores, administrar marcadores, historial y descargas, sin duplicar accesos.
 - [ ] Página: guardar página como, cuando el soporte WebKit y el formato estén definidos.
@@ -100,3 +100,10 @@ No añadir cuentas, sincronización, extensiones, gestor de contraseñas ni opci
 - **Pendiente de verificación:** volver a ejecutar `cargo check` y `cargo test` después de este último cambio para confirmar que no quedan warnings ni regresiones.
 - No hay confirmación de `cargo run` ni de pruebas manuales de GTK/WebKit.
 - Se mantiene `docs/KALSIT-PLAN.md` como documento único de seguimiento para evitar dos hojas de ruta divergentes.
+
+### Tanda — navegación en el menú y limpieza de warning (2026-12-27)
+
+- Se eliminó `menu_section_label`, función sin referencias que causaba el único warning reportado por el usuario. Commit: `d384e37e934580f610b28d4f1fc654c6aee25571`.
+- Se añadieron al menú ☰ las acciones Atrás, Adelante, Recargar y Detener. Cada acción opera sobre el WebView activo; Atrás/Adelante/Recargar/Detener se habilitan según el estado actual. Se añadieron términos al buscador del menú. Commit: `2d339dbe92c9e50009234145f5aef63161f6d91f`.
+- El usuario reportó previamente `cargo check` correcto con un warning y `cargo test`: 123 aprobadas, 0 fallidas. Esos resultados son anteriores a estos dos commits.
+- **No compilado ni probado localmente después de estos cambios.** Solicitar `cargo check` y `cargo test` al usuario antes de marcar la tanda como verificada.
