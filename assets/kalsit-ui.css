@@ -269,8 +269,8 @@ button.kalsit-shortcut:hover {
   min-width: 320px;
 }
 .kalsit-menu-content > scrolledwindow {
-  min-height: 200px;
-  max-height: 650px;
+  min-height: 300px;
+  max-height: 450px;
 }
 .kalsit-menu-content scrolledwindow > viewport {
   background: transparent;
