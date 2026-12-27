@@ -615,7 +615,6 @@ pub fn attach(
 
     let indicator_for_start = indicator.clone();
     let label_for_start = label.clone();
-    let popover_for_start = popover.clone();
     let indicator_for_finish = indicator.clone();
     let label_for_finish = label.clone();
     let loaded_history = load_history();
@@ -776,6 +775,7 @@ pub fn attach(
             let selected_for_dialog = Rc::clone(&selected_for_destination);
             let reservations_for_dialog = Rc::clone(&reservations_for_destination);
             let failed_for_dialog = Rc::clone(&failed_for_destination);
+            let cancelled_for_dialog = Rc::clone(&cancelled_by_user);
             let name_for_dialog = name_for_destination.clone();
             let row_for_dialog = row_for_destination.clone();
             let filter_for_dialog = Rc::clone(&filter_for_destination);
@@ -790,6 +790,7 @@ pub fn attach(
                             // Closing the chooser is an intentional cancellation,
                             // not a request to silently use the default folder.
                             failed_for_dialog.set(true);
+                            cancelled_for_dialog.set(true);
                             if let Some(name) = name_for_dialog.upgrade() {
                                 name.set_text("Descarga cancelada");
                             }
