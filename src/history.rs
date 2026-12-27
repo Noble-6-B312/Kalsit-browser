@@ -178,6 +178,49 @@ mod tests {
     }
 
     #[test]
+    fn newest_visit_is_first() {
+        let mut history = VisitHistory::new(5);
+        history.record("https://one.example");
+        history.record("https://two.example");
+        assert_eq!(history.entries(), &["https://two.example/", "https://one.example/"]);
+    }
+
+    #[test]
+    fn revisiting_moves_normalized_address_to_front_without_duplicate() {
+        let mut history = VisitHistory::new(5);
+        history.record("https://one.example/path?session=first#section");
+        history.record("https://two.example");
+        history.record("https://one.example/path?session=second#other");
+        assert_eq!(history.entries(), &["https://one.example/path", "https://two.example/"]);
+    }
+
+    #[test]
+    fn ignores_oversized_history_entries() {
+        let mut history = VisitHistory::new(5);
+        let uri = format!("https://example.com/{}", "x".repeat(MAX_HISTORY_ENTRY_BYTES));
+        history.record(&uri);
+        assert!(history.entries().is_empty());
+    }
+
+    #[test]
+    fn ignores_empty_and_non_web_addresses() {
+        let mut history = VisitHistory::new(3);
+        history.record("  ");
+        history.record("about:blank");
+        history.record("file:///tmp/private");
+        history.record("not a URL");
+        assert!(history.entries().is_empty());
+    }
+
+    #[test]
+    fn capacity_is_never_zero() {
+        let mut history = VisitHistory::new(0);
+        history.record("https://one.example");
+        history.record("https://two.example");
+        assert_eq!(history.entries(), &["https://two.example/"]);
+    }
+
+    #[test]
     fn persists_and_reloads_without_credentials_query_or_fragment() {
         let path = path();
         let mut h = VisitHistory::load_from_path(path.clone(), 30).unwrap();
