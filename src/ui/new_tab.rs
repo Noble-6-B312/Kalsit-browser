@@ -2,7 +2,7 @@ use super::*;
 
 /// Construye la página de nueva pestaña. El estado del navegador y sus callbacks
 /// se reciben desde main.rs; el módulo no crea un segundo estado global.
-pub(super) fn build(
+pub(crate) fn build(
     stack: &gtk::Stack,
     tabs: &Tabs,
     id: u32,
