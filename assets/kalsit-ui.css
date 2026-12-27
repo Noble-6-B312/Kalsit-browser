@@ -258,3 +258,19 @@ button.kalsit-shortcut:hover {
   font-weight: 700;
   padding: 5px 10px 2px;
 }
+
+/* El dragón usa un SVG rasterizado con relleno blanco; mantenerlo nítido. */
+.kalsit-start-logo {
+  opacity: 1;
+  -gtk-icon-shadow: 0 2px 5px rgba(5, 8, 24, 0.72);
+}
+/* El área central del menú debe desplazarse sin empujar el pie fuera del popover. */
+.kalsit-menu-content {
+  min-width: 320px;
+}
+.kalsit-menu-content > scrolledwindow {
+  min-height: 360px;
+}
+.kalsit-menu-content scrolledwindow > viewport {
+  background: transparent;
+}
