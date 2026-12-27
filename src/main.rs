@@ -1233,6 +1233,74 @@ fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, lab
     shortcut
 }
 
+fn append_removable_start_shortcut(
+    shortcuts: &gtk::FlowBox,
+    tabs: &Tabs,
+    tab_id: u32,
+    title: &str,
+    uri: &str,
+    store: &Rc<RefCell<bookmarks::BookmarkStore>>,
+    status: &gtk::glib::WeakRef<gtk::Label>,
+) {
+    let button = append_start_shortcut(
+        shortcuts, tabs, tab_id, title, "web-browser-symbolic", uri,
+    );
+    let gesture = gtk::GestureClick::new();
+    gesture.set_button(gtk::gdk::BUTTON_SECONDARY);
+    let button_ref = button.downgrade();
+    let flow_ref = shortcuts.downgrade();
+    let store_for_remove = Rc::clone(store);
+    let status_for_remove = status.clone();
+    let url = uri.to_string();
+    gesture.connect_pressed(move |gesture, _, _, _| {
+        gesture.set_state(gtk::EventSequenceState::Claimed);
+        let parent = button_ref.upgrade()
+            .and_then(|button| button.root())
+            .and_then(|root| root.downcast::<gtk::Window>().ok());
+        let store_for_confirm = Rc::clone(&store_for_remove);
+        let button_for_confirm = button_ref.clone();
+        let flow_for_confirm = flow_ref.clone();
+        let status_for_confirm = status_for_remove.clone();
+        let url_for_confirm = url.clone();
+        choose_alert(
+            parent.as_ref(),
+            "¿Quitar este acceso?",
+            "El acceso se quitará de la página de inicio. No se borrarán datos del sitio.",
+            &["Cancelar", "Quitar"],
+            0,
+            move |response| {
+                if response != Ok(1) {
+                    return;
+                }
+                let result = store_for_confirm.borrow_mut().remove(&url_for_confirm);
+                match result {
+                    Ok(true) => {
+                        if let (Some(button), Some(flow)) =
+                            (button_for_confirm.upgrade(), flow_for_confirm.upgrade())
+                        {
+                            if let Some(child) = button.parent()
+                                .and_downcast::<gtk::FlowBoxChild>() {
+                                flow.remove(&child);
+                            }
+                        }
+                    }
+                    Ok(false) => {
+                        if let Some(status) = status_for_confirm.upgrade() {
+                            status.set_text("El acceso ya no existe.");
+                        }
+                    }
+                    Err(error) => {
+                        if let Some(status) = status_for_confirm.upgrade() {
+                            status.set_text(&format!("No se pudo quitar el acceso: {error}"));
+                        }
+                    }
+                }
+            },
+        );
+    });
+    button.add_controller(gesture);
+}
+
 fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settings::BrowserSettings>>, session: &webkit6::NetworkSession,
               web_context: &webkit6::WebContext,
               permission_manager: &Rc<RefCell<PermissionManager>>, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
@@ -1368,61 +1436,64 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
 
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
-    let start = gtk::Overlay::new();
-    start.add_css_class("kalsit-start");
-    start.set_halign(gtk::Align::Fill);
-    start.set_valign(gtk::Align::Fill);
-    start.set_hexpand(true);
-    start.set_vexpand(true);
-    let background_picture = gtk::Picture::new();
-    let background_texture = shared_start_background_texture();
-    background_picture.set_paintable(Some(&background_texture));
-    background_picture.set_content_fit(gtk::ContentFit::Cover);
-    background_picture.set_can_shrink(true);
-    background_picture.set_hexpand(true);
-    background_picture.set_vexpand(true);
-    start.set_child(Some(&background_picture));
-    let shade = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    shade.add_css_class("kalsit-start-shade");
-    shade.set_hexpand(true);
-    shade.set_vexpand(true);
-    shade.set_can_target(false);
-    start.add_overlay(&shade);
-    set_start_background(&start, &background_picture, settings.borrow().start_background.as_str());
-    let start_content = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    start_content.set_halign(gtk::Align::Fill);
-    start_content.set_valign(gtk::Align::Center);
-    start_content.set_margin_top(8);
-    start_content.set_margin_bottom(8);
-    start_content.set_hexpand(true);
-    start_content.set_margin_start(12);
-    start_content.set_margin_end(12);
-    let heading_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    heading_row.set_halign(gtk::Align::Start);
-    let logo = kalsit_asset_image("dragon", 150);
-    logo.add_css_class("kalsit-start-logo");
-    let heading = gtk::Label::new(Some("Kalsit"));
-    heading.add_css_class("kalsit-start-title");
-    heading_row.append(&logo);
-    let titles = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    titles.set_valign(gtk::Align::Center);
-    heading.set_xalign(0.0);
-    titles.append(&heading);
-    heading_row.append(&titles);
-    let search = gtk::Entry::new();
-    search.add_css_class("kalsit-start-search");
-    search.set_placeholder_text(Some("Buscar en la web..."));
-    search.set_icon_from_icon_name(
-        gtk::EntryIconPosition::Primary,
-        Some("system-search-symbolic"),
-    );
-    search.set_width_chars(12);
-    search.set_max_width_chars(52);
-    search.set_halign(gtk::Align::Fill);
-    search.set_valign(gtk::Align::Center);
-    search.set_hexpand(true);
-    if let Some(address) = controls.address.upgrade() {
-        let add    ui::new_tab::build(&stack, tabs, id, settings, controls, &web_view);for_load.upgrade() { stack.set_visible_child_name("web"); }
+    ui::new_tab::build(&stack, tabs, id, settings, controls, &web_view);
+
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    page.set_hexpand(true);
+    page.set_vexpand(true);
+    page.append(&stack);
+    let tab_page = tab_view.append(&page);
+    tab_page.set_title(START_TITLE);
+    tabs.borrow_mut().insert(id, TabRecord {
+        page: page.clone(), tab_page: tab_page.clone(), stack: stack.clone(),
+        web_view: web_view.clone(), load_failure: None, process_failure: None,
+        _session: session.clone(),
+    });
+    if defer_presentation {
+        page.set_visible(false);
+    } else {
+        tab_view.set_selected_page(&tab_page);
+        active_id.set(id);
+    }
+
+    let tab_page_ref = tab_page.downgrade();
+    let capture_view_ref = web_view.downgrade();
+    let refresh_capture: Rc<dyn Fn()> = Rc::new(move || {
+        if let (Some(view), Some(tab_page)) =
+            (capture_view_ref.upgrade(), tab_page_ref.upgrade()) {
+            refresh_capture_indicator(&view, &tab_page);
+        }
+    });
+    let refresh = Rc::clone(&refresh_capture);
+    web_view.connect_notify_local(Some("camera-capture-state"), move |_, _| refresh());
+    let refresh = Rc::clone(&refresh_capture);
+    web_view.connect_notify_local(Some("microphone-capture-state"), move |_, _| refresh());
+    let refresh = Rc::clone(&refresh_capture);
+    web_view.connect_notify_local(Some("display-capture-state"), move |_, _| refresh());
+    refresh_capture();
+    
+    let weak_tabs = Rc::downgrade(tabs);
+    let active = Rc::clone(active_id);
+    let controls_for_load = controls.clone();
+    let stack_for_load = stack.downgrade();
+    let history_for_load = history.cloned();
+    let history_list_ref = history_list.downgrade();
+    let tabs_for_history = Rc::downgrade(tabs);
+    let active_for_history = Rc::clone(active_id);
+    web_view.connect_load_changed(move |view, event| {
+        if event == LoadEvent::Started || event == LoadEvent::Finished {
+            if let Some(tabs) = weak_tabs.upgrade() {
+                if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
+                    tab.tab_page.set_loading(event == LoadEvent::Started);
+                    if event == LoadEvent::Started {
+                        tab.load_failure = None;
+                        tab.process_failure = None;
+                    }
+                }
+            }
+        }
+        if event == LoadEvent::Started {
+            if let Some(stack) = stack_for_load.upgrade() { stack.set_visible_child_name("web"); }
         }
         if event == LoadEvent::Committed {
             if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
