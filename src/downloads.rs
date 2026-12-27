@@ -552,7 +552,6 @@ pub fn attach(
     list: &gtk::Box,
     indicator: &gtk::Spinner,
     label: &gtk::Label,
-    popover: &gtk::Popover,
     status_button: &gtk::Button,
     status_spinner: &gtk::Spinner,
     status_label: &gtk::Label,
@@ -617,6 +616,12 @@ pub fn attach(
     let label_for_start = label.clone();
     let indicator_for_finish = indicator.clone();
     let label_for_finish = label.clone();
+    let status_button_for_start = status_button.clone();
+    let status_spinner_for_start = status_spinner.clone();
+    let status_label_for_start = status_label.clone();
+    let toast_popover_for_start = toast_popover.clone();
+    let toast_title_for_start = toast_title.clone();
+    let toast_detail_for_start = toast_detail.clone();
     let loaded_history = load_history();
     if let Err(error) = &loaded_history {
         show_history_error(error);
@@ -683,9 +688,9 @@ pub fn attach(
             indicator_for_start.start();
             label_for_start.set_text("Descargando");
         }
-        status_button.set_visible(true);
-        status_spinner.start();
-        status_label.set_text("Descargando");
+        status_button_for_start.set_visible(true);
+        status_spinner_for_start.start();
+        status_label_for_start.set_text("Descargando");
 
         let row = gtk::Box::new(gtk::Orientation::Vertical, 4);
         row.set_widget_name("preparando descarga");
@@ -949,12 +954,12 @@ pub fn attach(
         let filter_for_finish = Rc::clone(&filter);
         let selected_for_finish = Rc::clone(&selected_destination);
         let reservations_for_finish = Rc::clone(&reserved_destinations);
-        let status_button_for_finish = status_button.clone();
-        let status_spinner_for_finish = status_spinner.clone();
-        let status_label_for_finish = status_label.clone();
-        let toast_popover_for_finish = toast_popover.clone();
-        let toast_title_for_finish = toast_title.clone();
-        let toast_detail_for_finish = toast_detail.clone();
+        let status_button_for_finish = status_button_for_start.clone();
+        let status_spinner_for_finish = status_spinner_for_start.clone();
+        let status_label_for_finish = status_label_for_start.clone();
+        let toast_popover_for_finish = toast_popover_for_start.clone();
+        let toast_title_for_finish = toast_title_for_start.clone();
+        let toast_detail_for_finish = toast_detail_for_start.clone();
         let status_generation_for_finish = Rc::clone(&status_generation);
         let failure_message_for_finish = Rc::clone(&failure_message);
         let cancelled_for_finish = Rc::clone(&cancelled_by_user);
