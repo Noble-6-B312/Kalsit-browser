@@ -2737,6 +2737,14 @@ fn main() -> gtk::glib::ExitCode {
         window_controls.add_css_class("kalsit-window-controls");
         chrome_row.append(&window_controls);
         root.append(&chrome_row);
+        // Controls solo guarda referencias débiles: los widgets ocultos deben seguir en la
+        // ventana, o la barra de direcciones y los botones dejan de actualizarse.
+        for widget in [status.upcast_ref::<gtk::Widget>(), stop.upcast_ref::<gtk::Widget>()] {
+            if widget.parent().is_none() {
+                widget.set_visible(false);
+                root.append(widget);
+            }
+        }
         root.append(&toolbar);
         let bookmark_scroller = gtk::ScrolledWindow::new();
         bookmark_scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
