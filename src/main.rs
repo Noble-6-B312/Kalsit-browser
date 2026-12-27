@@ -443,8 +443,14 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
 
     let showing_web = tab.stack.visible_child_name().as_deref() == Some("web");
     let uri = tab.web_view.uri().map(|value| value.to_string()).unwrap_or_default();
-    if showing_web && address.text().as_str() != uri { address.set_text(&uri); }
-    if !showing_web && !address.text().is_empty() { address.set_text(""); }
+    if showing_web && address.text().as_str() != uri {
+        address.set_text(&uri);
+        address.set_position(0);
+    }
+    if !showing_web && !address.text().is_empty() {
+        address.set_text("");
+        address.set_position(0);
+    }
     back.set_sensitive(showing_web && tab.web_view.can_go_back());
     forward.set_sensitive(showing_web && tab.web_view.can_go_forward());
     let loading = showing_web && tab.web_view.is_loading();
@@ -2169,6 +2175,7 @@ fn main() -> gtk::glib::ExitCode {
         });
         let bookmark_button = icon_button("star-new-symbolic", "Guardar esta página en marcadores");
         let address = gtk::Entry::new();
+        address.set_alignment(0.0);
         address.add_css_class("kalsit-address");
         address.set_placeholder_text(Some("Buscar o escribir una dirección"));
         // Keep the omnibox close to the familiar proportions used by desktop browsers.
