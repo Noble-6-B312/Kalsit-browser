@@ -37,30 +37,6 @@ fn icon_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     button
 }
 
-fn menu_action_button(icon_name: &str, label: &str, shortcut: &str) -> gtk::Button {
-    let button = gtk::Button::new();
-    let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    content.set_margin_top(1);
-    content.set_margin_bottom(1);
-    content.set_margin_start(8);
-    content.set_margin_end(8);
-    let image = gtk::Image::from_icon_name(icon_name);
-    image.set_pixel_size(18);
-    let text = gtk::Label::new(Some(label));
-    text.set_xalign(0.0);
-    text.set_hexpand(true);
-    content.append(&image);
-    content.append(&text);
-    if !shortcut.is_empty() {
-        let shortcut_label = gtk::Label::new(Some(shortcut));
-        shortcut_label.add_css_class("dim-label");
-        content.append(&shortcut_label);
-    }
-    button.set_child(Some(&content));
-    button.add_css_class("flat");
-    button.add_css_class("kalsit-menu-item");
-    button
-}
 
 fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
     gtk::AlertDialog::builder()
@@ -669,11 +645,10 @@ fn refresh_bookmark_bar(
     while let Some(child) = container.first_child() { container.remove(&child); }
     let entries = store.borrow().as_ref().map(|store| store.entries().to_vec()).unwrap_or_default();
     if entries.is_empty() {
-        let empty = gtk::Label::new(Some("Tus marcadores aparecerán aquí"));
-        empty.add_css_class("kalsit-bookmark-empty");
-        container.append(&empty);
+        container.set_visible(false);
         return;
     }
+    container.set_visible(true);
     for bookmark in entries {
         let button = gtk::Button::new();
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -2067,13 +2042,7 @@ fn main() -> gtk::glib::ExitCode {
         });
         let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
 
-        let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        toolbar.add_css_class("kalsit-toolbar");
-        toolbar.append(&back);
-        toolbar.append(&forward);
-        toolbar.append(&reload);
-        toolbar.append(&home);
-        toolbar.append(&address);
+        let toolbar = ui::toolbar::build(&back, &forward, &reload, &home, &address);
         // Window-width adaptation is attached to libadwaita breakpoints below.
         // History and downloads live in the main application menu, not the always-visible toolbar.
 
@@ -2228,7 +2197,7 @@ fn main() -> gtk::glib::ExitCode {
         menu_list.append(&bookmarks_button);
 
         // Navegación: estas acciones reutilizan el WebView activo.
-        let menu_back = menu_action_button("go-previous-symbolic", "Atrás", "Alt+←");
+        let menu_back = ui::menu::action_button("go-previous-symbolic", "Atrás", "Alt+←");
         let menu_forward = menu_action_button("go-next-symbolic", "Adelante", "Alt+→");
         let menu_reload = menu_action_button("view-refresh-symbolic", "Recargar", "Ctrl+R");
         let menu_stop = menu_action_button("process-stop-symbolic", "Detener", "Esc");
