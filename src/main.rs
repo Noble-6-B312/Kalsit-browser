@@ -23,7 +23,6 @@ use rhovian_browser::permission_store::PermissionManager;
 use rhovian_browser::profile;
 use adw::prelude::*;
 use webkit6::{gtk, prelude::*};
-use gtk::gio::prelude::*;
 use webkit6::LoadEvent;
 
 const APP_ID: &str = "dev.rhovian.Browser";
