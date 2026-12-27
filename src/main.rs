@@ -443,11 +443,11 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
 
     let showing_web = tab.stack.visible_child_name().as_deref() == Some("web");
     let uri = tab.web_view.uri().map(|value| value.to_string()).unwrap_or_default();
-    if showing_web && address.text().as_str() != uri {
+    if !address.has_focus() && showing_web && address.text().as_str() != uri {
         address.set_text(&uri);
         address.set_position(0);
     }
-    if !showing_web && !address.text().is_empty() {
+    if !address.has_focus() && !showing_web && !address.text().is_empty() {
         address.set_text("");
         address.set_position(0);
     }
@@ -2157,6 +2157,7 @@ fn main() -> gtk::glib::ExitCode {
             let tabs_for_confirm = tabs_for_clear.clone();
             let active_for_confirm = Rc::clone(&active_for_clear);
             let search_for_confirm = history_search_for_clear.clone();
+            let parent_for_error = parent.clone();
             choose_alert(
                 parent.as_ref(),
                 "¿Borrar todo el historial?",
@@ -2166,7 +2167,7 @@ fn main() -> gtk::glib::ExitCode {
                 move |response| {
                     if response != Ok(1) { return; }
                     if let Err(error) = history_for_confirm.borrow_mut().clear() {
-                        if let Some(parent) = parent.as_ref() {
+                        if let Some(parent) = parent_for_error.as_ref() {
                             show_alert(Some(parent), "No se pudo borrar el historial guardado", &error);
                         }
                     }
