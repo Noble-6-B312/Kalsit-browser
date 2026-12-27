@@ -2046,13 +2046,23 @@ fn main() -> gtk::glib::ExitCode {
         let reload = icon_button("view-refresh-symbolic", "Recargar");
         let stop = icon_button("process-stop-symbolic", "Detener");
         let history_button = gtk::Button::new();
-        let history_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        history_content.append(&gtk::Image::from_icon_name("document-open-recent-symbolic"));
+        let history_content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        history_content.set_margin_top(5);
+        history_content.set_margin_bottom(5);
+        history_content.set_margin_start(8);
+        history_content.set_margin_end(8);
+        let history_icon = gtk::Image::from_icon_name("document-open-recent-symbolic");
+        history_icon.set_pixel_size(18);
+        history_content.append(&history_icon);
         let history_label = gtk::Label::new(Some("Historial"));
         history_label.set_xalign(0.0);
         history_label.set_hexpand(true);
         history_content.append(&history_label);
+        let history_shortcut = gtk::Label::new(Some("Ctrl+H"));
+        history_shortcut.add_css_class("dim-label");
+        history_content.append(&history_shortcut);
         history_button.set_child(Some(&history_content));
+        history_button.add_css_class("flat");
         history_button.add_css_class("kalsit-menu-item");
         let downloads_button = gtk::Button::new();
         let downloads_indicator = gtk::Spinner::new();
@@ -2060,11 +2070,21 @@ fn main() -> gtk::glib::ExitCode {
         let downloads_label = gtk::Label::new(Some("Descargas"));
         downloads_label.set_xalign(0.0);
         downloads_label.set_hexpand(true);
-        let downloads_content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        downloads_content.append(&gtk::Image::from_icon_name("folder-download-symbolic"));
+        let downloads_content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        downloads_content.set_margin_top(5);
+        downloads_content.set_margin_bottom(5);
+        downloads_content.set_margin_start(8);
+        downloads_content.set_margin_end(8);
+        let downloads_icon = gtk::Image::from_icon_name("folder-download-symbolic");
+        downloads_icon.set_pixel_size(18);
+        downloads_content.append(&downloads_icon);
         downloads_content.append(&downloads_indicator);
         downloads_content.append(&downloads_label);
+        let downloads_shortcut = gtk::Label::new(Some("Ctrl+J"));
+        downloads_shortcut.add_css_class("dim-label");
+        downloads_content.append(&downloads_shortcut);
         downloads_button.set_child(Some(&downloads_content));
+        downloads_button.add_css_class("flat");
         downloads_button.add_css_class("kalsit-menu-item");
         let downloads_popover = gtk::Popover::new();
         downloads_popover.add_css_class("kalsit-panel-popover");
@@ -2245,14 +2265,24 @@ fn main() -> gtk::glib::ExitCode {
         }
 
         let bookmarks_button = gtk::Button::new();
-        let bookmarks_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        bookmarks_content.append(&gtk::Image::from_icon_name("starred-symbolic"));
+        let bookmarks_content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        bookmarks_content.set_margin_top(5);
+        bookmarks_content.set_margin_bottom(5);
+        bookmarks_content.set_margin_start(8);
+        bookmarks_content.set_margin_end(8);
+        let bookmarks_icon = gtk::Image::from_icon_name("starred-symbolic");
+        bookmarks_icon.set_pixel_size(18);
+        bookmarks_content.append(&bookmarks_icon);
         let bookmarks_label = gtk::Label::new(Some("Marcadores"));
         bookmarks_label.set_xalign(0.0);
         bookmarks_label.set_hexpand(true);
         bookmarks_content.append(&bookmarks_label);
+        let bookmarks_shortcut = gtk::Label::new(Some("Ctrl+Shift+O"));
+        bookmarks_shortcut.add_css_class("dim-label");
+        bookmarks_content.append(&bookmarks_shortcut);
         bookmarks_button.set_child(Some(&bookmarks_content));
         bookmarks_button.set_tooltip_text(Some("Administrar marcadores"));
+        bookmarks_button.add_css_class("flat");
         bookmarks_button.add_css_class("kalsit-menu-item");
         let bookmarks_popover = gtk::Popover::new();
         bookmarks_popover.add_css_class("kalsit-panel-popover");
@@ -2856,6 +2886,7 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-menu-trigger image { -gtk-icon-size: 20px; }\
              .kalsit-menu-content { background: #101a30; }\
              .kalsit-main-menu, .kalsit-main-menu contents { background: #101a30; }\
+             popover.kalsit-main-menu, popover.kalsit-main-menu > contents { border: 0; box-shadow: none; padding: 0; }\
              .kalsit-menu-content > button, .kalsit-menu-content > menubutton { min-height: 38px; border-radius: 9px; }\
              .kalsit-menu-content > menubutton { padding: 0; }\
              .kalsit-menu-content > menubutton > button { min-height: 38px; border-radius: 9px; padding: 0 8px; background: transparent; box-shadow: none; }\
