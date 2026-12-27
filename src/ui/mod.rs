@@ -4,7 +4,6 @@ pub(crate) mod new_tab;
 
 // Mantener el mismo GTK que utiliza WebKitGTK en main.rs.
 pub(crate) use webkit6::{gtk, prelude::*};
-pub(crate) use adw::prelude::*;
 
 // Contexto compartido definido en el crate root.
 pub(crate) use crate::{
