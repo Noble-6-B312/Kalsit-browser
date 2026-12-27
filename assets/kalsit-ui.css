@@ -130,3 +130,73 @@ button.kalsit-shortcut:hover {
 .kalsit-menu-pending:disabled {
   opacity: 0.42;
 }
+
+/* Ajustes visuales fieles a la maqueta de Kalsit. */
+.kalsit-start-logo-backing { all: unset; }
+.kalsit-start-logo {
+  min-width: 100px;
+  min-height: 100px;
+}
+.kalsit-start-brand {
+  color: #f5f4ff;
+  font-size: 48px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-shadow: 0 2px 10px rgba(5, 10, 30, 0.65);
+}
+.kalsit-start-subtitle {
+  color: #e0e3ef;
+  font-size: 16px;
+  font-weight: 400;
+  margin-top: 1px;
+  text-shadow: 0 1px 6px rgba(5, 10, 30, 0.8);
+}
+.kalsit-search-pill {
+  min-height: 52px;
+  border-radius: 27px;
+  padding: 0 10px 0 14px;
+  background: rgba(20, 28, 60, 0.88);
+  border: 1px solid rgba(150, 160, 255, 0.55);
+}
+.kalsit-search-pill entry {
+  min-height: 48px;
+  padding-left: 8px;
+  color: #edf0ff;
+  font-size: 15px;
+}
+.kalsit-search-pill entry image { color: #c4c9e8; }
+.kalsit-search-pill menubutton > button {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 22px;
+}
+.kalsit-search-provider-name {
+  color: #edf0ff;
+  font-size: 13px;
+}
+.kalsit-shortcuts-grid { column-spacing: 14px; row-spacing: 14px; }
+button.kalsit-shortcut {
+  min-width: 112px;
+  min-height: 112px;
+  padding: 7px;
+  border-radius: 16px;
+  background: rgba(30, 42, 90, 0.72);
+  border: 1px solid rgba(140, 155, 255, 0.5);
+  color: #f5f6ff;
+}
+.kalsit-shortcut-icon-tile {
+  min-width: 95px;
+  min-height: 95px;
+  border-radius: 14px;
+  background: rgba(53, 54, 58, 0.7);
+  border: 1px solid rgba(140, 155, 255, 0.22);
+}
+.kalsit-shortcut-icon-tile image {
+  min-width: 36px;
+  min-height: 36px;
+  -gtk-icon-size: 36px;
+}
+.kalsit-shortcut-label {
+  color: #f3f4ff;
+  font-size: 13px;
+}
