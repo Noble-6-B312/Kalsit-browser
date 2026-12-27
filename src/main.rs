@@ -2180,11 +2180,17 @@ fn main() -> gtk::glib::ExitCode {
 
         // Grupo 1: pestañas.
         let menu_group_tabs = ui::menu::group();
+        let tabs_heading = gtk::Label::new(Some("Pestañas"));
+        tabs_heading.add_css_class("kalsit-menu-section-title");
+        menu_group_tabs.append(&tabs_heading);
         menu_group_tabs.append(&menu_new_tab);
         menu_list.append(&menu_group_tabs);
 
         // Grupo 2: página actual.
         let menu_group_page = ui::menu::group();
+        let page_heading = gtk::Label::new(Some("Página actual"));
+        page_heading.add_css_class("kalsit-menu-section-title");
+        menu_group_page.append(&page_heading);
         let menu_back = ui::menu::action_button("go-previous-symbolic", "Atrás", "Alt+←");
         let menu_forward = ui::menu::action_button("go-next-symbolic", "Adelante", "Alt+→");
         let menu_reload = ui::menu::action_button("view-refresh-symbolic", "Recargar página", "Ctrl+R");
@@ -2197,6 +2203,9 @@ fn main() -> gtk::glib::ExitCode {
 
         // Grupo 3: biblioteca.
         let menu_group_library = ui::menu::group();
+        let library_heading = gtk::Label::new(Some("Biblioteca"));
+        library_heading.add_css_class("kalsit-menu-section-title");
+        menu_group_library.append(&library_heading);
         menu_group_library.append(&history_button);
         menu_group_library.append(&downloads_button);
         menu_group_library.append(&bookmarks_button);
@@ -2204,11 +2213,17 @@ fn main() -> gtk::glib::ExitCode {
 
         // Grupo 4: búsqueda.
         let menu_group_search = ui::menu::group();
+        let search_heading = gtk::Label::new(Some("Búsqueda"));
+        search_heading.add_css_class("kalsit-menu-section-title");
+        menu_group_search.append(&search_heading);
         menu_group_search.append(&search_menu_button);
         menu_list.append(&menu_group_search);
 
         // Grupo 5: ventana y herramientas de visualización.
         let menu_group_window = ui::menu::group();
+        let window_heading = gtk::Label::new(Some("Ventana"));
+        window_heading.add_css_class("kalsit-menu-section-title");
+        menu_group_window.append(&window_heading);
         let menu_zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         menu_zoom_row.add_css_class("kalsit-zoom-row");
         let menu_zoom_label = gtk::Button::with_label("100%");
@@ -2233,6 +2248,9 @@ fn main() -> gtk::glib::ExitCode {
 
         // Grupo 6: configuración y funciones aún sin backend.
         let menu_group_settings = ui::menu::group();
+        let settings_heading = gtk::Label::new(Some("Configuración"));
+        settings_heading.add_css_class("kalsit-menu-section-title");
+        menu_group_settings.append(&settings_heading);
         let menu_find = ui::menu::action_button("edit-find-symbolic", "Buscar en la página", "Ctrl+F");
         let menu_print = ui::menu::action_button("document-print-symbolic", "Imprimir", "Ctrl+P");
         menu_group_settings.append(&menu_find);
@@ -2241,17 +2259,27 @@ fn main() -> gtk::glib::ExitCode {
             ui::menu::action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra", "Ctrl+Shift+B");
         menu_group_settings.append(&menu_toggle_bookmarks);
         for (icon, label) in [
-            ("window-new-symbolic", "Nueva ventana"),
-            ("security-high-symbolic", "Ventana privada"),
             ("application-x-addon-symbolic", "Extensiones"),
             ("dialog-password-symbolic", "Contraseñas"),
-            ("preferences-system-symbolic", "Configuración"),
         ] {
             let item = ui::menu::action_button(icon, label, "");
             item.set_sensitive(false);
             item.add_css_class("kalsit-menu-pending");
             menu_group_settings.append(&item);
         }
+        for (icon, label) in [
+            ("window-new-symbolic", "Nueva ventana"),
+            ("security-high-symbolic", "Ventana privada"),
+        ] {
+            let item = ui::menu::action_button(icon, label, "");
+            item.set_sensitive(false);
+            item.add_css_class("kalsit-menu-pending");
+            menu_group_window.append(&item);
+        }
+        let settings_item = ui::menu::action_button("preferences-system-symbolic", "Configuración", "");
+        settings_item.set_sensitive(false);
+        settings_item.add_css_class("kalsit-menu-pending");
+        menu_group_settings.append(&settings_item);
         menu_list.append(&menu_group_settings);
         menu_content.append(&menu_scroll);
 
