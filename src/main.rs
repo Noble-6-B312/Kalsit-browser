@@ -2066,6 +2066,7 @@ fn main() -> gtk::glib::ExitCode {
         downloads_button.set_child(Some(&downloads_content));
         downloads_button.add_css_class("kalsit-menu-item");
         let downloads_popover = gtk::Popover::new();
+        downloads_popover.add_css_class("kalsit-panel-popover");
         let downloads_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
         downloads_list.set_margin_top(8);
         downloads_list.set_margin_bottom(8);
@@ -2074,6 +2075,7 @@ fn main() -> gtk::glib::ExitCode {
         downloads_popover.set_child(Some(&downloads_list));
         downloads::attach(&session, &downloads_list, &downloads_indicator, &downloads_label, &downloads_popover);
         let history_popover = gtk::Popover::new();
+        history_popover.add_css_class("kalsit-panel-popover");
         let (history_panel, history_search, history_list, history_clear) =
             panel_shell("Historial");
         history_popover.set_child(Some(&history_panel));
@@ -2109,6 +2111,7 @@ fn main() -> gtk::glib::ExitCode {
         let tabs_for_clear = Rc::downgrade(&tabs);
         let active_for_clear = Rc::clone(&active_id);
         let history_parent = history_panel.downgrade();
+        let history_search_for_clear = history_search.downgrade();
         history_clear.connect_clicked(move |_| {
             let parent = history_parent.upgrade()
                 .and_then(|panel| panel.root())
@@ -2117,6 +2120,7 @@ fn main() -> gtk::glib::ExitCode {
             let list_for_confirm = history_list_for_clear.clone();
             let tabs_for_confirm = tabs_for_clear.clone();
             let active_for_confirm = Rc::clone(&active_for_clear);
+            let search_for_confirm = history_search_for_clear.clone();
             choose_alert(
                 parent.as_ref(),
                 "¿Borrar todo el historial?",
@@ -2127,6 +2131,9 @@ fn main() -> gtk::glib::ExitCode {
                     if response != Ok(1) { return; }
                     history_for_confirm.borrow_mut().clear();
                     HISTORY_FILTER.with(|filter| filter.borrow_mut().clear());
+                    if let Some(search) = search_for_confirm.upgrade() {
+                        search.set_text("");
+                    }
                     if let (Some(list), Some(tabs)) =
                         (list_for_confirm.upgrade(), tabs_for_confirm.upgrade()) {
                         refresh_history_list(
@@ -2247,6 +2254,7 @@ fn main() -> gtk::glib::ExitCode {
         bookmarks_button.set_tooltip_text(Some("Administrar marcadores"));
         bookmarks_button.add_css_class("kalsit-menu-item");
         let bookmarks_popover = gtk::Popover::new();
+        bookmarks_popover.add_css_class("kalsit-panel-popover");
         let (bookmarks_panel, bookmarks_search, bookmarks_list, bookmarks_clear) =
             panel_shell("Marcadores");
         bookmarks_popover.set_child(Some(&bookmarks_panel));
@@ -2872,6 +2880,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
 .kalsit-features image { color: #7aa2ff; }\
 .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.76; margin-top: 8px; }\
              .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }\
+             .kalsit-panel-popover, .kalsit-panel-popover contents { background: #101a30; padding: 0; }\
              .kalsit-data-panel { background: #101a30; color: #edf1ff; }\
              .kalsit-panel-search { min-height: 34px; border-radius: 10px; background: #17243d; border: 1px solid #2c3c5c; color: #edf1ff; }\
              .kalsit-panel-scroll { background: transparent; }\
