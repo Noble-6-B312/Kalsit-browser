@@ -2146,7 +2146,7 @@ fn main() -> gtk::glib::ExitCode {
         downloads_list.set_margin_end(8);
         downloads_popover.set_child(Some(&downloads_list));
         downloads::attach(
-            &session, &downloads_list, &downloads_indicator, &downloads_label, &downloads_popover,
+            &session, &downloads_list, &downloads_indicator, &downloads_label,
             &downloads_status_button, &downloads_status_spinner, &downloads_status_label,
             &downloads_toast, &downloads_toast_title, &downloads_toast_detail,
         );
