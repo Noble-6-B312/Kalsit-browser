@@ -2045,7 +2045,11 @@ fn main() -> gtk::glib::ExitCode {
         let tabs: Tabs = Rc::new(RefCell::new(HashMap::new()));
         let active_id = Rc::new(Cell::new(0_u32));
         let next_id = Rc::new(Cell::new(1_u32));
-        let history = Rc::new(RefCell::new(VisitHistory::new(30)));
+        let history_store = VisitHistory::load(30).unwrap_or_else(|error| {
+            eprintln!("No se pudo cargar el historial guardado; se conserva el archivo existente: {error}");
+            VisitHistory::new(30)
+        });
+        let history = Rc::new(RefCell::new(history_store));
         let bookmarks = Rc::new(RefCell::new(bookmarks::BookmarkStore::load().ok()));
 
         let home = icon_button("go-home-symbolic", "Inicio");
@@ -2161,7 +2165,11 @@ fn main() -> gtk::glib::ExitCode {
                 0,
                 move |response| {
                     if response != Ok(1) { return; }
-                    history_for_confirm.borrow_mut().clear();
+                    if let Err(error) = history_for_confirm.borrow_mut().clear() {
+                        if let Some(parent) = parent.as_ref() {
+                            show_alert(Some(parent), "No se pudo borrar el historial guardado", &error);
+                        }
+                    }
                     HISTORY_FILTER.with(|filter| filter.borrow_mut().clear());
                     if let Some(search) = search_for_confirm.upgrade() {
                         search.set_text("");
