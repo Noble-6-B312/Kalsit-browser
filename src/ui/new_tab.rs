@@ -33,7 +33,7 @@ pub(crate) fn build(
     shade.set_can_target(false);
     start.add_overlay(&shade);
     set_start_background(&start, &background_picture, settings.borrow().start_background.as_str());
-    let start_content = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    let start_content = gtk::Box::new(gtk::Orientation::Vertical, 24);
     start_content.set_halign(gtk::Align::Fill);
     start_content.set_valign(gtk::Align::Center);
     start_content.set_margin_top(8);
@@ -122,8 +122,8 @@ pub(crate) fn build(
     shortcuts.set_min_children_per_line(1);
     shortcuts.set_homogeneous(true);
     shortcuts.set_margin_bottom(56);
-    shortcuts.set_row_spacing(10);
-    shortcuts.set_column_spacing(10);
+    shortcuts.set_row_spacing(14);
+    shortcuts.set_column_spacing(14);
     for (label, icon_name, uri) in [
         ("YouTube", "youtube", "https://www.youtube.com/"),
         ("Discord", "discord", "https://discord.com/app"),
