@@ -43,9 +43,20 @@ pub(crate) fn build(
     start_content.set_margin_end(12);
     let heading_row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     heading_row.set_halign(gtk::Align::Center);
+    let logo_backing = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    logo_backing.set_size_request(88, 88);
+    logo_backing.set_halign(gtk::Align::Center);
+    logo_backing.set_valign(gtk::Align::Center);
+    logo_backing.add_css_class("kalsit-start-logo-backing");
     let logo = kalsit_asset_image("dragon", 80);
     logo.add_css_class("kalsit-start-logo");
-    heading_row.append(&logo);
+    logo_backing.append(&logo);
+    let brand_title = gtk::Label::new(Some("Kalsit"));
+    brand_title.add_css_class("kalsit-start-brand");
+    brand_title.set_valign(gtk::Align::Center);
+    heading_row.set_spacing(14);
+    heading_row.append(&logo_backing);
+    heading_row.append(&brand_title);
     let search = gtk::Entry::new();
     search.add_css_class("kalsit-start-search");
     search.set_placeholder_text(Some("Buscar en la web..."));
@@ -215,8 +226,8 @@ pub(crate) fn build(
     shortcuts.append(&add_shortcut);
 
     let heading_clamp = adw::Clamp::new();
-    heading_clamp.set_maximum_size(120);
-    heading_clamp.set_tightening_threshold(120);
+    heading_clamp.set_maximum_size(280);
+    heading_clamp.set_tightening_threshold(240);
     heading_clamp.set_hexpand(true);
     heading_clamp.set_child(Some(&heading_row));
     start_content.append(&heading_clamp);
