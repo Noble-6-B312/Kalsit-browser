@@ -111,6 +111,11 @@ impl BookmarkStore {
         Ok(true)
     }
 
+    /// Remove every bookmark while preserving the existing on-disk format.
+    pub fn clear(&mut self) -> Result<(), String> {
+        self.persist(Vec::new())
+    }
+
     pub fn rename(&mut self, url: &str, title: &str) -> Result<bool, String> {
         let parsed = validate_url(url)?;
         let normalized = parsed.as_str();
