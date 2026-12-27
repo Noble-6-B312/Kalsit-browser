@@ -2123,29 +2123,34 @@ fn main() -> gtk::glib::ExitCode {
         downloads_popover.set_parent(&menu_button);
         bookmarks_popover.set_parent(&menu_button);
 
+        // Menú multipágina: evita una lista interminable y no necesita scroll.
         let main_menu = gtk::Popover::new();
         main_menu.set_has_arrow(false);
-        let menu_content = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        menu_content.set_margin_top(12);
+        let menu_content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        menu_content.set_margin_top(10);
         menu_content.set_margin_bottom(10);
-        menu_content.set_margin_start(12);
-        menu_content.set_margin_end(12);
+        menu_content.set_margin_start(10);
+        menu_content.set_margin_end(10);
         menu_content.set_width_request(320);
-        menu_content.set_vexpand(true);
         menu_content.add_css_class("kalsit-menu-content");
 
+        let menu_stack = gtk::Stack::new();
+        menu_stack.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
+        menu_stack.set_transition_duration(150);
+        menu_stack.set_hhomogeneous(false);
+        menu_stack.set_vhomogeneous(false);
+        menu_stack.add_css_class("kalsit-menu-stack");
+
+        let menu_home = gtk::Box::new(gtk::Orientation::Vertical, 4);
         let menu_search = gtk::Entry::new();
         menu_search.set_placeholder_text(Some("Buscar en el menú"));
         menu_search.set_icon_from_icon_name(
             gtk::EntryIconPosition::Primary, Some("system-search-symbolic"),
         );
         menu_search.add_css_class("kalsit-menu-search");
-        menu_content.append(&menu_search);
+        menu_home.append(&menu_search);
 
-        // Botón de nueva pestaña: se conserva para el callback y el filtro del menú.
         let menu_new_tab = gtk::Button::new();
-
-        // Acciones rápidas en filas planas; sin tarjetas grandes en la cabecera.
         let flat_row = |button: &gtk::Button, icon_name: &str, label: &str, shortcut: &str| {
             let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
             content.set_margin_start(8);
@@ -2165,74 +2170,100 @@ fn main() -> gtk::glib::ExitCode {
             button.set_child(Some(&content));
             button.add_css_class("flat");
             button.add_css_class("kalsit-menu-item");
-            button.remove_css_class("kalsit-menu-tile");
             button.set_hexpand(true);
         };
         flat_row(&menu_new_tab, "tab-new-symbolic", "Nueva pestaña", "Ctrl+T");
-        flat_row(&history_button, "document-open-recent-symbolic", "Historial", "Ctrl+H");
-        flat_row(&downloads_button, "folder-download-symbolic", "Descargas", "Ctrl+J");
 
-        let menu_scroll = gtk::ScrolledWindow::new();
-        menu_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-        menu_scroll.set_min_content_height(300);
-        menu_scroll.set_max_content_height(450);
-        menu_scroll.set_vexpand(true);
-        menu_scroll.set_hexpand(true);
-        menu_scroll.set_propagate_natural_height(false);
-        let menu_list = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        menu_list.set_vexpand(true);
-        menu_list.add_css_class("kalsit-menu-list");
-        menu_scroll.set_child(Some(&menu_list));
+        let section_rows: Vec<(gtk::Button, &'static str, &'static str)> = [
+            ("view-grid-symbolic", "Pestañas", "tabs"),
+            ("document-properties-symbolic", "Página actual", "page"),
+            ("document-open-recent-symbolic", "Biblioteca", "library"),
+            ("system-search-symbolic", "Búsqueda", "search"),
+            ("view-fullscreen-symbolic", "Ventana", "window"),
+            ("preferences-system-symbolic", "Configuración", "settings"),
+        ].into_iter().map(|(icon_name, label, page)| {
+            let button = gtk::Button::new();
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+            row.set_margin_start(8);
+            row.set_margin_end(8);
+            let icon = gtk::Image::from_icon_name(icon_name);
+            icon.set_pixel_size(16);
+            let text = gtk::Label::new(Some(label));
+            text.set_xalign(0.0);
+            text.set_hexpand(true);
+            let arrow = gtk::Image::from_icon_name("go-next-symbolic");
+            arrow.set_pixel_size(14);
+            row.append(&icon);
+            row.append(&text);
+            row.append(&arrow);
+            button.set_child(Some(&row));
+            button.add_css_class("flat");
+            button.add_css_class("kalsit-menu-item");
+            button.set_hexpand(true);
+            (button, label, page)
+        }).collect();
 
-        bookmarks_button.set_hexpand(true);
-        search_menu_button.set_hexpand(true);
+        for (button, _, page_name) in &section_rows {
+            menu_home.append(button);
+            let stack = menu_stack.clone();
+            let page_name = *page_name;
+            button.connect_clicked(move |_| stack.set_visible_child_name(page_name));
+        }
 
-        // Grupo 1: pestañas.
+        let make_detail_page = |title: &str| {
+            let page = gtk::Box::new(gtk::Orientation::Vertical, 4);
+            let header = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            let back = gtk::Button::with_label("‹  Menú");
+            back.add_css_class("flat");
+            back.add_css_class("kalsit-menu-back");
+            let heading = gtk::Label::new(Some(title));
+            heading.add_css_class("kalsit-menu-page-title");
+            heading.set_hexpand(true);
+            heading.set_xalign(0.0);
+            header.append(&back);
+            header.append(&heading);
+            page.append(&header);
+            (page, back)
+        };
+
+        let (tabs_page, tabs_back) = make_detail_page("Pestañas");
         let menu_group_tabs = ui::menu::group();
-        let tabs_heading = gtk::Label::new(Some("Pestañas"));
-        tabs_heading.add_css_class("kalsit-menu-section-title");
-        menu_group_tabs.append(&tabs_heading);
         menu_group_tabs.append(&menu_new_tab);
-        menu_list.append(&menu_group_tabs);
+        tabs_page.append(&menu_group_tabs);
+        menu_stack.add_named(&tabs_page, Some("tabs"));
 
-        // Grupo 2: página actual.
+        let (page_page, page_back) = make_detail_page("Página actual");
         let menu_group_page = ui::menu::group();
-        let page_heading = gtk::Label::new(Some("Página actual"));
-        page_heading.add_css_class("kalsit-menu-section-title");
-        menu_group_page.append(&page_heading);
         let menu_back = ui::menu::action_button("go-previous-symbolic", "Atrás", "Alt+←");
         let menu_forward = ui::menu::action_button("go-next-symbolic", "Adelante", "Alt+→");
         let menu_reload = ui::menu::action_button("view-refresh-symbolic", "Recargar página", "Ctrl+R");
         let menu_stop = ui::menu::action_button("process-stop-symbolic", "Detener carga", "Esc");
-        menu_group_page.append(&menu_back);
-        menu_group_page.append(&menu_forward);
-        menu_group_page.append(&menu_reload);
-        menu_group_page.append(&menu_stop);
-        menu_list.append(&menu_group_page);
+        for button in [&menu_back, &menu_forward, &menu_reload, &menu_stop] {
+            menu_group_page.append(button);
+        }
+        page_page.append(&menu_group_page);
+        menu_stack.add_named(&page_page, Some("page"));
 
-        // Grupo 3: biblioteca.
+        let (library_page, library_back) = make_detail_page("Biblioteca");
         let menu_group_library = ui::menu::group();
-        let library_heading = gtk::Label::new(Some("Biblioteca"));
-        library_heading.add_css_class("kalsit-menu-section-title");
-        menu_group_library.append(&library_heading);
-        menu_group_library.append(&history_button);
-        menu_group_library.append(&downloads_button);
-        menu_group_library.append(&bookmarks_button);
-        menu_list.append(&menu_group_library);
+        flat_row(&history_button, "document-open-recent-symbolic", "Historial", "Ctrl+H");
+        flat_row(&downloads_button, "folder-download-symbolic", "Descargas", "Ctrl+J");
+        for button in [&history_button, &downloads_button, &bookmarks_button] {
+            button.set_hexpand(true);
+            menu_group_library.append(button);
+        }
+        library_page.append(&menu_group_library);
+        menu_stack.add_named(&library_page, Some("library"));
 
-        // Grupo 4: búsqueda.
+        let (search_page, search_back) = make_detail_page("Búsqueda");
         let menu_group_search = ui::menu::group();
-        let search_heading = gtk::Label::new(Some("Búsqueda"));
-        search_heading.add_css_class("kalsit-menu-section-title");
-        menu_group_search.append(&search_heading);
+        search_menu_button.set_hexpand(true);
         menu_group_search.append(&search_menu_button);
-        menu_list.append(&menu_group_search);
+        search_page.append(&menu_group_search);
+        menu_stack.add_named(&search_page, Some("search"));
 
-        // Grupo 5: ventana y herramientas de visualización.
+        let (window_page, window_back) = make_detail_page("Ventana");
         let menu_group_window = ui::menu::group();
-        let window_heading = gtk::Label::new(Some("Ventana"));
-        window_heading.add_css_class("kalsit-menu-section-title");
-        menu_group_window.append(&window_heading);
         let menu_zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         menu_zoom_row.add_css_class("kalsit-zoom-row");
         let menu_zoom_label = gtk::Button::with_label("100%");
@@ -2243,39 +2274,16 @@ fn main() -> gtk::glib::ExitCode {
         menu_zoom_out.set_tooltip_text(Some("Reducir zoom (Ctrl+-)"));
         let menu_zoom_in = gtk::Button::with_label("+");
         menu_zoom_in.set_tooltip_text(Some("Aumentar zoom (Ctrl++)"));
-        let menu_fullscreen = gtk::Button::new();
-        flat_row(&menu_fullscreen, "view-fullscreen-symbolic", "Pantalla completa", "F11");
         for button in [&menu_zoom_out, &menu_zoom_label, &menu_zoom_in] {
             button.add_css_class("kalsit-menu-zoom-button");
         }
         menu_zoom_row.append(&menu_zoom_out);
         menu_zoom_row.append(&menu_zoom_label);
         menu_zoom_row.append(&menu_zoom_in);
+        let menu_fullscreen = gtk::Button::new();
+        flat_row(&menu_fullscreen, "view-fullscreen-symbolic", "Pantalla completa", "F11");
         menu_group_window.append(&menu_zoom_row);
         menu_group_window.append(&menu_fullscreen);
-        menu_list.append(&menu_group_window);
-
-        // Grupo 6: configuración y funciones aún sin backend.
-        let menu_group_settings = ui::menu::group();
-        let settings_heading = gtk::Label::new(Some("Configuración"));
-        settings_heading.add_css_class("kalsit-menu-section-title");
-        menu_group_settings.append(&settings_heading);
-        let menu_find = ui::menu::action_button("edit-find-symbolic", "Buscar en la página", "Ctrl+F");
-        let menu_print = ui::menu::action_button("document-print-symbolic", "Imprimir", "Ctrl+P");
-        menu_group_settings.append(&menu_find);
-        menu_group_settings.append(&menu_print);
-        let menu_toggle_bookmarks =
-            ui::menu::action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra", "Ctrl+Shift+B");
-        menu_group_settings.append(&menu_toggle_bookmarks);
-        for (icon, label) in [
-            ("application-x-addon-symbolic", "Extensiones"),
-            ("dialog-password-symbolic", "Contraseñas"),
-        ] {
-            let item = ui::menu::action_button(icon, label, "");
-            item.set_sensitive(false);
-            item.add_css_class("kalsit-menu-pending");
-            menu_group_settings.append(&item);
-        }
         for (icon, label) in [
             ("window-new-symbolic", "Nueva ventana"),
             ("security-high-symbolic", "Ventana privada"),
@@ -2285,48 +2293,56 @@ fn main() -> gtk::glib::ExitCode {
             item.add_css_class("kalsit-menu-pending");
             menu_group_window.append(&item);
         }
-        let settings_item = ui::menu::action_button("preferences-system-symbolic", "Configuración", "");
-        settings_item.set_sensitive(false);
-        settings_item.add_css_class("kalsit-menu-pending");
-        menu_group_settings.append(&settings_item);
-        menu_list.append(&menu_group_settings);
+        window_page.append(&menu_group_window);
+        menu_stack.add_named(&window_page, Some("window"));
 
-        // El pie forma parte del contenido desplazable para que no reserve
-        // altura fuera del viewport ni oculte el último grupo.
-        menu_list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        let (settings_page, settings_back) = make_detail_page("Configuración");
+        let menu_group_settings = ui::menu::group();
+        let menu_find = ui::menu::action_button("edit-find-symbolic", "Buscar en la página", "Ctrl+F");
+        let menu_print = ui::menu::action_button("document-print-symbolic", "Imprimir", "Ctrl+P");
+        let menu_toggle_bookmarks =
+            ui::menu::action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra", "Ctrl+Shift+B");
+        menu_group_settings.append(&menu_find);
+        menu_group_settings.append(&menu_print);
+        menu_group_settings.append(&menu_toggle_bookmarks);
+        for (icon, label) in [
+            ("preferences-system-symbolic", "Configuración"),
+            ("application-x-addon-symbolic", "Extensiones"),
+            ("dialog-password-symbolic", "Contraseñas"),
+        ] {
+            let item = ui::menu::action_button(icon, label, "");
+            item.set_sensitive(false);
+            item.add_css_class("kalsit-menu-pending");
+            menu_group_settings.append(&item);
+        }
+        settings_page.append(&menu_group_settings);
+        menu_stack.add_named(&settings_page, Some("settings"));
+
+        for back in [&tabs_back, &page_back, &library_back, &search_back, &window_back, &settings_back] {
+            let stack = menu_stack.clone();
+            back.connect_clicked(move |_| stack.set_visible_child_name("home"));
+        }
+
         let menu_footer = gtk::Box::new(gtk::Orientation::Vertical, 2);
         menu_footer.add_css_class("kalsit-menu-footer");
         let menu_about = ui::menu::action_button("help-about-symbolic", "Acerca de Kalsit", "");
         let menu_quit = ui::menu::action_button("application-exit-symbolic", "Salir de Kalsit", "Ctrl+Q");
         menu_footer.append(&menu_about);
         menu_footer.append(&menu_quit);
-        menu_list.append(&menu_footer);
-        menu_content.append(&menu_scroll);
+        menu_home.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        menu_home.append(&menu_footer);
+        menu_stack.add_named(&menu_home, Some("home"));
+        menu_stack.set_visible_child_name("home");
 
-        let menu_filter_targets: Vec<(gtk::Widget, &'static str)> = vec![
-            (menu_new_tab.clone().upcast(), "nueva pestaña nueva tab"),
-            (history_button.clone().upcast(), "historial visitas ctrl h"),
-            (downloads_button.clone().upcast(), "descargas archivos ctrl j"),
-            (bookmarks_button.clone().upcast(), "marcadores favoritos administrar"),
-            (menu_back.clone().upcast(), "atrás volver anterior alt izquierda"),
-            (menu_forward.clone().upcast(), "adelante siguiente alt derecha"),
-            (menu_reload.clone().upcast(), "recargar actualizar ctrl r"),
-            (menu_stop.clone().upcast(), "detener cancelar carga esc"),
-            (menu_toggle_bookmarks.clone().upcast(), "mostrar ocultar barra marcadores ctrl shift b"),
-            (search_menu_button.clone().upcast(), "buscador motor de búsqueda"),
-            (menu_zoom_row.clone().upcast(), "zoom porcentaje ampliar reducir pantalla completa"),
-            (menu_find.clone().upcast(), "buscar en la página encontrar texto ctrl f"),
-            (menu_print.clone().upcast(), "imprimir página ctrl p"),
-        ];
-        let targets_for_filter = menu_filter_targets.clone();
+        let section_rows_for_filter = section_rows.clone();
         menu_search.connect_changed(move |entry| {
             let query = entry.text().trim().to_lowercase();
-            for (widget, keywords) in &targets_for_filter {
-                widget.set_visible(query.is_empty() || keywords.contains(query.as_str())
-                    || keywords.split_whitespace().any(|word| word.starts_with(&query)));
+            for (button, label, _) in &section_rows_for_filter {
+                button.set_visible(query.is_empty() || label.to_lowercase().contains(&query));
             }
         });
 
+        menu_content.append(&menu_stack);
         main_menu.add_css_class("kalsit-main-menu");
         main_menu.set_child(Some(&menu_content));
         menu_button.set_popover(Some(&main_menu));
