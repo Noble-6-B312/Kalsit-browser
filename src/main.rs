@@ -1823,7 +1823,7 @@ fn main() -> gtk::glib::ExitCode {
         let forward = icon_button("go-next-symbolic", "Adelante");
         let reload = icon_button("view-refresh-symbolic", "Recargar");
         let stop = icon_button("process-stop-symbolic", "Detener");
-        let history_button = gtk::MenuButton::new();
+        let history_button = gtk::Button::new();
         let history_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         history_content.append(&gtk::Image::from_icon_name("document-open-recent-symbolic"));
         let history_label = gtk::Label::new(Some("Historial"));
@@ -1832,7 +1832,7 @@ fn main() -> gtk::glib::ExitCode {
         history_content.append(&history_label);
         history_button.set_child(Some(&history_content));
         history_button.add_css_class("kalsit-menu-item");
-        let downloads_button = gtk::MenuButton::new();
+        let downloads_button = gtk::Button::new();
         let downloads_indicator = gtk::Spinner::new();
         downloads_indicator.stop();
         let downloads_label = gtk::Label::new(Some("Descargas"));
@@ -1851,7 +1851,6 @@ fn main() -> gtk::glib::ExitCode {
         downloads_list.set_margin_start(8);
         downloads_list.set_margin_end(8);
         downloads_popover.set_child(Some(&downloads_list));
-        downloads_button.set_popover(Some(&downloads_popover));
         downloads::attach(&session, &downloads_list, &downloads_indicator, &downloads_label, &downloads_popover);
         let history_popover = gtk::Popover::new();
         let history_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
@@ -1860,7 +1859,6 @@ fn main() -> gtk::glib::ExitCode {
         history_list.set_margin_start(8);
         history_list.set_margin_end(8);
         history_popover.set_child(Some(&history_list));
-        history_button.set_popover(Some(&history_popover));
 
         // Build the history menu when it is opened, not on every page commit.
         let history_for_popover = Rc::clone(&history);
@@ -1979,7 +1977,7 @@ fn main() -> gtk::glib::ExitCode {
             );
         }
 
-        let bookmarks_button = gtk::MenuButton::new();
+        let bookmarks_button = gtk::Button::new();
         let bookmarks_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         bookmarks_content.append(&gtk::Image::from_icon_name("starred-symbolic"));
         let bookmarks_label = gtk::Label::new(Some("Marcadores"));
@@ -1997,12 +1995,16 @@ fn main() -> gtk::glib::ExitCode {
         bookmarks_list.set_margin_end(8);
         bookmarks_list.set_width_request(300);
         bookmarks_popover.set_child(Some(&bookmarks_list));
-        bookmarks_button.set_popover(Some(&bookmarks_popover));
 
         let menu_button = gtk::MenuButton::new();
         menu_button.set_child(Some(&gtk::Image::from_icon_name("open-menu-symbolic")));
         menu_button.set_tooltip_text(Some("Menú de Kalsit"));
         menu_button.add_css_class("kalsit-menu-trigger");
+
+        // These popovers share the always-visible menu trigger as their anchor.
+        history_popover.set_parent(&menu_button);
+        downloads_popover.set_parent(&menu_button);
+        bookmarks_popover.set_parent(&menu_button);
 
         let main_menu = gtk::Popover::new();
         let menu_content = gtk::Box::new(gtk::Orientation::Vertical, 5);
@@ -2059,6 +2061,31 @@ fn main() -> gtk::glib::ExitCode {
         main_menu.set_child(Some(&menu_content));
         menu_button.set_popover(Some(&main_menu));
         toolbar.append(&menu_button);
+
+        let menu_for_history_row = main_menu.downgrade();
+        let history_popover_for_row = history_popover.clone();
+        history_button.connect_clicked(move |_| {
+            if let Some(menu) = menu_for_history_row.upgrade() {
+                menu.popdown();
+            }
+            history_popover_for_row.popup();
+        });
+        let menu_for_downloads_row = main_menu.downgrade();
+        let downloads_popover_for_row = downloads_popover.clone();
+        downloads_button.connect_clicked(move |_| {
+            if let Some(menu) = menu_for_downloads_row.upgrade() {
+                menu.popdown();
+            }
+            downloads_popover_for_row.popup();
+        });
+        let menu_for_bookmarks_row = main_menu.downgrade();
+        let bookmarks_popover_for_row = bookmarks_popover.clone();
+        bookmarks_button.connect_clicked(move |_| {
+            if let Some(menu) = menu_for_bookmarks_row.upgrade() {
+                menu.popdown();
+            }
+            bookmarks_popover_for_row.popup();
+        });
 
         let bookmark_bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         bookmark_bar.add_css_class("kalsit-bookmark-bar");
