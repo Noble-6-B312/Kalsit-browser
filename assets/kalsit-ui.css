@@ -264,14 +264,25 @@ button.kalsit-shortcut:hover {
   opacity: 1;
   -gtk-icon-shadow: 0 2px 5px rgba(5, 8, 24, 0.72);
 }
-/* El área central del menú debe desplazarse sin empujar el pie fuera del popover. */
+/* Menú multipágina: el Stack cambia de sección sin una lista desplazable. */
 .kalsit-menu-content {
   min-width: 320px;
 }
-.kalsit-menu-content > scrolledwindow {
-  min-height: 300px;
-  max-height: 450px;
-}
-.kalsit-menu-content scrolledwindow > viewport {
+.kalsit-menu-stack {
+  min-width: 300px;
   background: transparent;
+}
+.kalsit-menu-back {
+  min-height: 34px;
+  padding: 0 8px;
+  color: #c5c9e8;
+}
+.kalsit-menu-page-title {
+  color: #f3f4ff;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 8px;
+}
+.kalsit-menu-search {
+  margin: 2px 4px 8px;
 }
