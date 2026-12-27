@@ -271,21 +271,62 @@ fn icon_action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     button
 }
 
+fn update_download_empty_state(list: &gtk::Box, query: &str) {
+    let mut child = list.first_child();
+    let mut has_visible_rows = false;
+    while let Some(widget) = child {
+        let next = widget.next_sibling();
+        if widget.has_css_class("kalsit-empty-state") {
+            list.remove(&widget);
+        } else if widget.is_visible() {
+            has_visible_rows = true;
+        }
+        child = next;
+    }
+    if !has_visible_rows {
+        let state = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        state.add_css_class("kalsit-empty-state");
+        state.set_halign(gtk::Align::Center);
+        state.set_valign(gtk::Align::Center);
+        state.set_margin_top(28);
+        state.set_margin_bottom(28);
+        let icon = gtk::Image::from_icon_name("folder-download-symbolic");
+        icon.set_pixel_size(30);
+        icon.add_css_class("dim-label");
+        let message = if query.trim().is_empty() {
+            "Tus descargas aparecerán aquí."
+        } else {
+            "No hay descargas que coincidan con esta búsqueda."
+        };
+        let label = gtk::Label::new(Some(message));
+        label.set_wrap(true);
+        label.set_justify(gtk::Justification::Center);
+        label.add_css_class("dim-label");
+        state.append(&icon);
+        state.append(&label);
+        list.append(&state);
+    }
+}
+
 fn apply_download_filter(list: &gtk::Box, query: &str) {
     let query = query.trim().to_lowercase();
     let mut child = list.first_child();
     while let Some(row) = child {
         let next = row.next_sibling();
-        let name = row.widget_name().to_lowercase();
-        row.set_visible(query.is_empty() || name.contains(&query));
+        if !row.has_css_class("kalsit-empty-state") {
+            let name = row.widget_name().to_lowercase();
+            row.set_visible(query.is_empty() || name.contains(&query));
+        }
         child = next;
     }
+    update_download_empty_state(list, &query);
 }
 
 fn append_history_row(
     list: &gtk::Box,
     record: &DownloadRecord,
     history: &Rc<RefCell<Vec<DownloadRecord>>>,
+    filter: &Rc<RefCell<String>>,
 ) {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     row.set_widget_name(&record.filename);
@@ -342,6 +383,7 @@ fn append_history_row(
     let filename_for_remove = record.filename.clone();
     let list_for_remove = list.downgrade();
     let row_for_remove = row.downgrade();
+    let filter_for_remove = Rc::clone(filter);
     remove.connect_clicked(move |_| {
         let mut updated = history_for_remove.borrow().clone();
         updated.retain(|entry| entry.filename != filename_for_remove);
@@ -351,6 +393,7 @@ fn append_history_row(
                 if let (Some(list), Some(row)) =
                     (list_for_remove.upgrade(), row_for_remove.upgrade()) {
                     list.remove(&row);
+                    apply_download_filter(&list, &filter_for_remove.borrow());
                 }
             }
             Err(error) => show_history_error(&error),
@@ -574,8 +617,9 @@ pub fn attach(
     }
     let history = Rc::new(RefCell::new(loaded_history.unwrap_or_default()));
     for record in history.borrow().iter() {
-        append_history_row(&rows, record, &history);
+        append_history_row(&rows, record, &history, &filter);
     }
+    apply_download_filter(&rows, &filter.borrow());
 
     let clear_history = gtk::Button::with_label("Borrar todo");
     clear_history.add_css_class("flat");
@@ -614,6 +658,7 @@ pub fn attach(
                                 }
                                 child = next;
                             }
+                            apply_download_filter(&list, &filter_for_response.borrow());
                         }
                     }
                     Err(error) => show_history_error(&error),
@@ -690,8 +735,7 @@ pub fn attach(
 
         if let Some(list) = weak_list.upgrade() {
             list.append(&row);
-            let query = filter.borrow().to_lowercase();
-            row.set_visible(query.is_empty() || row.widget_name().to_lowercase().contains(&query));
+            apply_download_filter(&list, &filter.borrow());
         }
 
         let failed = Rc::new(Cell::new(false));
@@ -818,8 +862,9 @@ pub fn attach(
                             .and_then(|value| value.to_str())
                             .unwrap_or("Descarga");
                         row.set_widget_name(filename);
-                        let query = filter_for_dialog.borrow().to_lowercase();
-                        row.set_visible(query.is_empty() || filename.to_lowercase().contains(&query));
+                        if let Some(list) = row.parent().and_downcast::<gtk::Box>() {
+                            apply_download_filter(&list, &filter_for_dialog.borrow());
+                        }
                     }
                 },
             );
@@ -954,8 +999,9 @@ pub fn attach(
                         }
                         if let Some(row) = row_for_finish.upgrade() {
                             row.set_widget_name(filename);
-                            let query = filter_for_finish.borrow().to_lowercase();
-                            row.set_visible(query.is_empty() || filename.to_lowercase().contains(&query));
+                            if let Some(list) = list_for_finish.upgrade() {
+                                apply_download_filter(&list, &filter_for_finish.borrow());
+                            }
                         }
                         if recorded_in_history {
                             if let Some(row) = row_for_finish.upgrade() {
@@ -963,6 +1009,7 @@ pub fn attach(
                                 let history_for_remove = Rc::clone(&history_for_finish);
                                 let row_for_remove = row.downgrade();
                                 let list_for_remove = list_for_finish.clone();
+                                let filter_for_remove = Rc::clone(&filter_for_finish);
                                 let filename_for_remove = filename.to_string();
                                 remove.connect_clicked(move |_| {
                                     let mut updated = history_for_remove.borrow().clone();
@@ -974,6 +1021,7 @@ pub fn attach(
                                                 (list_for_remove.upgrade(), row_for_remove.upgrade())
                                             {
                                                 list.remove(&row);
+                                                apply_download_filter(&list, &filter_for_remove.borrow());
                                             }
                                         }
                                         Err(error) => show_history_error(&error),
