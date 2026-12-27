@@ -91,3 +91,12 @@ No añadir cuentas, sincronización, extensiones, gestor de contraseñas ni opci
 5. No tocar `main`; no ejecutar GitHub Actions.
 6. Informar archivos, commit, limitaciones y comandos de prueba.
 7. El usuario valida localmente; incorporar el resultado al registro.
+
+### Actualización — 2026-12-27 (resultado local del usuario y limpieza del warning)
+
+- El usuario ejecutó `cargo check`: terminó correctamente, pero informó el warning `menu_section_label` is never used en `src/main.rs:64`.
+- El usuario ejecutó `cargo test`: **123 pruebas aprobadas, 0 fallidas** (26 de biblioteca y 97 de aplicación).
+- Se eliminó la función auxiliar `menu_section_label`, que tenía cero usos en el archivo revisado. Commit: `d384e37e934580f610b28d4f1fc654c6aee25571`.
+- **Pendiente de verificación:** volver a ejecutar `cargo check` y `cargo test` después de este último cambio para confirmar que no quedan warnings ni regresiones.
+- No hay confirmación de `cargo run` ni de pruebas manuales de GTK/WebKit.
+- Se mantiene `docs/KALSIT-PLAN.md` como documento único de seguimiento para evitar dos hojas de ruta divergentes.
