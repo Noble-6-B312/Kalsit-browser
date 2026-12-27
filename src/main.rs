@@ -11,6 +11,7 @@ mod downloads;
 mod history;
 mod navigation;
 mod settings;
+mod ui;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -1191,23 +1192,33 @@ fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, lab
     let content = gtk::Box::new(gtk::Orientation::Vertical, 5);
     content.set_halign(gtk::Align::Center);
     content.set_valign(gtk::Align::Center);
+
+    let tile = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    tile.set_size_request(48, 48);
+    tile.set_halign(gtk::Align::Center);
+    tile.set_valign(gtk::Align::Center);
+    tile.add_css_class("kalsit-shortcut-icon-tile");
+
     let icon = match icon_name {
         "youtube" | "discord" | "github" | "steam" | "web-browser-symbolic" => {
-            kalsit_asset_image(if icon_name == "web-browser-symbolic" { "web" } else { icon_name }, 30)
+            kalsit_asset_image(if icon_name == "web-browser-symbolic" { "web" } else { icon_name }, 32)
         },
         _ => {
             let image = gtk::Image::from_icon_name(icon_name);
-            image.set_pixel_size(26);
+            image.set_pixel_size(32);
             image
         }
     };
+    tile.append(&icon);
     let title = gtk::Label::new(Some(label));
+    title.add_css_class("kalsit-shortcut-label");
     title.set_ellipsize(gtk::pango::EllipsizeMode::End);
     title.set_max_width_chars(16);
-    content.append(&icon);
+    content.append(&tile);
     content.append(&title);
     shortcut.set_child(Some(&content));
     shortcut.add_css_class("kalsit-shortcut");
+
     let tabs_ref = Rc::downgrade(tabs);
     let uri = uri.to_string();
     shortcut.connect_clicked(move |_| {
@@ -1220,74 +1231,6 @@ fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, lab
     });
     shortcuts.append(&shortcut);
     shortcut
-}
-
-fn append_removable_start_shortcut(
-    shortcuts: &gtk::FlowBox,
-    tabs: &Tabs,
-    tab_id: u32,
-    title: &str,
-    uri: &str,
-    store: &Rc<RefCell<bookmarks::BookmarkStore>>,
-    status: &gtk::glib::WeakRef<gtk::Label>,
-) {
-    let button = append_start_shortcut(
-        shortcuts, tabs, tab_id, title, "web-browser-symbolic", uri,
-    );
-    let gesture = gtk::GestureClick::new();
-    gesture.set_button(gtk::gdk::BUTTON_SECONDARY);
-    let button_ref = button.downgrade();
-    let flow_ref = shortcuts.downgrade();
-    let store_for_remove = Rc::clone(store);
-    let status_for_remove = status.clone();
-    let url = uri.to_string();
-    gesture.connect_pressed(move |gesture, _, _, _| {
-        gesture.set_state(gtk::EventSequenceState::Claimed);
-        let parent = button_ref.upgrade()
-            .and_then(|button| button.root())
-            .and_then(|root| root.downcast::<gtk::Window>().ok());
-        let store_for_confirm = Rc::clone(&store_for_remove);
-        let button_for_confirm = button_ref.clone();
-        let flow_for_confirm = flow_ref.clone();
-        let status_for_confirm = status_for_remove.clone();
-        let url_for_confirm = url.clone();
-        choose_alert(
-            parent.as_ref(),
-            "¿Quitar este acceso?",
-            "El acceso se quitará de la página de inicio. No se borrarán datos del sitio.",
-            &["Cancelar", "Quitar"],
-            0,
-            move |response| {
-                if response != Ok(1) {
-                    return;
-                }
-                let result = store_for_confirm.borrow_mut().remove(&url_for_confirm);
-                match result {
-                    Ok(true) => {
-                        if let (Some(button), Some(flow)) =
-                            (button_for_confirm.upgrade(), flow_for_confirm.upgrade())
-                        {
-                            if let Some(child) = button.parent()
-                                .and_downcast::<gtk::FlowBoxChild>() {
-                                flow.remove(&child);
-                            }
-                        }
-                    }
-                    Ok(false) => {
-                        if let Some(status) = status_for_confirm.upgrade() {
-                            status.set_text("El acceso ya no existe.");
-                        }
-                    }
-                    Err(error) => {
-                        if let Some(status) = status_for_confirm.upgrade() {
-                            status.set_text(&format!("No se pudo quitar el acceso: {error}"));
-                        }
-                    }
-                }
-            },
-        );
-    });
-    button.add_controller(gesture);
 }
 
 fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settings::BrowserSettings>>, session: &webkit6::NetworkSession,
@@ -1479,318 +1422,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     search.set_valign(gtk::Align::Center);
     search.set_hexpand(true);
     if let Some(address) = controls.address.upgrade() {
-        let address_ref = address.downgrade();
-        search.connect_activate(move |entry| {
-            if let Some(address) = address_ref.upgrade() {
-                address.set_text(entry.text().as_str());
-                address.emit_by_name::<()>("activate", &[]);
-            }
-        });
-    }
-    let search_row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    search_row.add_css_class("kalsit-search-pill");
-    search_row.set_halign(gtk::Align::Fill);
-    search_row.set_hexpand(true);
-    search_row.set_height_request(60);
-    search_row.append(&search);
-    let start_search_button = gtk::MenuButton::new();
-    start_search_button.set_valign(gtk::Align::Center);
-    let provider_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    provider_content.set_valign(gtk::Align::Center);
-    provider_content.append(&search_provider_icon(&settings.borrow().search_provider.id));
-    provider_content.append(&gtk::Label::new(Some(&settings.borrow().search_provider.name)));
-    provider_content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
-    start_search_button.set_child(Some(&provider_content));
-    register_search_provider_button(&start_search_button);
-    start_search_button.set_tooltip_text(Some("Cambiar buscador"));
-    start_search_button.add_css_class("kalsit-toolbar-menu");
-    let start_search_popover = gtk::Popover::new();
-    let start_search_options = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    start_search_options.set_margin_top(8);
-    start_search_options.set_margin_bottom(8);
-    start_search_options.set_margin_start(8);
-    start_search_options.set_margin_end(8);
-    start_search_popover.set_child(Some(&start_search_options));
-    start_search_button.set_popover(Some(&start_search_popover));
-    if let Some(status) = controls.status.upgrade() {
-        let providers = navigation::SearchProvider::built_in_providers();
-        for provider in providers.iter().cloned() {
-            add_search_provider_option(provider, &start_search_options, settings, &status);
-        }
-        if !providers.iter().any(|provider| provider.id == settings.borrow().search_provider.id) {
-            add_search_provider_option(settings.borrow().search_provider.clone(), &start_search_options, settings, &status);
-        }
-    }
-    search_row.append(&start_search_button);
-    let shortcuts = gtk::FlowBox::new();
-    shortcuts.set_halign(gtk::Align::Fill);
-    shortcuts.set_hexpand(true);
-    shortcuts.set_selection_mode(gtk::SelectionMode::None);
-    shortcuts.set_max_children_per_line(5);
-    shortcuts.set_min_children_per_line(1);
-    shortcuts.set_homogeneous(true);
-    shortcuts.set_row_spacing(10);
-    shortcuts.set_column_spacing(10);
-    for (label, icon_name, uri) in [
-        ("YouTube", "youtube", "https://www.youtube.com/"),
-        ("Discord", "discord", "https://discord.com/app"),
-        ("GitHub", "github", "https://github.com/"),
-        ("Steam", "steam", "https://store.steampowered.com/"),
-    ] {
-        append_start_shortcut(&shortcuts, tabs, id, label, icon_name, uri);
-    }
-    let start_shortcuts_store = START_SHORTCUTS.with(|cell| {
-        cell.get_or_init(|| match profile::start_shortcuts_path().and_then(bookmarks::BookmarkStore::load_from_path) {
-            Ok(store) => Some(Rc::new(RefCell::new(store))),
-            Err(error) => { eprintln!("No se pudieron cargar los accesos personalizados: {error}"); None }
-        })
-        .clone()
-    });
-    if let Some(store) = &start_shortcuts_store {
-        for entry in store.borrow().entries().to_vec() {
-            append_removable_start_shortcut(
-                &shortcuts, tabs, id, &entry.title, &entry.url, store, &controls.status,
-            );
-        }
-    }
-    let add_shortcut = gtk::Button::new();
-    let add_content = gtk::Box::new(gtk::Orientation::Vertical, 5);
-    add_content.set_halign(gtk::Align::Center);
-    add_content.set_valign(gtk::Align::Center);
-    let add_icon = gtk::Image::from_icon_name("list-add-symbolic");
-    add_icon.set_pixel_size(30);
-    add_content.append(&add_icon);
-    add_content.append(&gtk::Label::new(Some("Agregar")));
-    add_shortcut.set_child(Some(&add_content));
-    add_shortcut.add_css_class("kalsit-shortcut");
-    let shortcuts_weak = shortcuts.downgrade();
-    let store_for_add = start_shortcuts_store.clone();
-    let status_for_add = controls.status.clone();
-    let tabs_weak = Rc::downgrade(tabs);
-    add_shortcut.connect_clicked(move |add_button| {
-        let add_button = add_button.clone();
-        let Some(shortcuts) = shortcuts_weak.upgrade() else { return };
-        let Some(parent) = shortcuts.root().and_then(|root| root.downcast::<gtk::Window>().ok()) else { return };
-        let dialog = gtk::Window::new();
-        dialog.set_title(Some("Agregar acceso"));
-        dialog.set_transient_for(Some(&parent));
-        dialog.set_modal(true);
-        dialog.set_default_width(360);
-        dialog.set_resizable(false);
-        let form = gtk::Box::new(gtk::Orientation::Vertical, 10);
-        form.set_margin_top(18); form.set_margin_bottom(18);
-        form.set_margin_start(18); form.set_margin_end(18);
-        let name_entry = gtk::Entry::new();
-        name_entry.set_placeholder_text(Some("Nombre del acceso"));
-        let url_entry = gtk::Entry::new();
-        url_entry.set_placeholder_text(Some("https://ejemplo.com"));
-        url_entry.set_input_purpose(gtk::InputPurpose::Url);
-        form.append(&name_entry); form.append(&url_entry);
-        let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        actions.set_halign(gtk::Align::End);
-        let cancel = gtk::Button::with_label("Cancelar");
-        let save = gtk::Button::with_label("Guardar");
-        save.add_css_class("suggested-action");
-        actions.append(&cancel); actions.append(&save); form.append(&actions);
-        dialog.set_child(Some(&form));
-        let dialog_cancel = dialog.downgrade();
-        cancel.connect_clicked(move |_| { if let Some(d) = dialog_cancel.upgrade() { d.close(); } });
-        let dialog_save = dialog.downgrade();
-        let store_save = store_for_add.clone();
-        let status_save = status_for_add.clone();
-        let shortcuts_save = shortcuts.downgrade();
-        let tabs_save = tabs_weak.clone();
-        let name_save = name_entry.clone();
-        let url_save = url_entry.clone();
-        let add_save = add_button.clone();
-        save.connect_clicked(move |_| {
-            let Some(store) = &store_save else {
-                if let Some(status) = status_save.upgrade() { status.set_text("No se pudo abrir el almacenamiento de accesos personalizados."); }
-                return;
-            };
-            let title = name_save.text().to_string();
-            let url = url_save.text().to_string();
-            if let Err(error) = store.borrow_mut().add(&title, &url) {
-                if let Some(status) = status_save.upgrade() { status.set_text(&format!("No se pudo guardar el acceso: {error}")); }
-                return;
-            }
-            if let (Some(flow), Some(tabs)) = (shortcuts_save.upgrade(), tabs_save.upgrade()) {
-                append_removable_start_shortcut(
-                    &flow, &tabs, id, title.trim(), &url, store, &status_save,
-                );
-                if let Some(child) = add_save.parent().and_downcast::<gtk::FlowBoxChild>() {
-                    child.set_child(None::<&gtk::Widget>);
-                    flow.remove(&child);
-                    flow.append(&add_save);
-                }
-            }
-            if let Some(d) = dialog_save.upgrade() { d.close(); }
-        });
-        dialog.present();
-    });
-    shortcuts.append(&add_shortcut);
-
-    let eyebrow = gtk::Label::new(Some("Navega. Descubre. Explora."));
-    eyebrow.add_css_class("kalsit-start-eyebrow");
-    eyebrow.set_xalign(0.0);
-    titles.append(&eyebrow);
-    let heading_clamp = adw::Clamp::new();
-    heading_clamp.set_maximum_size(840);
-    heading_clamp.set_tightening_threshold(840);
-    heading_clamp.set_hexpand(true);
-    heading_clamp.set_child(Some(&heading_row));
-    start_content.append(&heading_clamp);
-    let search_clamp = adw::Clamp::new();
-    search_clamp.set_maximum_size(840);
-    search_clamp.set_tightening_threshold(840);
-    search_clamp.set_hexpand(true);
-    search_clamp.set_child(Some(&search_row));
-    start_content.append(&search_clamp);
-    let shortcuts_clamp = adw::Clamp::new();
-    shortcuts_clamp.set_maximum_size(840);
-    shortcuts_clamp.set_tightening_threshold(840);
-    shortcuts_clamp.set_hexpand(true);
-    shortcuts_clamp.set_child(Some(&shortcuts));
-    start_content.append(&shortcuts_clamp);
-
-    let features = gtk::FlowBox::new();
-    features.set_selection_mode(gtk::SelectionMode::None);
-    features.set_max_children_per_line(3);
-    features.set_column_spacing(28);
-    features.set_homogeneous(true);
-    features.set_halign(gtk::Align::Fill);
-    features.set_hexpand(true);
-    features.add_css_class("kalsit-features");
-    for (icon_name, title, detail) in [
-        ("security-high-symbolic", "Navegación segura", "Tu privacidad, primero."),
-        ("zap", "Rápido y ligero", "Para una mejor experiencia."),
-        ("puzzle", "Personalizable", "A tu manera."),
-    ] {
-        let item = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        let icon = if icon_name == "puzzle" || icon_name == "zap" {
-            kalsit_asset_image(icon_name, 30)
-        } else {
-            let image = gtk::Image::from_icon_name(icon_name);
-            image.set_pixel_size(30);
-            image
-        };
-        let text = gtk::Label::new(None);
-        text.set_markup(&format!("<b>{title}</b>\n<small>{detail}</small>"));
-        text.set_xalign(0.0);
-        item.append(&icon);
-        item.append(&text);
-        features.insert(&item, -1);
-    }
-    let features_clamp = adw::Clamp::new();
-    features_clamp.set_maximum_size(840);
-    features_clamp.set_tightening_threshold(840);
-    features_clamp.set_hexpand(true);
-    features_clamp.set_child(Some(&features));
-    start_content.append(&features_clamp);
-
-    let background_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    background_row.set_halign(gtk::Align::End);
-    background_row.set_valign(gtk::Align::End);
-    background_row.set_margin_end(16);
-    background_row.set_margin_bottom(14);
-    let background_label = gtk::Label::new(Some("Paisaje"));
-    background_label.add_css_class("kalsit-background-label");
-    let background_picker = gtk::DropDown::from_strings(&[
-        "Castillo lunar", "Aurora", "Atardecer", "Bosque", "Océano", "Noche",
-    ]);
-    background_picker.set_selected(background_index(settings.borrow().start_background.as_str()));
-    background_picker.set_tooltip_text(Some("Cambiar el paisaje de la página de inicio"));
-    background_picker.add_css_class("kalsit-background-picker");
-    let start_for_background = start.downgrade();
-    let picture_for_background = background_picture.downgrade();
-    let settings_for_background = Rc::clone(settings);
-    let status_for_background = controls.status.clone();
-    background_picker.connect_selected_notify(move |picker| {
-        let Some(background) = background_id(picker.selected()) else { return };
-        let previous = settings_for_background.borrow().start_background.clone();
-        if previous == background { return; }
-        settings_for_background.borrow_mut().start_background = background.to_string();
-        let save_result = { settings_for_background.borrow().save() };
-        if let Err(error) = save_result {
-            settings_for_background.borrow_mut().start_background = previous.clone();
-            picker.set_selected(background_index(previous.as_str()));
-            if let Some(status) = status_for_background.upgrade() {
-                status.set_text(&format!("No se pudo guardar el fondo: {error}"));
-            }
-            return;
-        }
-        if let (Some(start), Some(picture)) = (start_for_background.upgrade(), picture_for_background.upgrade()) {
-            set_start_background(&start, &picture, background);
-        }
-    });
-    background_row.append(&background_label);
-    background_row.append(&background_picker);
-    let start_scroll = gtk::ScrolledWindow::new();
-    start_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-    start_scroll.set_vexpand(true);
-    start_scroll.set_child(Some(&start_content));
-    start.add_overlay(&start_scroll);
-    start.add_overlay(&background_row);
-    stack.add_named(&start, Some("start"));
-    stack.add_named(&web_view, Some("web"));
-    stack.set_visible_child_name("start");
-
-    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    page.set_hexpand(true);
-    page.set_vexpand(true);
-    page.append(&stack);
-    let tab_page = tab_view.append(&page);
-    tab_page.set_title(START_TITLE);
-    tabs.borrow_mut().insert(id, TabRecord {
-        page: page.clone(), tab_page: tab_page.clone(), stack: stack.clone(),
-        web_view: web_view.clone(), load_failure: None, process_failure: None,
-        _session: session.clone(),
-    });
-    if defer_presentation {
-        page.set_visible(false);
-    } else {
-        tab_view.set_selected_page(&tab_page);
-        active_id.set(id);
-    }
-
-    let tab_page_ref = tab_page.downgrade();
-    let capture_view_ref = web_view.downgrade();
-    let refresh_capture: Rc<dyn Fn()> = Rc::new(move || {
-        if let (Some(view), Some(tab_page)) =
-            (capture_view_ref.upgrade(), tab_page_ref.upgrade()) {
-            refresh_capture_indicator(&view, &tab_page);
-        }
-    });
-    let refresh = Rc::clone(&refresh_capture);
-    web_view.connect_notify_local(Some("camera-capture-state"), move |_, _| refresh());
-    let refresh = Rc::clone(&refresh_capture);
-    web_view.connect_notify_local(Some("microphone-capture-state"), move |_, _| refresh());
-    let refresh = Rc::clone(&refresh_capture);
-    web_view.connect_notify_local(Some("display-capture-state"), move |_, _| refresh());
-    refresh_capture();
-    
-    let weak_tabs = Rc::downgrade(tabs);
-    let active = Rc::clone(active_id);
-    let controls_for_load = controls.clone();
-    let stack_for_load = stack.downgrade();
-    let history_for_load = history.cloned();
-    let history_list_ref = history_list.downgrade();
-    let tabs_for_history = Rc::downgrade(tabs);
-    let active_for_history = Rc::clone(active_id);
-    web_view.connect_load_changed(move |view, event| {
-        if event == LoadEvent::Started || event == LoadEvent::Finished {
-            if let Some(tabs) = weak_tabs.upgrade() {
-                if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
-                    tab.tab_page.set_loading(event == LoadEvent::Started);
-                    if event == LoadEvent::Started {
-                        tab.load_failure = None;
-                        tab.process_failure = None;
-                    }
-                }
-            }
-        }
-        if event == LoadEvent::Started {
-            if let Some(stack) = stack_for_load.upgrade() { stack.set_visible_child_name("web"); }
+        let add    ui::new_tab::build(&stack, tabs, id, settings, controls, &web_view);for_load.upgrade() { stack.set_visible_child_name("web"); }
         }
         if event == LoadEvent::Committed {
             if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
@@ -3391,6 +3023,13 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
             &gtk::prelude::WidgetExt::display(&window),
             &style,
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+        let start_page_style = gtk::CssProvider::new();
+        start_page_style.load_from_data(include_str!("../assets/kalsit-ui.css"));
+        gtk::style_context_add_provider_for_display(
+            &gtk::prelude::WidgetExt::display(&window),
+            &start_page_style,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
         );
 
         // Browser-standard shortcuts: keep them on the window so they work
