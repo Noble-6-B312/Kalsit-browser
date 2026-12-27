@@ -2411,16 +2411,13 @@ fn main() -> gtk::glib::ExitCode {
                 0,
                 move |response| {
                     if response != Ok(1) { return; }
-                    let urls = store_for_confirm.borrow().as_ref()
-                        .map(|store| store.entries().iter().map(|entry| entry.url.clone()).collect::<Vec<_>>())
-                        .unwrap_or_default();
-                    if let Some(store) = store_for_confirm.borrow_mut().as_mut() {
-                        for url in urls {
-                            if let Err(error) = store.remove(&url) {
-                                show_alert(None, "No se pudieron borrar todos los marcadores", &error);
-                                break;
-                            }
-                        }
+                    let clear_result = match store_for_confirm.borrow_mut().as_mut() {
+                        Some(store) => store.clear(),
+                        None => Err("No se pudo cargar el almacén de marcadores.".to_string()),
+                    };
+                    if let Err(error) = clear_result {
+                        show_alert(None, "No se pudieron borrar los marcadores", &error);
+                        return;
                     }
                     if let Some(list) = list_for_confirm.upgrade() {
                         refresh_bookmark_manager(
