@@ -484,8 +484,7 @@ thread_local! {
 
 /// Icono del sitio si ya se visitó; mientras tanto, un icono genérico.
 fn bookmark_icon(url: &str) -> gtk::Image {
-    let icon = gtk::Image::from_icon_name("web-browser-symbolic");
-    icon.set_pixel_size(16);
+    let icon = kalsit_asset_image("web", 16);
     let database = FAVICONS.with(|stored| stored.borrow().clone());
     if let Some(database) = database {
         load_favicon(&database, url, &icon);
@@ -948,6 +947,7 @@ fn kalsit_asset_image(name: &str, size: i32) -> gtk::Image {
         "customize" => include_bytes!("../assets/icons/customize.svg"),
         "zap" => include_bytes!("../assets/icons/zap.svg"),
         "puzzle" => include_bytes!("../assets/icons/puzzle.svg"),
+        "web" => include_bytes!("../assets/icons/web.svg"),
         _ => include_bytes!("../assets/icons/web.svg"),
     };
     let image = match gtk::gdk_pixbuf::Pixbuf::from_read(std::io::Cursor::new(svg)) {
@@ -1200,7 +1200,9 @@ fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, lab
     content.set_halign(gtk::Align::Center);
     content.set_valign(gtk::Align::Center);
     let icon = match icon_name {
-        "youtube" | "discord" | "github" | "steam" => kalsit_asset_image(icon_name, 30),
+        "youtube" | "discord" | "github" | "steam" | "web-browser-symbolic" => {
+            kalsit_asset_image(if icon_name == "web-browser-symbolic" { "web" } else { icon_name }, 30)
+        },
         _ => {
             let image = gtk::Image::from_icon_name(icon_name);
             image.set_pixel_size(26);
