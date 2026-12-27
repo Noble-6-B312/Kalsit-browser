@@ -2527,6 +2527,18 @@ fn main() -> gtk::glib::ExitCode {
         bookmarks_button.set_hexpand(true);
         search_menu_button.set_hexpand(true);
         menu_list.append(&bookmarks_button);
+
+        // Navegación: estas acciones reutilizan el WebView activo.
+        let menu_back = menu_action_button("go-previous-symbolic", "Atrás", "Alt+←");
+        let menu_forward = menu_action_button("go-next-symbolic", "Adelante", "Alt+→");
+        let menu_reload = menu_action_button("view-refresh-symbolic", "Recargar", "Ctrl+R");
+        let menu_stop = menu_action_button("process-stop-symbolic", "Detener", "Esc");
+        menu_list.append(&menu_back);
+        menu_list.append(&menu_forward);
+        menu_list.append(&menu_reload);
+        menu_list.append(&menu_stop);
+        menu_list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+
         let menu_toggle_bookmarks =
             menu_action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra", "Ctrl+Shift+B");
         menu_list.append(&menu_toggle_bookmarks);
@@ -2573,7 +2585,11 @@ fn main() -> gtk::glib::ExitCode {
             (menu_new_tab.clone().upcast(), "nueva pestaña nueva tab"),
             (history_button.clone().upcast(), "historial visitas ctrl h"),
             (downloads_button.clone().upcast(), "descargas archivos ctrl j"),
-            (bookmarks_button.clone().upcast(), "marcadores favoritos"),
+            (bookmarks_button.clone().upcast(), "marcadores favoritos administrar"),
+            (menu_back.clone().upcast(), "atrás volver anterior alt izquierda"),
+            (menu_forward.clone().upcast(), "adelante siguiente alt derecha"),
+            (menu_reload.clone().upcast(), "recargar actualizar ctrl r"),
+            (menu_stop.clone().upcast(), "detener cancelar carga esc"),
             (menu_toggle_bookmarks.clone().upcast(), "mostrar ocultar barra marcadores ctrl shift b"),
             (search_menu_button.clone().upcast(), "buscador motor de búsqueda"),
             (menu_zoom_row.clone().upcast(), "zoom porcentaje ampliar reducir pantalla completa"),
@@ -2899,6 +2915,43 @@ fn main() -> gtk::glib::ExitCode {
             menu_popover_for_new_tab.popdown();
         });
 
+        let tabs_for_menu_navigation = Rc::clone(&tabs);
+        let active_for_menu_navigation = Rc::clone(&active_id);
+        menu_back.connect_clicked({
+            let tabs = Rc::clone(&tabs_for_menu_navigation);
+            let active = Rc::clone(&active_for_menu_navigation);
+            move |_| {
+                if let Some(view) = active_view(&tabs, &active) {
+                    if view.can_go_back() { view.go_back(); }
+                }
+            }
+        });
+        menu_forward.connect_clicked({
+            let tabs = Rc::clone(&tabs_for_menu_navigation);
+            let active = Rc::clone(&active_for_menu_navigation);
+            move |_| {
+                if let Some(view) = active_view(&tabs, &active) {
+                    if view.can_go_forward() { view.go_forward(); }
+                }
+            }
+        });
+        menu_reload.connect_clicked({
+            let tabs = Rc::clone(&tabs_for_menu_navigation);
+            let active = Rc::clone(&active_for_menu_navigation);
+            move |_| {
+                if let Some(view) = active_view(&tabs, &active) { view.reload(); }
+            }
+        });
+        menu_stop.connect_clicked({
+            let tabs = Rc::clone(&tabs_for_menu_navigation);
+            let active = Rc::clone(&active_for_menu_navigation);
+            move |_| {
+                if let Some(view) = active_view(&tabs, &active) {
+                    if view.is_loading() { view.stop_loading(); }
+                }
+            }
+        });
+
         let tabs_for_zoom = Rc::clone(&tabs);
         let active_for_zoom = Rc::clone(&active_id);
         let zoom_label_for_out = menu_zoom_label.clone();
@@ -2938,11 +2991,24 @@ fn main() -> gtk::glib::ExitCode {
             menu_for_fullscreen.popdown();
         });
         let zoom_label_for_show = menu_zoom_label.clone();
+        let menu_back_for_show = menu_back.clone();
+        let menu_forward_for_show = menu_forward.clone();
+        let menu_reload_for_show = menu_reload.clone();
+        let menu_stop_for_show = menu_stop.clone();
         let tabs_for_menu_show = Rc::clone(&tabs);
         let active_for_menu_show = Rc::clone(&active_id);
         main_menu.connect_show(move |_| {
             if let Some(view) = active_view(&tabs_for_menu_show, &active_for_menu_show) {
                 zoom_label_for_show.set_label(&format!("{:.0}%", view.zoom_level() * 100.0));
+                menu_back_for_show.set_sensitive(view.can_go_back());
+                menu_forward_for_show.set_sensitive(view.can_go_forward());
+                menu_reload_for_show.set_sensitive(view.uri().is_some());
+                menu_stop_for_show.set_sensitive(view.is_loading());
+            } else {
+                menu_back_for_show.set_sensitive(false);
+                menu_forward_for_show.set_sensitive(false);
+                menu_reload_for_show.set_sensitive(false);
+                menu_stop_for_show.set_sensitive(false);
             }
         });
 
