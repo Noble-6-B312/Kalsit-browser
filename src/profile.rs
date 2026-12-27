@@ -119,6 +119,13 @@ pub fn bookmarks_path() -> Result<std::path::PathBuf, String> {
 }
 
 /// Return the separate persistent store used by custom start-page shortcuts.
+/// Private persistent history document in the application profile.
+pub fn history_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir().join("rhovian-browser");
+    prepare_directory(&directory)?;
+    Ok(directory.join("history.json"))
+}
+
 pub fn start_shortcuts_path() -> Result<std::path::PathBuf, String> {
     let directory = glib::user_data_dir().join("rhovian-browser");
     prepare_directory(&directory)?;
