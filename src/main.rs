@@ -1936,7 +1936,7 @@ fn main() -> gtk::glib::ExitCode {
 
         let search_menu_button = gtk::MenuButton::new();
         let search_provider_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        search_provider_content.append(&gtk::Image::from_icon_name("system-search-symbolic"));
+        search_provider_content.append(&search_provider_icon(&settings.borrow().search_provider.id));
         search_provider_content.append(&gtk::Label::new(Some(&settings.borrow().search_provider.name)));
         search_menu_button.set_child(Some(&search_provider_content));
         register_search_provider_button(&search_menu_button);
