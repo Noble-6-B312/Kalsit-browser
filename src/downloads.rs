@@ -762,6 +762,7 @@ pub fn attach(
         let name_for_destination = name.downgrade();
         let row_for_destination = row.downgrade();
         let filter_for_destination = Rc::clone(&filter);
+        let cancelled_for_destination = Rc::clone(&cancelled_by_user);
         download.connect_decide_destination(move |download, suggested| {
             let dialog = gtk::FileDialog::new();
             dialog.set_title("Guardar descarga");
@@ -780,7 +781,7 @@ pub fn attach(
             let selected_for_dialog = Rc::clone(&selected_for_destination);
             let reservations_for_dialog = Rc::clone(&reservations_for_destination);
             let failed_for_dialog = Rc::clone(&failed_for_destination);
-            let cancelled_for_dialog = Rc::clone(&cancelled_by_user);
+            let cancelled_for_dialog = Rc::clone(&cancelled_for_destination);
             let name_for_dialog = name_for_destination.clone();
             let row_for_dialog = row_for_destination.clone();
             let filter_for_dialog = Rc::clone(&filter_for_destination);
@@ -1091,7 +1092,7 @@ pub fn attach(
                 let destination = download.destination().and_then(|value| {
                     let path = PathBuf::from(value.as_str());
                     path.file_name().and_then(|name| name.to_str()).map(|name| {
-                        (name.to_string(), path)
+                        (name.to_string(), path.clone())
                     })
                 });
                 if let Some((filename, path)) = destination {
