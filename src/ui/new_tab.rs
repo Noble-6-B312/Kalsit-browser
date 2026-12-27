@@ -111,14 +111,16 @@ pub(crate) fn build(
             add_search_provider_option(settings.borrow().search_provider.clone(), &start_search_options, settings, &status);
         }
     }
-    search_row.append(&start_search_button);
     search_row.append(&search);
+    start_search_button.set_halign(gtk::Align::End);
+    start_search_button.set_valign(gtk::Align::Center);
+    search_row.append(&start_search_button);
     let shortcuts = gtk::FlowBox::new();
     shortcuts.set_halign(gtk::Align::Fill);
     shortcuts.set_hexpand(true);
     shortcuts.set_selection_mode(gtk::SelectionMode::None);
     shortcuts.add_css_class("kalsit-shortcuts-grid");
-    shortcuts.set_max_children_per_line(5);
+    shortcuts.set_max_children_per_line(6);
     shortcuts.set_min_children_per_line(1);
     shortcuts.set_homogeneous(true);
     shortcuts.set_margin_bottom(56);
@@ -244,8 +246,8 @@ pub(crate) fn build(
     search_clamp.set_child(Some(&search_row));
     start_content.append(&search_clamp);
     let shortcuts_clamp = adw::Clamp::new();
-    shortcuts_clamp.set_maximum_size(720);
-    shortcuts_clamp.set_tightening_threshold(720);
+    shortcuts_clamp.set_maximum_size(900);
+    shortcuts_clamp.set_tightening_threshold(900);
     shortcuts_clamp.set_hexpand(true);
     shortcuts_clamp.set_child(Some(&shortcuts));
     start_content.append(&shortcuts_clamp);
