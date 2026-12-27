@@ -23,6 +23,7 @@ use rhovian_browser::permission_store::PermissionManager;
 use rhovian_browser::profile;
 use adw::prelude::*;
 use webkit6::{gtk, prelude::*};
+use gtk::gio::prelude::*;
 use webkit6::LoadEvent;
 
 const APP_ID: &str = "dev.rhovian.Browser";
@@ -1334,6 +1335,102 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         true
     });
     attach_navigation_policy(&web_view);
+
+    // Add the missing browser-level "open in new tab" action while preserving
+    // WebKit's native context menu and its editing/media actions.
+    let context_target_uri = Rc::new(RefCell::new(None::<String>));
+    let open_context_target = gtk::gio::SimpleAction::new("open-context-target-in-new-tab", None);
+    let action_group = gtk::gio::SimpleActionGroup::new();
+    action_group.add_action(&open_context_target);
+    web_view.insert_action_group("kalsit", Some(&action_group));
+
+    let weak_tab_view_for_context = tab_view.downgrade();
+    let weak_tabs_for_context = Rc::downgrade(tabs);
+    let source_view_for_context = web_view.downgrade();
+    let settings_for_context = Rc::clone(settings);
+    let session_for_context = session.clone();
+    let web_context_for_context = web_context.clone();
+    let permission_manager_for_context = Rc::clone(permission_manager);
+    let active_for_context = Rc::clone(active_id);
+    let next_for_context = Rc::clone(next_id);
+    let controls_for_context = controls.clone();
+    let history_for_context = history.cloned();
+    let history_list_for_context = history_list.downgrade();
+    let target_for_action = Rc::clone(&context_target_uri);
+
+    open_context_target.connect_activate(move |_, _| {
+        let Some(uri) = target_for_action.borrow_mut().take() else {
+            return;
+        };
+        let (Some(tab_view), Some(tabs), Some(source_view), Some(history_list)) = (
+            weak_tab_view_for_context.upgrade(),
+            weak_tabs_for_context.upgrade(),
+            source_view_for_context.upgrade(),
+            history_list_for_context.upgrade(),
+        ) else {
+            return;
+        };
+
+        let (new_view, _) = append_tab(
+            &tab_view,
+            &tabs,
+            &settings_for_context,
+            &session_for_context,
+            &web_context_for_context,
+            &permission_manager_for_context,
+            &active_for_context,
+            &next_for_context,
+            &controls_for_context,
+            history_for_context.as_ref(),
+            &history_list,
+            Some(&source_view),
+            false,
+        );
+        new_view.load_uri(&uri);
+    });
+
+    let target_for_menu = Rc::clone(&context_target_uri);
+    let action_for_menu = open_context_target.clone();
+    web_view.connect_context_menu(move |_view, menu, hit_test| {
+        let is_link = hit_test.context_is_link();
+        let raw_target = if is_link {
+            hit_test.link_uri()
+        } else if hit_test.context_is_image() {
+            hit_test.image_uri()
+        } else {
+            None
+        };
+        let Some(raw_target) = raw_target else {
+            *target_for_menu.borrow_mut() = None;
+            return false;
+        };
+        let Ok(parsed) = url::Url::parse(raw_target.as_str()) else {
+            *target_for_menu.borrow_mut() = None;
+            return false;
+        };
+        if !matches!(parsed.scheme(), "http" | "https")
+            || !parsed.username().is_empty()
+            || parsed.password().is_some()
+        {
+            *target_for_menu.borrow_mut() = None;
+            return false;
+        }
+
+        *target_for_menu.borrow_mut() = Some(parsed.to_string());
+        let label = if is_link {
+            "Abrir enlace en una pestaña nueva"
+        } else {
+            "Abrir imagen en una pestaña nueva"
+        };
+        let item = webkit6::ContextMenuItem::from_gaction(&action_for_menu, label, None);
+        menu.prepend(&item);
+        false
+    });
+
+    let target_for_dismiss = Rc::clone(&context_target_uri);
+    web_view.connect_context_menu_dismissed(move |_| {
+        *target_for_dismiss.borrow_mut() = None;
+    });
 
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
