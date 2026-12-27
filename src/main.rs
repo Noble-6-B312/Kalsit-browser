@@ -2323,60 +2323,175 @@ fn main() -> gtk::glib::ExitCode {
         bookmarks_popover.set_parent(&menu_button);
 
         let main_menu = gtk::Popover::new();
-        let menu_content = gtk::Box::new(gtk::Orientation::Vertical, 5);
-        menu_content.set_margin_top(10);
+        let menu_content = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        menu_content.set_margin_top(12);
         menu_content.set_margin_bottom(10);
-        menu_content.set_margin_start(10);
-        menu_content.set_margin_end(10);
-        menu_content.set_width_request(270);
+        menu_content.set_margin_start(12);
+        menu_content.set_margin_end(12);
+        menu_content.set_width_request(320);
         menu_content.add_css_class("kalsit-menu-content");
+
+        let menu_search = gtk::Entry::new();
+        menu_search.set_placeholder_text(Some("Buscar en el menú"));
+        menu_search.set_icon_from_icon_name(
+            gtk::EntryIconPosition::Primary, Some("system-search-symbolic"),
+        );
+        menu_search.add_css_class("kalsit-menu-search");
+        menu_content.append(&menu_search);
+
+        let menu_tiles = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        menu_tiles.set_homogeneous(true);
+        menu_tiles.add_css_class("kalsit-menu-tiles");
+        let menu_new_tab = gtk::Button::new();
+        let new_tab_tile = gtk::Box::new(gtk::Orientation::Vertical, 5);
+        new_tab_tile.set_halign(gtk::Align::Center);
+        let new_tab_tile_icon = gtk::Image::from_icon_name("tab-new-symbolic");
+        new_tab_tile_icon.set_pixel_size(23);
+        let new_tab_tile_label = gtk::Label::new(Some("Nueva pestaña"));
+        new_tab_tile_label.set_wrap(true);
+        new_tab_tile_label.set_justify(gtk::Justification::Center);
+        new_tab_tile.append(&new_tab_tile_icon);
+        new_tab_tile.append(&new_tab_tile_label);
+        menu_new_tab.set_child(Some(&new_tab_tile));
+        menu_new_tab.add_css_class("kalsit-menu-tile");
+        menu_new_tab.set_tooltip_text(Some("Nueva pestaña (Ctrl+T)"));
+
+        let history_tile = gtk::Box::new(gtk::Orientation::Vertical, 5);
+        history_tile.set_halign(gtk::Align::Center);
+        history_icon.set_pixel_size(23);
+        history_label.set_hexpand(false);
+        history_label.set_halign(gtk::Align::Center);
+        history_label.set_justify(gtk::Justification::Center);
+        history_tile.append(&history_icon);
+        history_tile.append(&history_label);
+        history_button.set_child(Some(&history_tile));
+        history_button.remove_css_class("kalsit-menu-item");
+        history_button.add_css_class("kalsit-menu-tile");
+        history_button.set_tooltip_text(Some("Historial (Ctrl+H)"));
+
+        let downloads_tile = gtk::Box::new(gtk::Orientation::Vertical, 5);
+        downloads_tile.set_halign(gtk::Align::Center);
+        downloads_label.set_hexpand(false);
+        downloads_label.set_halign(gtk::Align::Center);
+        downloads_label.set_justify(gtk::Justification::Center);
+        downloads_tile.append(&downloads_icon_slot);
+        downloads_tile.append(&downloads_label);
+        downloads_button.set_child(Some(&downloads_tile));
+        downloads_button.remove_css_class("kalsit-menu-item");
+        downloads_button.add_css_class("kalsit-menu-tile");
+        downloads_button.set_tooltip_text(Some("Descargas (Ctrl+J)"));
+
+        menu_tiles.append(&menu_new_tab);
+        menu_tiles.append(&history_button);
+        menu_tiles.append(&downloads_button);
+        menu_content.append(&menu_tiles);
+
+        let menu_scroll = gtk::ScrolledWindow::new();
+        menu_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+        menu_scroll.set_min_content_height(210);
+        menu_scroll.set_max_content_height(330);
+        let menu_list = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        menu_list.add_css_class("kalsit-menu-list");
+        menu_scroll.set_child(Some(&menu_list));
+
         bookmarks_button.set_hexpand(true);
-        history_button.set_hexpand(true);
-        downloads_button.set_hexpand(true);
         search_menu_button.set_hexpand(true);
-
-        menu_content.append(&menu_section_label("Pestañas y ventana"));
-        let menu_new_tab = menu_action_button("tab-new-symbolic", "Nueva pestaña", "Ctrl+T");
-        let menu_close_tab = menu_action_button("window-close-symbolic", "Cerrar pestaña", "Ctrl+W");
-        menu_content.append(&menu_new_tab);
-        menu_content.append(&menu_close_tab);
-        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-
-        menu_content.append(&menu_section_label("Recargar y detener"));
-        let menu_reload = menu_action_button("view-refresh-symbolic", "Recargar página", "Ctrl+R");
-        let menu_stop = menu_action_button("process-stop-symbolic", "Detener carga", "Esc");
-        menu_content.append(&menu_reload);
-        menu_content.append(&menu_stop);
-        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-
-        menu_content.append(&menu_section_label("Historial y descargas"));
-        menu_content.append(&history_button);
-        menu_content.append(&downloads_button);
-        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-
-        menu_content.append(&menu_section_label("Marcadores"));
-        menu_content.append(&bookmarks_button);
+        menu_list.append(&bookmarks_button);
         let menu_toggle_bookmarks =
             menu_action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra", "Ctrl+Shift+B");
-        menu_content.append(&menu_toggle_bookmarks);
-        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        menu_list.append(&menu_toggle_bookmarks);
+        menu_list.append(&search_menu_button);
 
-        menu_content.append(&menu_section_label("Buscador y pantalla completa"));
-        menu_content.append(&search_menu_button);
-        let menu_fullscreen = menu_action_button("view-fullscreen-symbolic", "Pantalla completa", "F11");
-        menu_content.append(&menu_fullscreen);
-        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        let menu_zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        menu_zoom_row.add_css_class("kalsit-zoom-row");
+        let menu_zoom_label = gtk::Button::with_label("100%");
+        menu_zoom_label.set_hexpand(true);
+        menu_zoom_label.set_tooltip_text(Some("Restablecer zoom (Ctrl+0)"));
+        menu_zoom_label.add_css_class("flat");
+        let menu_zoom_out = gtk::Button::with_label("−");
+        menu_zoom_out.set_tooltip_text(Some("Reducir zoom (Ctrl+-)"));
+        let menu_zoom_in = gtk::Button::with_label("+");
+        menu_zoom_in.set_tooltip_text(Some("Aumentar zoom (Ctrl++)"));
+        let menu_fullscreen = gtk::Button::new();
+        menu_fullscreen.set_child(Some(&gtk::Image::from_icon_name("view-fullscreen-symbolic")));
+        menu_fullscreen.set_tooltip_text(Some("Pantalla completa (F11)"));
+        for button in [&menu_zoom_out, &menu_zoom_label, &menu_zoom_in, &menu_fullscreen] {
+            button.add_css_class("kalsit-menu-zoom-button");
+        }
+        menu_zoom_row.append(&menu_zoom_out);
+        menu_zoom_row.append(&menu_zoom_label);
+        menu_zoom_row.append(&menu_zoom_in);
+        menu_zoom_row.append(&menu_fullscreen);
+        menu_list.append(&menu_zoom_row);
 
-        menu_content.append(&menu_section_label("Acerca de y salir"));
+        let menu_find = menu_action_button("edit-find-symbolic", "Buscar en la página", "Ctrl+F");
+        let menu_print = menu_action_button("document-print-symbolic", "Imprimir", "Ctrl+P");
+        menu_list.append(&menu_find);
+        menu_list.append(&menu_print);
+        menu_content.append(&menu_scroll);
+
+        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        let menu_footer = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        menu_footer.add_css_class("kalsit-menu-footer");
         let menu_about = menu_action_button("help-about-symbolic", "Acerca de Kalsit", "");
-        menu_content.append(&menu_about);
         let menu_quit = menu_action_button("application-exit-symbolic", "Salir de Kalsit", "Ctrl+Q");
-        menu_content.append(&menu_quit);
+        menu_footer.append(&menu_about);
+        menu_footer.append(&menu_quit);
+        menu_content.append(&menu_footer);
+
+        let menu_filter_targets: Vec<(gtk::Widget, &'static str)> = vec![
+            (menu_new_tab.clone().upcast(), "nueva pestaña nueva tab"),
+            (history_button.clone().upcast(), "historial visitas ctrl h"),
+            (downloads_button.clone().upcast(), "descargas archivos ctrl j"),
+            (bookmarks_button.clone().upcast(), "marcadores favoritos"),
+            (menu_toggle_bookmarks.clone().upcast(), "mostrar ocultar barra marcadores ctrl shift b"),
+            (search_menu_button.clone().upcast(), "buscador motor de búsqueda"),
+            (menu_zoom_row.clone().upcast(), "zoom porcentaje ampliar reducir pantalla completa"),
+            (menu_find.clone().upcast(), "buscar en la página encontrar texto ctrl f"),
+            (menu_print.clone().upcast(), "imprimir página ctrl p"),
+        ];
+        let targets_for_filter = menu_filter_targets.clone();
+        menu_search.connect_changed(move |entry| {
+            let query = entry.text().trim().to_lowercase();
+            for (widget, keywords) in &targets_for_filter {
+                widget.set_visible(query.is_empty() || keywords.contains(&query.as_str())
+                    || keywords.split_whitespace().any(|word| word.starts_with(&query)));
+            }
+        });
 
         main_menu.add_css_class("kalsit-main-menu");
         main_menu.set_child(Some(&menu_content));
         menu_button.set_popover(Some(&main_menu));
         toolbar.append(&menu_button);
+
+        let find_popover = gtk::Popover::new();
+        find_popover.add_css_class("kalsit-find-popover");
+        let find_content = gtk::Box::new(gtk::Orientation::Horizontal, 5);
+        find_content.set_margin_top(8);
+        find_content.set_margin_bottom(8);
+        find_content.set_margin_start(8);
+        find_content.set_margin_end(8);
+        let find_entry = gtk::Entry::new();
+        find_entry.set_placeholder_text(Some("Buscar en la página"));
+        find_entry.set_hexpand(true);
+        let find_previous = gtk::Button::new();
+        find_previous.set_child(Some(&gtk::Image::from_icon_name("go-up-symbolic")));
+        find_previous.set_tooltip_text(Some("Resultado anterior"));
+        let find_next = gtk::Button::new();
+        find_next.set_child(Some(&gtk::Image::from_icon_name("go-down-symbolic")));
+        find_next.set_tooltip_text(Some("Resultado siguiente"));
+        let find_close = gtk::Button::new();
+        find_close.set_child(Some(&gtk::Image::from_icon_name("window-close-symbolic")));
+        find_close.set_tooltip_text(Some("Cerrar búsqueda"));
+        for button in [&find_previous, &find_next, &find_close] {
+            button.add_css_class("flat");
+        }
+        find_content.append(&find_entry);
+        find_content.append(&find_previous);
+        find_content.append(&find_next);
+        find_content.append(&find_close);
+        find_popover.set_child(Some(&find_content));
+        find_popover.set_parent(&menu_button);
 
         let menu_for_history_row = main_menu.downgrade();
         let history_popover_for_row = history_popover.clone();
@@ -2646,35 +2761,138 @@ fn main() -> gtk::glib::ExitCode {
             menu_popover_for_new_tab.popdown();
         });
 
-        let tab_view_for_menu_close = tab_view.clone();
-        let popover_for_close_tab = main_menu.clone();
-        menu_close_tab.connect_clicked(move |_| {
-            if let Some(tab_page) = tab_view_for_menu_close.selected_page() {
-                if let Ok(page) = tab_page.child().downcast::<gtk::Box>() {
-                    close_tab(&tab_view_for_menu_close, &page);
+        let tabs_for_zoom = Rc::clone(&tabs);
+        let active_for_zoom = Rc::clone(&active_id);
+        let zoom_label_for_out = menu_zoom_label.clone();
+        menu_zoom_out.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_zoom, &active_for_zoom) {
+                let zoom = (view.zoom_level() - 0.1).clamp(0.25, 5.0);
+                view.set_zoom_level(zoom);
+                zoom_label_for_out.set_label(&format!("{:.0}%", zoom * 100.0));
+            }
+        });
+        let tabs_for_zoom = Rc::clone(&tabs);
+        let active_for_zoom = Rc::clone(&active_id);
+        let zoom_label_for_in = menu_zoom_label.clone();
+        menu_zoom_in.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_zoom, &active_for_zoom) {
+                let zoom = (view.zoom_level() + 0.1).clamp(0.25, 5.0);
+                view.set_zoom_level(zoom);
+                zoom_label_for_in.set_label(&format!("{:.0}%", zoom * 100.0));
+            }
+        });
+        let tabs_for_zoom = Rc::clone(&tabs);
+        let active_for_zoom = Rc::clone(&active_id);
+        let zoom_label_for_reset = menu_zoom_label.clone();
+        menu_zoom_label.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_zoom, &active_for_zoom) {
+                view.set_zoom_level(1.0);
+            }
+            zoom_label_for_reset.set_label("100%");
+        });
+        let window_for_fullscreen = window.downgrade();
+        let menu_for_fullscreen = main_menu.clone();
+        menu_fullscreen.connect_clicked(move |_| {
+            if let Some(window) = window_for_fullscreen.upgrade() {
+                if window.is_fullscreen() { window.unfullscreen(); } else { window.fullscreen(); }
+            }
+            menu_for_fullscreen.popdown();
+        });
+        let zoom_label_for_show = menu_zoom_label.clone();
+        let tabs_for_menu_show = Rc::clone(&tabs);
+        let active_for_menu_show = Rc::clone(&active_id);
+        main_menu.connect_show(move |_| {
+            if let Some(view) = active_view(&tabs_for_menu_show, &active_for_menu_show) {
+                zoom_label_for_show.set_label(&format!("{:.0}%", view.zoom_level() * 100.0));
+            }
+        });
+
+        let tabs_for_find = Rc::clone(&tabs);
+        let active_for_find = Rc::clone(&active_id);
+        let find_entry_for_change = find_entry.clone();
+        find_entry.connect_changed(move |entry| {
+            let query = entry.text();
+            if let Some(view) = active_view(&tabs_for_find, &active_for_find) {
+                if let Some(controller) = view.find_controller() {
+                    if query.trim().is_empty() {
+                        controller.search_finish();
+                    } else {
+                        let options = webkit6::FindOptions::CASE_INSENSITIVE
+                            | webkit6::FindOptions::WRAP_AROUND;
+                        controller.search(query.as_str(), options.bits(), 1000);
+                    }
                 }
             }
-            popover_for_close_tab.popdown();
+        });
+        let tabs_for_find_next = Rc::clone(&tabs);
+        let active_for_find_next = Rc::clone(&active_id);
+        find_next.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_find_next, &active_for_find_next) {
+                if let Some(controller) = view.find_controller() {
+                    if !controller.search_text().as_deref().unwrap_or_default().is_empty() {
+                        controller.search_next();
+                    }
+                }
+            }
+        });
+        let tabs_for_find_previous = Rc::clone(&tabs);
+        let active_for_find_previous = Rc::clone(&active_id);
+        find_previous.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_find_previous, &active_for_find_previous) {
+                if let Some(controller) = view.find_controller() {
+                    if !controller.search_text().as_deref().unwrap_or_default().is_empty() {
+                        controller.search_previous();
+                    }
+                }
+            }
+        });
+        let tabs_for_find_close = Rc::clone(&tabs);
+        let active_for_find_close = Rc::clone(&active_id);
+        let find_popover_for_close = find_popover.clone();
+        find_close.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_find_close, &active_for_find_close) {
+                if let Some(controller) = view.find_controller() { controller.search_finish(); }
+            }
+            find_popover_for_close.popdown();
+        });
+        find_entry.connect_activate({
+            let tabs = Rc::clone(&tabs);
+            let active = Rc::clone(&active_id);
+            move |_| {
+                if let Some(view) = active_view(&tabs, &active) {
+                    if let Some(controller) = view.find_controller() {
+                        if !controller.search_text().as_deref().unwrap_or_default().is_empty() {
+                            controller.search_next();
+                        }
+                    }
+                }
+            }
+        });
+        let find_popover_for_menu = find_popover.clone();
+        let main_menu_for_find = main_menu.clone();
+        let find_entry_for_menu = find_entry.clone();
+        menu_find.connect_clicked(move |_| {
+            main_menu_for_find.popdown();
+            find_popover_for_menu.popup();
+            find_entry_for_menu.grab_focus();
         });
 
-        let tabs_for_menu_reload = Rc::clone(&tabs);
-        let active_for_menu_reload = Rc::clone(&active_id);
-        let popover_for_reload = main_menu.clone();
-        menu_reload.connect_clicked(move |_| {
-            if let Some(view) = active_view(&tabs_for_menu_reload, &active_for_menu_reload) {
-                view.reload();
+        let tabs_for_print = Rc::clone(&tabs);
+        let active_for_print = Rc::clone(&active_id);
+        let window_for_print = window.clone();
+        let menu_for_print = main_menu.clone();
+        menu_print.connect_clicked(move |_| {
+            menu_for_print.popdown();
+            if let Some(view) = active_view(&tabs_for_print, &active_for_print) {
+                let operation = webkit6::PrintOperation::new(&view);
+                operation.connect_failed({
+                    let window = window_for_print.clone();
+                    move |_operation, error| {
+                        show_alert(Some(window.upcast_ref()), "No se pudo imprimir", &error.to_string());
+                    }
+                });
+                operation.run_dialog(Some(&window_for_print));
             }
-            popover_for_reload.popdown();
-        });
-
-        let tabs_for_menu_stop = Rc::clone(&tabs);
-        let active_for_menu_stop = Rc::clone(&active_id);
-        let popover_for_stop = main_menu.clone();
-        menu_stop.connect_clicked(move |_| {
-            if let Some(view) = active_view(&tabs_for_menu_stop, &active_for_menu_stop) {
-                view.stop_loading();
-            }
-            popover_for_stop.popdown();
         });
 
         let app_for_quit = app.clone();
@@ -2905,16 +3123,28 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
              .kalsit-menu-trigger { min-width: 42px; min-height: 40px; border-radius: 12px; }\
              .kalsit-menu-trigger image { -gtk-icon-size: 20px; }\
-             .kalsit-menu-content { background: #101a30; border-radius: 12px; }\
+             .kalsit-menu-content { min-width: 320px; background: #101a30; border-radius: 12px; }\
              .kalsit-main-menu, .kalsit-main-menu contents { background: #101a30; border-radius: 12px; }\
              popover.kalsit-main-menu, popover.kalsit-main-menu > contents { border: 0; box-shadow: none; padding: 0; border-radius: 12px; }\
-             .kalsit-menu-content > button, .kalsit-menu-content > menubutton { min-height: 38px; border-radius: 9px; }\
-             .kalsit-menu-content > menubutton { padding: 0; }\
-             .kalsit-menu-content > menubutton > button { min-height: 38px; border-radius: 9px; padding: 0 8px; background: transparent; box-shadow: none; }\
-             .kalsit-menu-content > menubutton > button:hover { background: alpha(@accent_bg_color, 0.20); }\
-             .kalsit-menu-item { min-height: 38px; border-radius: 9px; }\
+             .kalsit-menu-search { min-height: 36px; border-radius: 9px; background: #17243d; border: 1px solid #344568; color: #edf1ff; }\
+             .kalsit-menu-tiles { margin: 2px 0 5px; }\
+             .kalsit-menu-tile { min-width: 88px; min-height: 78px; padding: 8px 4px; border-radius: 10px; background: #17243d; color: #edf1ff; }\
+             .kalsit-menu-tile:hover { background: alpha(#a78bfa, 0.22); }\
+             .kalsit-menu-tile image { color: #b7a6ff; }\
+             .kalsit-menu-tile label { font-size: 0.82em; }\
+             .kalsit-menu-list { background: transparent; }\
+             .kalsit-menu-list > button, .kalsit-menu-list > menubutton { min-height: 32px; border-radius: 8px; }\
+             .kalsit-menu-list > menubutton { padding: 0; }\
+             .kalsit-menu-list > menubutton > button { min-height: 32px; border-radius: 8px; padding: 0 8px; background: transparent; box-shadow: none; }\
+             .kalsit-menu-list > menubutton > button:hover { background: alpha(@accent_bg_color, 0.20); }\
+             .kalsit-menu-item { min-height: 32px; border-radius: 8px; }\
              .kalsit-menu-item:hover { background: alpha(@accent_bg_color, 0.20); }\
-             .kalsit-menu-section { padding: 5px 8px 2px; opacity: 0.72; font-size: 0.82em; }\
+             .kalsit-zoom-row { min-height: 36px; padding: 2px 0; }\
+             .kalsit-menu-zoom-button { min-width: 36px; min-height: 32px; border-radius: 8px; background: #17243d; }\
+             .kalsit-menu-footer { background: #101a30; }\
+             .kalsit-menu-footer button { min-height: 32px; border-radius: 8px; }\
+             .kalsit-find-popover, .kalsit-find-popover contents { background: #101a30; border-radius: 12px; }\
+             .kalsit-find-popover > contents { border: 0; box-shadow: none; padding: 0; }\
              .kalsit-address { min-height: 34px; border-radius: 17px; padding-left: 12px; padding-right: 12px; border: 1px solid #344568; background: #101a30; color: #ecebff; }\
              .kalsit-address:focus { border-color: #a78bfa; background: #111d35; }\
              .kalsit-address image { color: #b7a6ff; }\
@@ -2992,6 +3222,8 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
         let downloads_popover_for_keys = downloads_popover.clone();
         let bookmarks_popover_for_keys = bookmarks_popover.clone();
         let main_menu_for_keys = main_menu.clone();
+        let find_popover_for_keys = find_popover.clone();
+        let find_entry_for_keys = find_entry.clone();
         let scroller_for_keys = bookmark_scroller.clone();
         let window_for_keys = window.downgrade();
         let app_for_keys = app.clone();
@@ -3049,6 +3281,41 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
             {
                 main_menu_for_keys.popdown();
                 bookmarks_popover_for_keys.popup();
+                return gtk::glib::Propagation::Stop;
+            }
+
+            if key == gtk::gdk::Key::f {
+                main_menu_for_keys.popdown();
+                find_popover_for_keys.popup();
+                find_entry_for_keys.grab_focus();
+                return gtk::glib::Propagation::Stop;
+            }
+            if key == gtk::gdk::Key::p {
+                main_menu_for_keys.popdown();
+                if let Some(view) = active_view(&tabs_for_keys, &active_for_keys) {
+                    let operation = webkit6::PrintOperation::new(&view);
+                    operation.run_dialog(window_for_keys.upgrade().as_ref());
+                }
+                return gtk::glib::Propagation::Stop;
+            }
+            if key == gtk::gdk::Key::plus || key == gtk::gdk::Key::equal
+                || key == gtk::gdk::Key::KP_Add
+            {
+                if let Some(view) = active_view(&tabs_for_keys, &active_for_keys) {
+                    view.set_zoom_level((view.zoom_level() + 0.1).clamp(0.25, 5.0));
+                }
+                return gtk::glib::Propagation::Stop;
+            }
+            if key == gtk::gdk::Key::minus || key == gtk::gdk::Key::KP_Subtract {
+                if let Some(view) = active_view(&tabs_for_keys, &active_for_keys) {
+                    view.set_zoom_level((view.zoom_level() - 0.1).clamp(0.25, 5.0));
+                }
+                return gtk::glib::Propagation::Stop;
+            }
+            if key == gtk::gdk::Key::_0 || key == gtk::gdk::Key::KP_0 {
+                if let Some(view) = active_view(&tabs_for_keys, &active_for_keys) {
+                    view.set_zoom_level(1.0);
+                }
                 return gtk::glib::Propagation::Stop;
             }
 
