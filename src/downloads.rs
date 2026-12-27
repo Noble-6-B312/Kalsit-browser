@@ -553,12 +553,19 @@ pub fn attach(
     indicator: &gtk::Spinner,
     label: &gtk::Label,
     popover: &gtk::Popover,
+    status_button: &gtk::Button,
+    status_spinner: &gtk::Spinner,
+    status_label: &gtk::Label,
+    toast_popover: &gtk::Popover,
+    toast_title: &gtk::Label,
+    toast_detail: &gtk::Label,
 ) {
     let active: Rc<std::cell::RefCell<HashMap<u64, webkit6::Download>>> =
         Rc::new(std::cell::RefCell::new(HashMap::new()));
     let reserved_destinations: Rc<RefCell<HashSet<PathBuf>>> =
         Rc::new(RefCell::new(HashSet::new()));
     let next_id = Rc::new(Cell::new(1_u64));
+    let status_generation = Rc::new(Cell::new(0_u64));
 
     while let Some(child) = list.first_child() {
         list.remove(&child);
@@ -676,8 +683,10 @@ pub fn attach(
         if was_idle {
             indicator_for_start.start();
             label_for_start.set_text("Descargando");
-            popover_for_start.popup();
         }
+        status_button.set_visible(true);
+        status_spinner.start();
+        status_label.set_text("Descargando");
 
         let row = gtk::Box::new(gtk::Orientation::Vertical, 4);
         row.set_widget_name("preparando descarga");
@@ -740,6 +749,7 @@ pub fn attach(
 
         let failed = Rc::new(Cell::new(false));
         let cancelled_by_user = Rc::new(Cell::new(false));
+        let failure_message = Rc::new(RefCell::new(None::<String>));
         let selected_destination: Rc<RefCell<Option<PathBuf>>> =
             Rc::new(RefCell::new(None));
         let selected_for_destination = Rc::clone(&selected_destination);
@@ -897,10 +907,12 @@ pub fn attach(
         let progress_for_failure = progress.downgrade();
         let failed_for_signal = Rc::clone(&failed);
         let cancelled_for_signal = Rc::clone(&cancelled_by_user);
+        let failure_for_signal = Rc::clone(&failure_message);
         let selected_for_failure = Rc::clone(&selected_destination);
         let reservations_for_failure = Rc::clone(&reserved_destinations);
         download.connect_failed(move |_, error| {
             failed_for_signal.set(true);
+            *failure_for_signal.borrow_mut() = Some(error.message().to_string());
             if let Some(path) = selected_for_failure.borrow_mut().take() {
                 reservations_for_failure.borrow_mut().remove(&path);
             }
@@ -936,6 +948,15 @@ pub fn attach(
         let filter_for_finish = Rc::clone(&filter);
         let selected_for_finish = Rc::clone(&selected_destination);
         let reservations_for_finish = Rc::clone(&reserved_destinations);
+        let status_button_for_finish = status_button.clone();
+        let status_spinner_for_finish = status_spinner.clone();
+        let status_label_for_finish = status_label.clone();
+        let toast_popover_for_finish = toast_popover.clone();
+        let toast_title_for_finish = toast_title.clone();
+        let toast_detail_for_finish = toast_detail.clone();
+        let status_generation_for_finish = Rc::clone(&status_generation);
+        let failure_message_for_finish = Rc::clone(&failure_message);
+        let cancelled_for_finish = Rc::clone(&cancelled_by_user);
         download.connect_finished(move |download| {
             if let Some(path) = selected_for_finish.borrow_mut().take() {
                 reservations_for_finish.borrow_mut().remove(&path);
@@ -1053,6 +1074,55 @@ pub fn attach(
             if let Some(list) = list_for_finish.upgrade() {
                 trim_completed_rows(&list, 50);
             }
+
+            let is_cancelled = cancelled_for_finish.get();
+            let failure = failure_message_for_finish.borrow().clone();
+            let (title, detail) = if is_cancelled {
+                ("Descarga cancelada".to_string(), "La descarga se canceló.".to_string())
+            } else if let Some(error) = failure {
+                ("Descarga fallida".to_string(), error)
+            } else {
+                let destination = download.destination().and_then(|value| {
+                    let path = PathBuf::from(value.as_str());
+                    path.file_name().and_then(|name| name.to_str()).map(|name| {
+                        (name.to_string(), path)
+                    })
+                });
+                if let Some((filename, path)) = destination {
+                    let size = fs::metadata(&path).map(|metadata| metadata.len())
+                        .unwrap_or_else(|_| download.received_data_length());
+                    ("Descarga lista".to_string(), format!("{filename} — {}", format_size(size)))
+                } else {
+                    ("Descarga completada".to_string(), format!("{} bytes recibidos", download.received_data_length()))
+                }
+            };
+            toast_title_for_finish.set_text(&title);
+            toast_detail_for_finish.set_text(&detail);
+            toast_popover_for_finish.popup();
+
+            if active_for_finish.borrow().is_empty() {
+                status_spinner_for_finish.stop();
+                status_label_for_finish.set_text(if is_cancelled { "Cancelada" } else if title == "Descarga fallida" { "Error" } else { "Listo" });
+            } else {
+                status_spinner_for_finish.start();
+                status_label_for_finish.set_text("Descargando");
+            }
+
+            let generation = status_generation_for_finish.get().wrapping_add(1);
+            status_generation_for_finish.set(generation);
+            let generation_check = Rc::clone(&status_generation_for_finish);
+            let button_weak = status_button_for_finish.downgrade();
+            let spinner_weak = status_spinner_for_finish.downgrade();
+            let toast_weak = toast_popover_for_finish.downgrade();
+            let active_check = Rc::clone(&active_for_finish);
+            gtk::glib::timeout_add_seconds_local(5, move || {
+                if generation_check.get() == generation && active_check.borrow().is_empty() {
+                    if let Some(button) = button_weak.upgrade() { button.set_visible(false); }
+                    if let Some(spinner) = spinner_weak.upgrade() { spinner.stop(); }
+                    if let Some(toast) = toast_weak.upgrade() { toast.popdown(); }
+                }
+                gtk::glib::ControlFlow::Break
+            });
         });
 
         let download_for_cancel = download.clone();
