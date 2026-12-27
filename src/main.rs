@@ -91,7 +91,7 @@ fn choose_alert(
 }
 
 
-struct TabRecord {
+pub(crate) struct TabRecord {
     page: gtk::Box,
     tab_page: adw::TabPage,
     stack: gtk::Stack,
@@ -101,7 +101,7 @@ struct TabRecord {
     _session: webkit6::NetworkSession,
 }
 
-type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
+pub(crate) type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
 
 struct BrowserController {
     window: adw::ApplicationWindow,
@@ -150,7 +150,7 @@ impl BrowserController {
 }
 
 #[derive(Clone)]
-struct Controls {
+pub(crate) struct Controls {
     address: gtk::glib::WeakRef<gtk::Entry>,
     status: gtk::glib::WeakRef<gtk::Label>,
     back: gtk::glib::WeakRef<gtk::Button>,
@@ -929,7 +929,7 @@ thread_local! {
         const { RefCell::new(None) };
 }
 
-fn kalsit_asset_image(name: &str, size: i32) -> gtk::Image {
+pub(crate) fn kalsit_asset_image(name: &str, size: i32) -> gtk::Image {
     let svg: &'static [u8] = match name {
         "dragon" => include_bytes!("../kalsit-dragon.svg"),
         "youtube" => include_bytes!("../assets/icons/youtube.svg"),
@@ -954,7 +954,7 @@ fn kalsit_asset_image(name: &str, size: i32) -> gtk::Image {
     image
 }
 
-fn search_provider_icon(provider_id: &str) -> gtk::Image {
+pub(crate) fn search_provider_icon(provider_id: &str) -> gtk::Image {
     if provider_id == "duckduckgo" {
         kalsit_asset_image("duckduckgo", 18)
     } else {
@@ -1100,7 +1100,7 @@ thread_local! {
         const { RefCell::new(None) };
 }
 
-fn shared_start_background_texture() -> gtk::gdk::Texture {
+pub(crate) fn shared_start_background_texture() -> gtk::gdk::Texture {
     START_BACKGROUND_TEXTURE.with(|cached| {
         if let Some(texture) = cached.borrow().as_ref() {
             return texture.clone();
@@ -1116,7 +1116,7 @@ fn shared_start_background_texture() -> gtk::gdk::Texture {
     })
 }
 
-fn background_id(index: u32) -> Option<&'static str> {
+pub(crate) fn background_id(index: u32) -> Option<&'static str> {
     match index {
         0 => Some("castle"),
         1 => Some("aurora"),
@@ -1128,7 +1128,7 @@ fn background_id(index: u32) -> Option<&'static str> {
     }
 }
 
-fn background_index(background: &str) -> u32 {
+pub(crate) fn background_index(background: &str) -> u32 {
     match background {
         "aurora" => 1,
         "dusk" => 2,
@@ -1139,7 +1139,7 @@ fn background_index(background: &str) -> u32 {
     }
 }
 
-fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background: &str) {
+pub(crate) fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background: &str) {
     for class in ["kalsit-bg-castle", "kalsit-bg-aurora", "kalsit-bg-dusk", "kalsit-bg-forest", "kalsit-bg-ocean", "kalsit-bg-night"] {
         start.remove_css_class(class);
     }
@@ -1156,12 +1156,12 @@ fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background
 }
 
 thread_local! {
-    static START_SHORTCUTS: std::cell::OnceCell<Option<Rc<RefCell<bookmarks::BookmarkStore>>>> = std::cell::OnceCell::new();
+    pub(crate) static START_SHORTCUTS: std::cell::OnceCell<Option<Rc<RefCell<bookmarks::BookmarkStore>>>> = std::cell::OnceCell::new();
 }
 thread_local! {
     static SEARCH_PROVIDER_BUTTONS: RefCell<Vec<gtk::glib::WeakRef<gtk::MenuButton>>> = const { RefCell::new(Vec::new()) };
 }
-fn register_search_provider_button(button: &gtk::MenuButton) {
+pub(crate) fn register_search_provider_button(button: &gtk::MenuButton) {
     SEARCH_PROVIDER_BUTTONS.with(|stored| {
         let mut buttons = stored.borrow_mut();
         buttons.retain(|weak| weak.upgrade().is_some());
@@ -1187,7 +1187,7 @@ fn refresh_search_provider_buttons(provider: &navigation::SearchProvider) {
         });
     });
 }
-fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, label: &str, icon_name: &str, uri: &str) -> gtk::Button {
+pub(crate) fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, label: &str, icon_name: &str, uri: &str) -> gtk::Button {
     let shortcut = gtk::Button::new();
     let content = gtk::Box::new(gtk::Orientation::Vertical, 5);
     content.set_halign(gtk::Align::Center);
@@ -1233,7 +1233,7 @@ fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, lab
     shortcut
 }
 
-fn append_removable_start_shortcut(
+pub(crate) fn append_removable_start_shortcut(
     shortcuts: &gtk::FlowBox,
     tabs: &Tabs,
     tab_id: u32,
@@ -1633,7 +1633,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     (web_view, page.downgrade())
 }
 
-fn add_search_provider_option(
+pub(crate) fn add_search_provider_option(
     provider: navigation::SearchProvider,
     menu: &gtk::Box,
     settings: &Rc<RefCell<settings::BrowserSettings>>,
