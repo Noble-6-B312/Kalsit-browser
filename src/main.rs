@@ -3232,9 +3232,9 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
              .kalsit-shortcut { transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\
              .kalsit-shortcut:hover { box-shadow: 0 4px 16px alpha(#8c9bff, 0.18); }\
              .kalsit-background-picker { min-height: 28px; padding: 0 5px; font-size: 0.82em; }\
-             .kalsit-background-label { font-size: 0.78em; }\\
-             .kalsit-download-status { min-height: 32px; padding: 0 4px; border-radius: 10px; color: #e5e9f5; background: alpha(#8b9cff, 0.12); }\\
-             .kalsit-download-status:hover { background: alpha(#a78bfa, 0.22); }\\
+             .kalsit-background-label { font-size: 0.78em; }\
+             .kalsit-download-status { min-height: 32px; padding: 0 4px; border-radius: 10px; color: #e5e9f5; background: alpha(#8b9cff, 0.12); }\
+             .kalsit-download-status:hover { background: alpha(#a78bfa, 0.22); }\
              .kalsit-download-toast { background: #17243c; border: 1px solid alpha(#a78bfa, 0.48); border-radius: 12px; }"
         );
         gtk::style_context_add_provider_for_display(
