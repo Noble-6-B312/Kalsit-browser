@@ -94,3 +94,23 @@ button.kalsit-shortcut:hover {
   border: 1px solid #3c4043;
   font-size: 11px;
 }
+
+/* Identidad de Kalsit: mantener el dragón legible sobre cualquier paisaje. */
+.kalsit-start-logo-backing {
+  min-width: 88px;
+  min-height: 88px;
+  border-radius: 44px;
+  background: alpha(#17191d, 0.88);
+  border: 1px solid alpha(#d9d5ff, 0.38);
+}
+.kalsit-start-logo {
+  min-width: 80px;
+  min-height: 80px;
+}
+.kalsit-start-brand {
+  color: #f4f2ff;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-shadow: 0 2px 8px #111318;
+}
