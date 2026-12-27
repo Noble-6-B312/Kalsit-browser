@@ -1169,9 +1169,10 @@ pub(crate) fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_i
     content.set_valign(gtk::Align::Center);
 
     let tile = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    tile.set_size_request(95, 95);
-    tile.set_halign(gtk::Align::Center);
-    tile.set_valign(gtk::Align::Center);
+    tile.set_size_request(88, 64);
+    tile.set_halign(gtk::Align::Fill);
+    tile.set_valign(gtk::Align::Fill);
+    tile.set_homogeneous(true);
     tile.add_css_class("kalsit-shortcut-icon-tile");
 
     let icon = match icon_name {
@@ -1184,6 +1185,8 @@ pub(crate) fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_i
             image
         }
     };
+    icon.set_halign(gtk::Align::Center);
+    icon.set_valign(gtk::Align::Center);
     tile.append(&icon);
     let title = gtk::Label::new(Some(label));
     title.add_css_class("kalsit-shortcut-label");
