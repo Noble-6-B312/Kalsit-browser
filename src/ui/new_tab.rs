@@ -1,3 +1,5 @@
+use std::{cell::RefCell, rc::Rc};
+
 use super::*;
 
 /// Construye la página de nueva pestaña. El estado del navegador y sus callbacks
