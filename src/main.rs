@@ -796,7 +796,7 @@ thread_local! {
 
 fn kalsit_asset_image(name: &str, size: i32) -> gtk::Image {
     let svg: &'static [u8] = match name {
-        "dragon" => include_bytes!("../assets/icons/dragon.svg"),
+        "dragon" => include_bytes!("../kalsit-dragon.svg"),
         "youtube" => include_bytes!("../assets/icons/youtube.svg"),
         "discord" => include_bytes!("../assets/icons/discord.svg"),
         "github" => include_bytes!("../assets/icons/github.svg"),
@@ -1214,7 +1214,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     }
     search_row.append(&start_search_button);
     let shortcuts = gtk::FlowBox::new();
-    shortcuts.set_halign(gtk::Align::Fill);
+    shortcuts.set_halign(gtk::Align::Center);
     shortcuts.set_selection_mode(gtk::SelectionMode::None);
     shortcuts.set_max_children_per_line(6);
     shortcuts.set_min_children_per_line(3);
