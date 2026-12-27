@@ -522,46 +522,143 @@ fn toggle_bookmark_bar(bar: &gtk::ScrolledWindow) {
     }
 }
 
-fn refresh_history_list(container: &gtk::Box, history: &Rc<RefCell<VisitHistory>>,
-                        tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
-                        active_id: &Rc<Cell<u32>>) {
-    while let Some(child) = container.first_child() { container.remove(&child); }
-    let entries = history.borrow().entries().to_vec();
-    let clear = gtk::Button::with_label("Borrar historial reciente");
-    clear.set_tooltip_text(Some(
-        "Elimina solo esta lista temporal. No borra cookies, caché ni datos de sitios.",
-    ));
-    clear.set_sensitive(!entries.is_empty());
-    let history_for_clear = history.clone();
-    let tabs_for_clear = tabs.clone();
-    let active_for_clear = Rc::clone(active_id);
-    let list_ref = container.downgrade();
-    clear.connect_clicked(move |_| {
-        history_for_clear.borrow_mut().clear();
-        if let Some(list) = list_ref.upgrade() {
-            refresh_history_list(&list, &history_for_clear, &tabs_for_clear, &active_for_clear);
-        }
-    });
-    container.append(&clear);
+thread_local! {
+    static HISTORY_FILTER: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+fn icon_action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
+    let button = gtk::Button::new();
+    let image = gtk::Image::from_icon_name(icon_name);
+    image.set_pixel_size(17);
+    button.set_child(Some(&image));
+    button.set_tooltip_text(Some(tooltip));
+    button.add_css_class("flat");
+    button.add_css_class("kalsit-panel-action");
+    button
+}
+
+fn panel_shell(title: &str) -> (gtk::Box, gtk::Entry, gtk::Box, gtk::Button) {
+    let panel = gtk::Box::new(gtk::Orientation::Vertical, 9);
+    panel.set_width_request(380);
+    panel.set_margin_top(12);
+    panel.set_margin_bottom(12);
+    panel.set_margin_start(12);
+    panel.set_margin_end(12);
+    panel.add_css_class("kalsit-data-panel");
+
+    let heading = gtk::Label::new(Some(title));
+    heading.set_xalign(0.0);
+    heading.add_css_class("title-4");
+    panel.append(&heading);
+
+    let search = gtk::Entry::new();
+    search.set_placeholder_text(Some("Buscar"));
+    search.set_icon_from_icon_name(
+        gtk::EntryIconPosition::Primary,
+        Some("system-search-symbolic"),
+    );
+    search.add_css_class("kalsit-panel-search");
+    panel.append(&search);
+
+    let rows = gtk::Box::new(gtk::Orientation::Vertical, 5);
+    rows.set_hexpand(true);
+    let scroller = gtk::ScrolledWindow::new();
+    scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    scroller.set_min_content_height(72);
+    scroller.set_max_content_height(420);
+    scroller.set_propagate_natural_height(true);
+    scroller.set_child(Some(&rows));
+    scroller.add_css_class("kalsit-panel-scroll");
+    panel.append(&scroller);
+
+    let clear = gtk::Button::with_label("Borrar todo");
+    clear.set_halign(gtk::Align::End);
+    clear.add_css_class("flat");
+    clear.add_css_class("kalsit-panel-clear");
+    panel.append(&clear);
+    (panel, search, rows, clear)
+}
+
+fn append_empty_panel_state(container: &gtk::Box, icon_name: &str, message: &str) {
+    let state = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    state.set_halign(gtk::Align::Center);
+    state.set_valign(gtk::Align::Center);
+    state.set_margin_top(28);
+    state.set_margin_bottom(28);
+    let icon = gtk::Image::from_icon_name(icon_name);
+    icon.set_pixel_size(30);
+    icon.add_css_class("dim-label");
+    let label = gtk::Label::new(Some(message));
+    label.set_wrap(true);
+    label.set_justify(gtk::Justification::Center);
+    label.add_css_class("dim-label");
+    state.append(&icon);
+    state.append(&label);
+    container.append(&state);
+}
+
+fn refresh_history_list(
+    container: &gtk::Box,
+    history: &Rc<RefCell<VisitHistory>>,
+    tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
+    active_id: &Rc<Cell<u32>>,
+) {
+    while let Some(child) = container.first_child() {
+        container.remove(&child);
+    }
+    let query = HISTORY_FILTER.with(|filter| filter.borrow().to_lowercase());
+    let entries: Vec<String> = history.borrow().entries().iter()
+        .filter(|uri| uri.to_lowercase().contains(&query))
+        .cloned()
+        .collect();
     if entries.is_empty() {
-        container.append(&gtk::Label::new(Some("No hay páginas recientes")));
+        let message = if history.borrow().entries().is_empty() {
+            "Las páginas que visites aparecerán aquí."
+        } else {
+            "No hay resultados para esta búsqueda."
+        };
+        append_empty_panel_state(container, "document-open-recent-symbolic", message);
         return;
     }
     for uri in entries {
-        let item = gtk::Button::with_label(&uri);
-        item.set_halign(gtk::Align::Fill);
-        item.set_hexpand(true);
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        row.add_css_class("kalsit-panel-row");
+        let icon = gtk::Image::from_icon_name("document-open-recent-symbolic");
+        icon.set_pixel_size(19);
+        let details = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        details.set_hexpand(true);
+        details.set_valign(gtk::Align::Center);
+        let primary = url::Url::parse(&uri).ok()
+            .and_then(|url| url.host_str().map(str::to_string))
+            .unwrap_or_else(|| uri.clone());
+        let name = gtk::Label::new(Some(&primary));
+        name.set_xalign(0.0);
+        name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        name.set_max_width_chars(34);
+        name.add_css_class("kalsit-panel-primary");
+        let secondary = gtk::Label::new(Some(&uri));
+        secondary.set_xalign(0.0);
+        secondary.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        secondary.set_max_width_chars(42);
+        secondary.add_css_class("kalsit-panel-secondary");
+        details.append(&name);
+        details.append(&secondary);
+        let open = icon_action_button("go-jump-symbolic", "Abrir página");
         let tabs_for_item = tabs.clone();
         let active_for_item = Rc::clone(active_id);
-        item.connect_clicked(move |_| {
+        let uri_for_open = uri.clone();
+        open.connect_clicked(move |_| {
             if let Some(tabs) = tabs_for_item.upgrade() {
                 if let Some(tab) = tabs.borrow().get(&active_for_item.get()) {
                     tab.stack.set_visible_child_name("web");
-                    tab.web_view.load_uri(&uri);
+                    tab.web_view.load_uri(&uri_for_open);
                 }
             }
         });
-        container.append(&item);
+        row.append(&icon);
+        row.append(&details);
+        row.append(&open);
+        container.append(&row);
     }
 }
 
@@ -613,6 +710,7 @@ fn show_rename_bookmark_dialog(
     tabs: &Tabs,
     active_id: &Rc<Cell<u32>>,
     bookmark_bar: &gtk::Box,
+    search: &gtk::Entry,
 ) {
     let dialog = gtk::Window::builder()
         .title("Renombrar marcador")
@@ -665,6 +763,7 @@ fn show_rename_bookmark_dialog(
     let tabs_for_save = tabs.clone();
     let active_for_save = Rc::clone(active_id);
     let bar_for_save = bookmark_bar.clone();
+    let search_for_save = search.clone();
     let parent_for_error = parent.cloned();
     save.connect_clicked(move |_| {
         let new_title = entry_for_save.text().to_string();
@@ -677,7 +776,8 @@ fn show_rename_bookmark_dialog(
             Ok(true) => {
                 if let Some(list) = list_for_save.upgrade() {
                     refresh_bookmark_manager(
-                        &list, &store_for_save, &tabs_for_save, &active_for_save, &bar_for_save,
+                        &list, &store_for_save, &tabs_for_save, &active_for_save,
+                        &bar_for_save, &search_for_save,
                     );
                 }
                 refresh_bookmark_bar(
@@ -711,37 +811,66 @@ fn refresh_bookmark_manager(
     tabs: &Tabs,
     active_id: &Rc<Cell<u32>>,
     bookmark_bar: &gtk::Box,
+    search: &gtk::Entry,
 ) {
-    while let Some(child) = container.first_child() { container.remove(&child); }
-    let entries = store.borrow().as_ref().map(|store| store.entries().to_vec()).unwrap_or_default();
+    while let Some(child) = container.first_child() {
+        container.remove(&child);
+    }
+    let query = search.text().to_string().to_lowercase();
+    let entries = store.borrow().as_ref()
+        .map(|store| store.entries().iter()
+            .filter(|entry| entry.title.to_lowercase().contains(&query)
+                || entry.url.to_lowercase().contains(&query))
+            .cloned().collect::<Vec<_>>())
+        .unwrap_or_default();
     if entries.is_empty() {
-        container.append(&gtk::Label::new(Some("Aún no tienes marcadores guardados.")));
+        let has_entries = store.borrow().as_ref().is_some_and(|store| !store.entries().is_empty());
+        append_empty_panel_state(
+            container,
+            "starred-symbolic",
+            if has_entries { "No hay marcadores que coincidan." } else { "Todavía no tienes marcadores guardados." },
+        );
         return;
     }
     for bookmark in entries {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        let open = gtk::Button::with_label(&bookmark.title);
-        open.set_tooltip_text(Some(&bookmark.url));
-        open.set_hexpand(true);
-        open.set_halign(gtk::Align::Fill);
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        row.add_css_class("kalsit-panel-row");
+        row.append(&bookmark_icon(&bookmark.url));
+
+        let details = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        details.set_hexpand(true);
+        details.set_valign(gtk::Align::Center);
+        let title = gtk::Label::new(Some(&bookmark.title));
+        title.set_xalign(0.0);
+        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        title.set_max_width_chars(26);
+        title.add_css_class("kalsit-panel-primary");
+        let address = gtk::Label::new(Some(&bookmark.url));
+        address.set_xalign(0.0);
+        address.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        address.set_max_width_chars(40);
+        address.add_css_class("kalsit-panel-secondary");
+        details.append(&title);
+        details.append(&address);
+
+        let open = icon_action_button("go-jump-symbolic", "Abrir marcador");
         let tabs_for_open = tabs.clone();
         let active_for_open = Rc::clone(active_id);
-        let url = bookmark.url.clone();
+        let url_for_open = bookmark.url.clone();
         open.connect_clicked(move |_| {
             if let Some(tab) = tabs_for_open.borrow().get(&active_for_open.get()) {
                 tab.stack.set_visible_child_name("web");
-                tab.web_view.load_uri(&url);
+                tab.web_view.load_uri(&url_for_open);
             }
         });
-        let rename = gtk::Button::new();
-        rename.set_child(Some(&gtk::Image::from_icon_name("document-edit-symbolic")));
-        rename.set_tooltip_text(Some("Renombrar marcador"));
-        rename.add_css_class("flat");
+
+        let rename = icon_action_button("document-edit-symbolic", "Renombrar marcador");
         let store_for_rename = Rc::clone(store);
         let list_for_rename = container.downgrade();
         let tabs_for_rename = tabs.clone();
         let active_for_rename = Rc::clone(active_id);
         let bar_for_rename = bookmark_bar.clone();
+        let search_for_rename = search.clone();
         let title_for_rename = bookmark.title.clone();
         let url_for_rename = bookmark.url.clone();
         let parent_for_rename = container.root()
@@ -757,31 +886,39 @@ fn refresh_bookmark_manager(
                     &tabs_for_rename,
                     &active_for_rename,
                     &bar_for_rename,
+                    &search_for_rename,
                 );
             }
         });
 
-        let remove = gtk::Button::new();
-        remove.set_child(Some(&gtk::Image::from_icon_name("user-trash-symbolic")));
-        remove.set_tooltip_text(Some("Eliminar marcador"));
-        remove.add_css_class("flat");
+        let remove = icon_action_button("user-trash-symbolic", "Quitar marcador");
         let store_for_remove = Rc::clone(store);
         let url_for_remove = bookmark.url.clone();
-        let list_ref = container.downgrade();
+        let list_for_remove = container.downgrade();
         let bar_for_remove = bookmark_bar.clone();
         let tabs_for_remove = tabs.clone();
         let active_for_remove = Rc::clone(active_id);
+        let search_for_remove = search.clone();
         remove.connect_clicked(move |_| {
-            if let Some(store) = store_for_remove.borrow_mut().as_mut() {
-                let _ = store.remove(&url_for_remove);
+            let result = match store_for_remove.borrow_mut().as_mut() {
+                Some(store) => store.remove(&url_for_remove),
+                None => Err("No se pudo cargar el almacén de marcadores.".to_string()),
+            };
+            if let Err(error) = result {
+                show_alert(None, "No se pudo quitar el marcador", &error);
+                return;
             }
-            if let Some(list) = list_ref.upgrade() {
-                refresh_bookmark_manager(&list, &store_for_remove, &tabs_for_remove,
-                    &active_for_remove, &bar_for_remove);
+            if let Some(list) = list_for_remove.upgrade() {
+                refresh_bookmark_manager(
+                    &list, &store_for_remove, &tabs_for_remove, &active_for_remove,
+                    &bar_for_remove, &search_for_remove,
+                );
             }
             refresh_bookmark_bar(&bar_for_remove, &store_for_remove,
                 &tabs_for_remove, &active_for_remove);
         });
+
+        row.append(&details);
         row.append(&open);
         row.append(&rename);
         row.append(&remove);
@@ -1051,7 +1188,7 @@ fn refresh_search_provider_buttons(provider: &navigation::SearchProvider) {
         });
     });
 }
-fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, label: &str, icon_name: &str, uri: &str) {
+fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, label: &str, icon_name: &str, uri: &str) -> gtk::Button {
     let shortcut = gtk::Button::new();
     let content = gtk::Box::new(gtk::Orientation::Vertical, 5);
     content.set_halign(gtk::Align::Center);
@@ -1082,6 +1219,75 @@ fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, lab
         }
     });
     shortcuts.append(&shortcut);
+    shortcut
+}
+
+fn append_removable_start_shortcut(
+    shortcuts: &gtk::FlowBox,
+    tabs: &Tabs,
+    tab_id: u32,
+    title: &str,
+    uri: &str,
+    store: &Rc<RefCell<bookmarks::BookmarkStore>>,
+    status: &gtk::glib::WeakRef<gtk::Label>,
+) {
+    let button = append_start_shortcut(
+        shortcuts, tabs, tab_id, title, "web-browser-symbolic", uri,
+    );
+    let gesture = gtk::GestureClick::new();
+    gesture.set_button(gtk::gdk::BUTTON_SECONDARY);
+    let button_ref = button.downgrade();
+    let flow_ref = shortcuts.downgrade();
+    let store_for_remove = Rc::clone(store);
+    let status_for_remove = status.clone();
+    let url = uri.to_string();
+    gesture.connect_pressed(move |gesture, _, _, _| {
+        gesture.set_state(gtk::EventSequenceState::Claimed);
+        let parent = button_ref.upgrade()
+            .and_then(|button| button.root())
+            .and_then(|root| root.downcast::<gtk::Window>().ok());
+        let store_for_confirm = Rc::clone(&store_for_remove);
+        let button_for_confirm = button_ref.clone();
+        let flow_for_confirm = flow_ref.clone();
+        let status_for_confirm = status_for_remove.clone();
+        let url_for_confirm = url.clone();
+        choose_alert(
+            parent.as_ref(),
+            "¿Quitar este acceso?",
+            "El acceso se quitará de la página de inicio. No se borrarán datos del sitio.",
+            &["Cancelar", "Quitar"],
+            0,
+            move |response| {
+                if response != Ok(1) {
+                    return;
+                }
+                let result = store_for_confirm.borrow_mut().remove(&url_for_confirm);
+                match result {
+                    Ok(true) => {
+                        if let (Some(button), Some(flow)) =
+                            (button_for_confirm.upgrade(), flow_for_confirm.upgrade())
+                        {
+                            if let Some(child) = button.parent()
+                                .and_downcast::<gtk::FlowBoxChild>() {
+                                flow.remove(&child);
+                            }
+                        }
+                    }
+                    Ok(false) => {
+                        if let Some(status) = status_for_confirm.upgrade() {
+                            status.set_text("El acceso ya no existe.");
+                        }
+                    }
+                    Err(error) => {
+                        if let Some(status) = status_for_confirm.upgrade() {
+                            status.set_text(&format!("No se pudo quitar el acceso: {error}"));
+                        }
+                    }
+                }
+            },
+        );
+    });
+    button.add_controller(gesture);
 }
 
 fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settings::BrowserSettings>>, session: &webkit6::NetworkSession,
@@ -1245,7 +1451,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     });
     if let Some(store) = &start_shortcuts_store {
         for entry in store.borrow().entries().to_vec() {
-            append_start_shortcut(&shortcuts, tabs, id, &entry.title, "web-browser-symbolic", &entry.url);
+            append_removable_start_shortcut(
+                &shortcuts, tabs, id, &entry.title, &entry.url, store, &controls.status,
+            );
         }
     }
     let add_shortcut = gtk::Button::new();
@@ -1253,7 +1461,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     add_content.set_halign(gtk::Align::Center);
     add_content.set_valign(gtk::Align::Center);
     let add_icon = gtk::Image::from_icon_name("list-add-symbolic");
-    add_icon.set_pixel_size(26);
+    add_icon.set_pixel_size(30);
     add_content.append(&add_icon);
     add_content.append(&gtk::Label::new(Some("Agregar")));
     add_shortcut.set_child(Some(&add_content));
@@ -1310,7 +1518,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
                 return;
             }
             if let (Some(flow), Some(tabs)) = (shortcuts_save.upgrade(), tabs_save.upgrade()) {
-                append_start_shortcut(&flow, &tabs, id, title.trim(), "web-browser-symbolic", &url);
+                append_removable_start_shortcut(
+                    &flow, &tabs, id, title.trim(), &url, store, &status_save,
+                );
                 if let Some(child) = add_save.parent().and_downcast::<gtk::FlowBoxChild>() {
                     child.set_child(None::<&gtk::Widget>);
                     flow.remove(&child);
@@ -1330,16 +1540,19 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let heading_clamp = adw::Clamp::new();
     heading_clamp.set_maximum_size(840);
     heading_clamp.set_tightening_threshold(840);
+    heading_clamp.set_hexpand(true);
     heading_clamp.set_child(Some(&heading_row));
     start_content.append(&heading_clamp);
     let search_clamp = adw::Clamp::new();
     search_clamp.set_maximum_size(840);
     search_clamp.set_tightening_threshold(840);
+    search_clamp.set_hexpand(true);
     search_clamp.set_child(Some(&search_row));
     start_content.append(&search_clamp);
     let shortcuts_clamp = adw::Clamp::new();
     shortcuts_clamp.set_maximum_size(840);
     shortcuts_clamp.set_tightening_threshold(840);
+    shortcuts_clamp.set_hexpand(true);
     shortcuts_clamp.set_child(Some(&shortcuts));
     start_content.append(&shortcuts_clamp);
 
@@ -1347,6 +1560,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     features.set_selection_mode(gtk::SelectionMode::None);
     features.set_max_children_per_line(3);
     features.set_column_spacing(28);
+    features.set_homogeneous(true);
+    features.set_halign(gtk::Align::Fill);
+    features.set_hexpand(true);
     features.add_css_class("kalsit-features");
     for (icon_name, title, detail) in [
         ("security-high-symbolic", "Navegación segura", "Tu privacidad, primero."),
@@ -1371,11 +1587,15 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let features_clamp = adw::Clamp::new();
     features_clamp.set_maximum_size(840);
     features_clamp.set_tightening_threshold(840);
+    features_clamp.set_hexpand(true);
     features_clamp.set_child(Some(&features));
     start_content.append(&features_clamp);
 
     let background_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    background_row.set_halign(gtk::Align::Center);
+    background_row.set_halign(gtk::Align::End);
+    background_row.set_valign(gtk::Align::End);
+    background_row.set_margin_end(16);
+    background_row.set_margin_bottom(14);
     let background_label = gtk::Label::new(Some("Paisaje"));
     background_label.add_css_class("kalsit-background-label");
     let background_picker = gtk::DropDown::from_strings(&[
@@ -1408,9 +1628,10 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     });
     background_row.append(&background_label);
     background_row.append(&background_picker);
-    start_content.append(&background_row);
+    start.add_overlay(&background_row);
     let start_scroll = gtk::ScrolledWindow::new();
     start_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    start_scroll.set_vexpand(true);
     start_scroll.set_child(Some(&start_content));
     start.add_overlay(&start_scroll);
     stack.add_named(&start, Some("start"));
@@ -1853,14 +2074,10 @@ fn main() -> gtk::glib::ExitCode {
         downloads_popover.set_child(Some(&downloads_list));
         downloads::attach(&session, &downloads_list, &downloads_indicator, &downloads_label, &downloads_popover);
         let history_popover = gtk::Popover::new();
-        let history_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        history_list.set_margin_top(8);
-        history_list.set_margin_bottom(8);
-        history_list.set_margin_start(8);
-        history_list.set_margin_end(8);
-        history_popover.set_child(Some(&history_list));
+        let (history_panel, history_search, history_list, history_clear) =
+            panel_shell("Historial");
+        history_popover.set_child(Some(&history_panel));
 
-        // Build the history menu when it is opened, not on every page commit.
         let history_for_popover = Rc::clone(&history);
         let tabs_for_popover = Rc::downgrade(&tabs);
         let active_for_popover = Rc::clone(&active_id);
@@ -1870,12 +2087,54 @@ fn main() -> gtk::glib::ExitCode {
                 (history_list_for_popover.upgrade(), tabs_for_popover.upgrade())
             {
                 refresh_history_list(
-                    &list,
-                    &history_for_popover,
-                    &Rc::downgrade(&tabs),
-                    &active_for_popover,
+                    &list, &history_for_popover, &Rc::downgrade(&tabs), &active_for_popover,
                 );
             }
+        });
+        let history_list_for_search = history_list.downgrade();
+        let history_for_search = Rc::clone(&history);
+        let tabs_for_search = Rc::downgrade(&tabs);
+        let active_for_search = Rc::clone(&active_id);
+        history_search.connect_changed(move |entry| {
+            HISTORY_FILTER.with(|filter| *filter.borrow_mut() = entry.text().to_string());
+            if let (Some(list), Some(tabs)) =
+                (history_list_for_search.upgrade(), tabs_for_search.upgrade()) {
+                refresh_history_list(
+                    &list, &history_for_search, &Rc::downgrade(&tabs), &active_for_search,
+                );
+            }
+        });
+        let history_for_clear = Rc::clone(&history);
+        let history_list_for_clear = history_list.downgrade();
+        let tabs_for_clear = Rc::downgrade(&tabs);
+        let active_for_clear = Rc::clone(&active_id);
+        let history_parent = history_panel.downgrade();
+        history_clear.connect_clicked(move |_| {
+            let parent = history_parent.upgrade()
+                .and_then(|panel| panel.root())
+                .and_then(|root| root.downcast::<gtk::Window>().ok());
+            let history_for_confirm = Rc::clone(&history_for_clear);
+            let list_for_confirm = history_list_for_clear.clone();
+            let tabs_for_confirm = tabs_for_clear.clone();
+            let active_for_confirm = Rc::clone(&active_for_clear);
+            choose_alert(
+                parent.as_ref(),
+                "¿Borrar todo el historial?",
+                "Solo se vaciará la lista reciente de Kalsit. No se borrarán cookies, caché ni datos de sitios.",
+                &["Cancelar", "Borrar"],
+                0,
+                move |response| {
+                    if response != Ok(1) { return; }
+                    history_for_confirm.borrow_mut().clear();
+                    HISTORY_FILTER.with(|filter| filter.borrow_mut().clear());
+                    if let (Some(list), Some(tabs)) =
+                        (list_for_confirm.upgrade(), tabs_for_confirm.upgrade()) {
+                        refresh_history_list(
+                            &list, &history_for_confirm, &Rc::downgrade(&tabs), &active_for_confirm,
+                        );
+                    }
+                },
+            );
         });
         let bookmark_button = icon_button("star-new-symbolic", "Guardar esta página en marcadores");
         let address = gtk::Entry::new();
@@ -1988,13 +2247,82 @@ fn main() -> gtk::glib::ExitCode {
         bookmarks_button.set_tooltip_text(Some("Administrar marcadores"));
         bookmarks_button.add_css_class("kalsit-menu-item");
         let bookmarks_popover = gtk::Popover::new();
-        let bookmarks_list = gtk::Box::new(gtk::Orientation::Vertical, 5);
-        bookmarks_list.set_margin_top(8);
-        bookmarks_list.set_margin_bottom(8);
-        bookmarks_list.set_margin_start(8);
-        bookmarks_list.set_margin_end(8);
-        bookmarks_list.set_width_request(300);
-        bookmarks_popover.set_child(Some(&bookmarks_list));
+        let (bookmarks_panel, bookmarks_search, bookmarks_list, bookmarks_clear) =
+            panel_shell("Marcadores");
+        bookmarks_popover.set_child(Some(&bookmarks_panel));
+        let bookmarks_for_panel = Rc::clone(&bookmarks);
+        let tabs_for_panel = tabs.clone();
+        let active_for_panel = Rc::clone(&active_id);
+        let bar_for_panel = bookmark_bar.clone();
+        let search_for_panel = bookmarks_search.clone();
+        bookmarks_popover.connect_show(move |_| {
+            refresh_bookmark_manager(
+                &bookmarks_list, &bookmarks_for_panel, &tabs_for_panel,
+                &active_for_panel, &bar_for_panel, &search_for_panel,
+            );
+        });
+        let list_for_search = bookmarks_list.downgrade();
+        let store_for_search = Rc::clone(&bookmarks);
+        let tabs_for_search = tabs.clone();
+        let active_for_search = Rc::clone(&active_id);
+        let bar_for_search = bookmark_bar.clone();
+        let search_for_search = bookmarks_search.clone();
+        bookmarks_search.connect_changed(move |_| {
+            if let Some(list) = list_for_search.upgrade() {
+                refresh_bookmark_manager(
+                    &list, &store_for_search, &tabs_for_search, &active_for_search,
+                    &bar_for_search, &search_for_search,
+                );
+            }
+        });
+        let store_for_clear = Rc::clone(&bookmarks);
+        let list_for_clear = bookmarks_list.downgrade();
+        let tabs_for_clear = tabs.clone();
+        let active_for_clear = Rc::clone(&active_id);
+        let bar_for_clear = bookmark_bar.clone();
+        let search_for_clear = bookmarks_search.clone();
+        let panel_for_clear = bookmarks_panel.downgrade();
+        bookmarks_clear.connect_clicked(move |_| {
+            let parent = panel_for_clear.upgrade()
+                .and_then(|panel| panel.root())
+                .and_then(|root| root.downcast::<gtk::Window>().ok());
+            let store_for_confirm = Rc::clone(&store_for_clear);
+            let list_for_confirm = list_for_clear.clone();
+            let tabs_for_confirm = tabs_for_clear.clone();
+            let active_for_confirm = Rc::clone(&active_for_clear);
+            let bar_for_confirm = bar_for_clear.clone();
+            let search_for_confirm = search_for_clear.clone();
+            choose_alert(
+                parent.as_ref(),
+                "¿Borrar todos los marcadores?",
+                "Se quitarán los marcadores guardados. Los archivos y datos de los sitios no se modificarán.",
+                &["Cancelar", "Borrar"],
+                0,
+                move |response| {
+                    if response != Ok(1) { return; }
+                    let urls = store_for_confirm.borrow().as_ref()
+                        .map(|store| store.entries().iter().map(|entry| entry.url.clone()).collect::<Vec<_>>())
+                        .unwrap_or_default();
+                    if let Some(store) = store_for_confirm.borrow_mut().as_mut() {
+                        for url in urls {
+                            if let Err(error) = store.remove(&url) {
+                                show_alert(None, "No se pudieron borrar todos los marcadores", &error);
+                                break;
+                            }
+                        }
+                    }
+                    if let Some(list) = list_for_confirm.upgrade() {
+                        refresh_bookmark_manager(
+                            &list, &store_for_confirm, &tabs_for_confirm,
+                            &active_for_confirm, &bar_for_confirm, &search_for_confirm,
+                        );
+                    }
+                    refresh_bookmark_bar(
+                        &bar_for_confirm, &store_for_confirm, &tabs_for_confirm, &active_for_confirm,
+                    );
+                },
+            );
+        });
 
         let menu_button = gtk::MenuButton::new();
         menu_button.set_child(Some(&gtk::Image::from_icon_name("open-menu-symbolic")));
@@ -2543,7 +2871,22 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
 .kalsit-features { background: rgba(20,28,60,0.82); border: 1px solid rgba(140,155,255,0.3); border-radius: 18px; padding: 12px; margin-top: 18px; color: #ffffff; }\
 .kalsit-features image { color: #7aa2ff; }\
 .kalsit-start-subtitle { font-size: 1.05em; opacity: 0.76; margin-top: 8px; }\
-             .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }"
+             .kalsit-status { padding: 7px 12px; opacity: 0.72; font-size: 0.88em; border-top: 1px solid alpha(@theme_fg_color, 0.08); }\
+             .kalsit-data-panel { background: #101a30; color: #edf1ff; }\
+             .kalsit-panel-search { min-height: 34px; border-radius: 10px; background: #17243d; border: 1px solid #2c3c5c; color: #edf1ff; }\
+             .kalsit-panel-scroll { background: transparent; }\
+             .kalsit-panel-row { min-height: 48px; padding: 5px 4px; border-radius: 9px; }\
+             .kalsit-panel-row:hover { background: alpha(#a78bfa, 0.12); }\
+             .kalsit-panel-primary { color: #f0efff; font-size: 0.94em; }\
+             .kalsit-panel-secondary { color: #a8b4cb; font-size: 0.78em; }\
+             .kalsit-panel-action { min-width: 30px; min-height: 30px; padding: 0; border-radius: 8px; }\
+             .kalsit-panel-action:hover { background: alpha(#b7a6ff, 0.20); }\
+             .kalsit-panel-clear { color: #aab6cc; font-size: 0.86em; padding: 4px 8px; }\
+             .kalsit-panel-clear:hover { color: #e5e9f5; background: alpha(#a78bfa, 0.12); }\
+             .kalsit-shortcut { transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\
+             .kalsit-shortcut:hover { box-shadow: 0 4px 16px alpha(#8c9bff, 0.18); }\
+             .kalsit-background-picker { min-height: 28px; padding: 0 5px; font-size: 0.82em; }\
+             .kalsit-background-label { font-size: 0.78em; }"
         );
         gtk::style_context_add_provider_for_display(
             &gtk::prelude::WidgetExt::display(&window),
