@@ -93,7 +93,7 @@ pub(super) fn build(
         }
     }
     search_row.append(&start_search_button);
-    search_row.append(&search);\n    search_row.append(&search);
+    search_row.append(&search);
     let shortcuts = gtk::FlowBox::new();
     shortcuts.set_halign(gtk::Align::Fill);
     shortcuts.set_hexpand(true);
@@ -102,6 +102,7 @@ pub(super) fn build(
     shortcuts.set_max_children_per_line(5);
     shortcuts.set_min_children_per_line(1);
     shortcuts.set_homogeneous(true);
+    shortcuts.set_margin_bottom(56);
     shortcuts.set_row_spacing(10);
     shortcuts.set_column_spacing(10);
     for (label, icon_name, uri) in [
@@ -211,10 +212,6 @@ pub(super) fn build(
     });
     shortcuts.append(&add_shortcut);
 
-    let eyebrow = gtk::Label::new(Some("Navega. Descubre. Explora."));
-    eyebrow.add_css_class("kalsit-start-eyebrow");
-    eyebrow.set_xalign(0.0);
-    titles.append(&eyebrow);
     let heading_clamp = adw::Clamp::new();
     heading_clamp.set_maximum_size(120);
     heading_clamp.set_tightening_threshold(120);
