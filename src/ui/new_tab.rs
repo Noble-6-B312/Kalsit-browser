@@ -69,15 +69,12 @@ pub(super) fn build(
     search_row.add_css_class("kalsit-search-pill");
     search_row.set_halign(gtk::Align::Fill);
     search_row.set_hexpand(true);
-    search_row.set_height_request(60);
-    search_row.append(&search);
+    search_row.set_height_request(44);
     let start_search_button = gtk::MenuButton::new();
     start_search_button.set_valign(gtk::Align::Center);
     let provider_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     provider_content.set_valign(gtk::Align::Center);
     provider_content.append(&search_provider_icon(&settings.borrow().search_provider.id));
-    provider_content.append(&gtk::Label::new(Some(&settings.borrow().search_provider.name)));
-    provider_content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
     start_search_button.set_child(Some(&provider_content));
     register_search_provider_button(&start_search_button);
     start_search_button.set_tooltip_text(Some("Cambiar buscador"));
@@ -99,7 +96,8 @@ pub(super) fn build(
             add_search_provider_option(settings.borrow().search_provider.clone(), &start_search_options, settings, &status);
         }
     }
-    search_row.append(&start_search_button);\n    search_row.append(&search);
+    search_row.append(&start_search_button);
+    search_row.append(&search);\n    search_row.append(&search);
     let shortcuts = gtk::FlowBox::new();
     shortcuts.set_halign(gtk::Align::Fill);
     shortcuts.set_hexpand(true);
@@ -213,20 +211,20 @@ pub(super) fn build(
     eyebrow.set_xalign(0.0);
     titles.append(&eyebrow);
     let heading_clamp = adw::Clamp::new();
-    heading_clamp.set_maximum_size(840);
-    heading_clamp.set_tightening_threshold(840);
+    heading_clamp.set_maximum_size(120);
+    heading_clamp.set_tightening_threshold(120);
     heading_clamp.set_hexpand(true);
     heading_clamp.set_child(Some(&heading_row));
     start_content.append(&heading_clamp);
     let search_clamp = adw::Clamp::new();
-    search_clamp.set_maximum_size(840);
-    search_clamp.set_tightening_threshold(840);
+    search_clamp.set_maximum_size(600);
+    search_clamp.set_tightening_threshold(600);
     search_clamp.set_hexpand(true);
     search_clamp.set_child(Some(&search_row));
     start_content.append(&search_clamp);
     let shortcuts_clamp = adw::Clamp::new();
-    shortcuts_clamp.set_maximum_size(840);
-    shortcuts_clamp.set_tightening_threshold(840);
+    shortcuts_clamp.set_maximum_size(720);
+    shortcuts_clamp.set_tightening_threshold(720);
     shortcuts_clamp.set_hexpand(true);
     shortcuts_clamp.set_child(Some(&shortcuts));
     start_content.append(&shortcuts_clamp);
