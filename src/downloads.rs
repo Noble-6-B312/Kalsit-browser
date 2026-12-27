@@ -723,6 +723,8 @@ pub fn attach(
             let reservations_for_dialog = Rc::clone(&reservations_for_destination);
             let failed_for_dialog = Rc::clone(&failed_for_destination);
             let name_for_dialog = name_for_destination.clone();
+            let row_for_dialog = row_for_destination.clone();
+            let filter_for_dialog = Rc::clone(&filter_for_destination);
             let parent = gtk::Application::default().active_window();
             dialog.save(
                 parent.as_ref(),
@@ -811,12 +813,12 @@ pub fn attach(
                                 .unwrap_or("Descarga"),
                         );
                     }
-                    if let Some(row) = row_for_destination.upgrade() {
+                    if let Some(row) = row_for_dialog.upgrade() {
                         let filename = destination.file_name()
                             .and_then(|value| value.to_str())
                             .unwrap_or("Descarga");
                         row.set_widget_name(filename);
-                        let query = filter_for_destination.borrow().to_lowercase();
+                        let query = filter_for_dialog.borrow().to_lowercase();
                         row.set_visible(query.is_empty() || filename.to_lowercase().contains(&query));
                     }
                 },
