@@ -47,10 +47,6 @@ pub(super) fn build(
     let search = gtk::Entry::new();
     search.add_css_class("kalsit-start-search");
     search.set_placeholder_text(Some("Buscar en la web..."));
-    search.set_icon_from_icon_name(
-        gtk::EntryIconPosition::Primary,
-        Some("system-search-symbolic"),
-    );
     search.set_width_chars(12);
     search.set_max_width_chars(52);
     search.set_halign(gtk::Align::Fill);
@@ -102,6 +98,7 @@ pub(super) fn build(
     shortcuts.set_halign(gtk::Align::Fill);
     shortcuts.set_hexpand(true);
     shortcuts.set_selection_mode(gtk::SelectionMode::None);
+    shortcuts.add_css_class("kalsit-shortcuts-grid");
     shortcuts.set_max_children_per_line(5);
     shortcuts.set_min_children_per_line(1);
     shortcuts.set_homogeneous(true);
@@ -133,10 +130,18 @@ pub(super) fn build(
     let add_content = gtk::Box::new(gtk::Orientation::Vertical, 5);
     add_content.set_halign(gtk::Align::Center);
     add_content.set_valign(gtk::Align::Center);
+    let add_tile = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    add_tile.set_size_request(48, 48);
+    add_tile.set_halign(gtk::Align::Center);
+    add_tile.set_valign(gtk::Align::Center);
+    add_tile.add_css_class("kalsit-shortcut-icon-tile");
     let add_icon = gtk::Image::from_icon_name("list-add-symbolic");
-    add_icon.set_pixel_size(30);
-    add_content.append(&add_icon);
-    add_content.append(&gtk::Label::new(Some("Agregar")));
+    add_icon.set_pixel_size(32);
+    add_tile.append(&add_icon);
+    add_content.append(&add_tile);
+    let add_label = gtk::Label::new(Some("Agregar"));
+    add_label.add_css_class("kalsit-shortcut-label");
+    add_content.append(&add_label);
     add_shortcut.set_child(Some(&add_content));
     add_shortcut.add_css_class("kalsit-shortcut");
     let shortcuts_weak = shortcuts.downgrade();
