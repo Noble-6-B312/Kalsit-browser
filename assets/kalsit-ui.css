@@ -132,7 +132,6 @@ button.kalsit-shortcut:hover {
 }
 
 /* Ajustes visuales fieles a la maqueta de Kalsit. */
-.kalsit-start-logo-backing { all: unset; }
 .kalsit-start-logo {
   min-width: 100px;
   min-height: 100px;
@@ -174,7 +173,6 @@ button.kalsit-shortcut:hover {
   color: #edf0ff;
   font-size: 13px;
 }
-.kalsit-shortcuts-grid { column-spacing: 14px; row-spacing: 14px; }
 button.kalsit-shortcut {
   min-width: 112px;
   min-height: 112px;
