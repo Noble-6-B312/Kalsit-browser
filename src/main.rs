@@ -2121,6 +2121,7 @@ fn main() -> gtk::glib::ExitCode {
         bookmarks_popover.set_parent(&menu_button);
 
         let main_menu = gtk::Popover::new();
+        main_menu.set_has_arrow(false);
         let menu_content = gtk::Box::new(gtk::Orientation::Vertical, 8);
         menu_content.set_margin_top(12);
         menu_content.set_margin_bottom(10);
@@ -2170,11 +2171,11 @@ fn main() -> gtk::glib::ExitCode {
 
         let menu_scroll = gtk::ScrolledWindow::new();
         menu_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-        menu_scroll.set_min_content_height(360);
-        menu_scroll.set_max_content_height(500);
+        menu_scroll.set_min_content_height(200);
+        menu_scroll.set_max_content_height(650);
         menu_scroll.set_vexpand(true);
         menu_scroll.set_hexpand(true);
-        menu_scroll.set_propagate_natural_height(false);
+        menu_scroll.set_propagate_natural_height(true);
         let menu_list = gtk::Box::new(gtk::Orientation::Vertical, 2);
         menu_list.set_vexpand(true);
         menu_list.add_css_class("kalsit-menu-list");
