@@ -1169,18 +1169,18 @@ pub(crate) fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_i
     content.set_valign(gtk::Align::Center);
 
     let tile = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    tile.set_size_request(48, 48);
+    tile.set_size_request(95, 95);
     tile.set_halign(gtk::Align::Center);
     tile.set_valign(gtk::Align::Center);
     tile.add_css_class("kalsit-shortcut-icon-tile");
 
     let icon = match icon_name {
         "youtube" | "discord" | "github" | "steam" | "web-browser-symbolic" => {
-            kalsit_asset_image(if icon_name == "web-browser-symbolic" { "web" } else { icon_name }, 32)
+            kalsit_asset_image(if icon_name == "web-browser-symbolic" { "web" } else { icon_name }, 36)
         },
         _ => {
             let image = gtk::Image::from_icon_name(icon_name);
-            image.set_pixel_size(32);
+            image.set_pixel_size(36);
             image
         }
     };
@@ -2137,52 +2137,32 @@ fn main() -> gtk::glib::ExitCode {
         menu_search.add_css_class("kalsit-menu-search");
         menu_content.append(&menu_search);
 
-        let menu_tiles = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        menu_tiles.set_homogeneous(true);
-        menu_tiles.add_css_class("kalsit-menu-tiles");
-        let menu_new_tab = gtk::Button::new();
-        let new_tab_tile = gtk::Box::new(gtk::Orientation::Vertical, 5);
-        new_tab_tile.set_halign(gtk::Align::Center);
-        let new_tab_tile_icon = gtk::Image::from_icon_name("tab-new-symbolic");
-        new_tab_tile_icon.set_pixel_size(23);
-        let new_tab_tile_label = gtk::Label::new(Some("Nueva pestaña"));
-        new_tab_tile_label.set_wrap(true);
-        new_tab_tile_label.set_justify(gtk::Justification::Center);
-        new_tab_tile.append(&new_tab_tile_icon);
-        new_tab_tile.append(&new_tab_tile_label);
-        menu_new_tab.set_child(Some(&new_tab_tile));
-        menu_new_tab.add_css_class("kalsit-menu-tile");
-        menu_new_tab.set_tooltip_text(Some("Nueva pestaña (Ctrl+T)"));
-
-        let history_tile = gtk::Box::new(gtk::Orientation::Vertical, 5);
-        history_tile.set_halign(gtk::Align::Center);
-        history_icon.set_pixel_size(23);
-        history_label.set_hexpand(false);
-        history_label.set_halign(gtk::Align::Center);
-        history_label.set_justify(gtk::Justification::Center);
-        history_tile.append(&history_icon);
-        history_tile.append(&history_label);
-        history_button.set_child(Some(&history_tile));
-        history_button.remove_css_class("kalsit-menu-item");
-        history_button.add_css_class("kalsit-menu-tile");
-        history_button.set_tooltip_text(Some("Historial (Ctrl+H)"));
-
-        let downloads_tile = gtk::Box::new(gtk::Orientation::Vertical, 5);
-        downloads_tile.set_halign(gtk::Align::Center);
-        downloads_label.set_hexpand(false);
-        downloads_label.set_halign(gtk::Align::Center);
-        downloads_label.set_justify(gtk::Justification::Center);
-        downloads_tile.append(&downloads_icon_slot);
-        downloads_tile.append(&downloads_label);
-        downloads_button.set_child(Some(&downloads_tile));
-        downloads_button.remove_css_class("kalsit-menu-item");
-        downloads_button.add_css_class("kalsit-menu-tile");
-        downloads_button.set_tooltip_text(Some("Descargas (Ctrl+J)"));
-
-        menu_tiles.append(&menu_new_tab);
-        menu_tiles.append(&history_button);
-        menu_tiles.append(&downloads_button);
-        menu_content.append(&menu_tiles);
+        // Acciones rápidas en filas planas; sin tarjetas grandes en la cabecera.
+        let flat_row = |button: &gtk::Button, icon_name: &str, label: &str, shortcut: &str| {
+            let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+            content.set_margin_start(8);
+            content.set_margin_end(8);
+            let icon = gtk::Image::from_icon_name(icon_name);
+            icon.set_pixel_size(16);
+            let text = gtk::Label::new(Some(label));
+            text.set_xalign(0.0);
+            text.set_hexpand(true);
+            content.append(&icon);
+            content.append(&text);
+            if !shortcut.is_empty() {
+                let key = gtk::Label::new(Some(shortcut));
+                key.add_css_class("dim-label");
+                content.append(&key);
+            }
+            button.set_child(Some(&content));
+            button.add_css_class("flat");
+            button.add_css_class("kalsit-menu-item");
+            button.remove_css_class("kalsit-menu-tile");
+            button.set_hexpand(true);
+        };
+        flat_row(&menu_new_tab, "tab-new-symbolic", "Nueva pestaña", "Ctrl+T");
+        flat_row(&history_button, "document-open-recent-symbolic", "Historial", "Ctrl+H");
+        flat_row(&downloads_button, "folder-download-symbolic", "Descargas", "Ctrl+J");
 
         let menu_scroll = gtk::ScrolledWindow::new();
         menu_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
@@ -2197,6 +2177,9 @@ fn main() -> gtk::glib::ExitCode {
 
         // Grupo 1: marcadores.
         let menu_group_bookmarks = ui::menu::group();
+        menu_group_bookmarks.append(&menu_new_tab);
+        menu_group_bookmarks.append(&history_button);
+        menu_group_bookmarks.append(&downloads_button);
         menu_group_bookmarks.append(&bookmarks_button);
         menu_list.append(&menu_group_bookmarks);
 
