@@ -2077,8 +2077,11 @@ fn main() -> gtk::glib::ExitCode {
         downloads_content.set_margin_end(8);
         let downloads_icon = gtk::Image::from_icon_name("folder-download-symbolic");
         downloads_icon.set_pixel_size(18);
-        downloads_content.append(&downloads_icon);
-        downloads_content.append(&downloads_indicator);
+        let downloads_icon_slot = gtk::Overlay::new();
+        downloads_icon_slot.set_child(Some(&downloads_icon));
+        downloads_indicator.set_size_request(18, 18);
+        downloads_icon_slot.add_overlay(&downloads_indicator);
+        downloads_content.append(&downloads_icon_slot);
         downloads_content.append(&downloads_label);
         let downloads_shortcut = gtk::Label::new(Some("Ctrl+J"));
         downloads_shortcut.add_css_class("dim-label");
