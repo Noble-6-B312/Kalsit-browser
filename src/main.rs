@@ -1039,7 +1039,12 @@ fn refresh_search_provider_buttons(provider: &navigation::SearchProvider) {
             let Some(button) = weak.upgrade() else { return false };
             let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
             content.append(&search_provider_icon(&provider.id));
-            content.append(&gtk::Label::new(Some(&provider.name)));
+            let label = if button.has_css_class("kalsit-menu-provider") {
+                format!("Buscador: {}", provider.name)
+            } else {
+                provider.name.clone()
+            };
+            content.append(&gtk::Label::new(Some(&label)));
             content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
             button.set_child(Some(&content));
             true
@@ -1826,7 +1831,7 @@ fn main() -> gtk::glib::ExitCode {
         history_label.set_hexpand(true);
         history_content.append(&history_label);
         history_button.set_child(Some(&history_content));
-        history_button.add_css_class("kalsit-toolbar-menu");
+        history_button.add_css_class("kalsit-menu-item");
         let downloads_button = gtk::MenuButton::new();
         let downloads_indicator = gtk::Spinner::new();
         downloads_indicator.stop();
@@ -1838,6 +1843,7 @@ fn main() -> gtk::glib::ExitCode {
         downloads_content.append(&downloads_indicator);
         downloads_content.append(&downloads_label);
         downloads_button.set_child(Some(&downloads_content));
+        downloads_button.add_css_class("kalsit-menu-item");
         let downloads_popover = gtk::Popover::new();
         let downloads_list = gtk::Box::new(gtk::Orientation::Vertical, 4);
         downloads_list.set_margin_top(8);
@@ -1939,10 +1945,14 @@ fn main() -> gtk::glib::ExitCode {
         let search_menu_button = gtk::MenuButton::new();
         let search_provider_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         search_provider_content.append(&search_provider_icon(&settings.borrow().search_provider.id));
-        search_provider_content.append(&gtk::Label::new(Some(&settings.borrow().search_provider.name)));
+        search_provider_content.append(&gtk::Label::new(Some(&format!(
+            "Buscador: {}", settings.borrow().search_provider.name
+        ))));
+        search_provider_content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
         search_menu_button.set_child(Some(&search_provider_content));
         register_search_provider_button(&search_menu_button);
-        search_menu_button.add_css_class("kalsit-toolbar-menu");
+        search_menu_button.add_css_class("kalsit-menu-item");
+        search_menu_button.add_css_class("kalsit-menu-provider");
         search_menu_button.set_tooltip_text(Some("Cambiar buscador"));
         let search_popover = gtk::Popover::new();
         let search_options = gtk::Box::new(gtk::Orientation::Vertical, 4);
@@ -1972,10 +1982,13 @@ fn main() -> gtk::glib::ExitCode {
         let bookmarks_button = gtk::MenuButton::new();
         let bookmarks_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         bookmarks_content.append(&gtk::Image::from_icon_name("starred-symbolic"));
-        bookmarks_content.append(&gtk::Label::new(Some("Marcadores")));
+        let bookmarks_label = gtk::Label::new(Some("Marcadores"));
+        bookmarks_label.set_xalign(0.0);
+        bookmarks_label.set_hexpand(true);
+        bookmarks_content.append(&bookmarks_label);
         bookmarks_button.set_child(Some(&bookmarks_content));
         bookmarks_button.set_tooltip_text(Some("Administrar marcadores"));
-        bookmarks_button.add_css_class("kalsit-toolbar-menu");
+        bookmarks_button.add_css_class("kalsit-menu-item");
         let bookmarks_popover = gtk::Popover::new();
         let bookmarks_list = gtk::Box::new(gtk::Orientation::Vertical, 5);
         bookmarks_list.set_margin_top(8);
@@ -2042,6 +2055,7 @@ fn main() -> gtk::glib::ExitCode {
         let menu_quit = menu_action_button("application-exit-symbolic", "Salir de Kalsit", "Ctrl+Q");
         menu_content.append(&menu_quit);
 
+        main_menu.add_css_class("kalsit-main-menu");
         main_menu.set_child(Some(&menu_content));
         menu_button.set_popover(Some(&main_menu));
         toolbar.append(&menu_button);
@@ -2462,10 +2476,14 @@ fn main() -> gtk::glib::ExitCode {
              .kalsit-toolbar button:hover, .kalsit-toolbar menubutton:hover { background: alpha(@theme_fg_color, 0.09); }\
              .kalsit-menu-trigger { min-width: 42px; min-height: 40px; border-radius: 12px; }\
              .kalsit-menu-trigger image { -gtk-icon-size: 20px; }\
+             .kalsit-menu-content { background: #101a30; }\
+             .kalsit-main-menu, .kalsit-main-menu contents { background: #101a30; }\
              .kalsit-menu-content > button, .kalsit-menu-content > menubutton { min-height: 38px; border-radius: 9px; }\
-             .kalsit-menu-content > menubutton { padding: 4px 8px; }\
+             .kalsit-menu-content > menubutton { padding: 0; }\
+             .kalsit-menu-content > menubutton > button { min-height: 38px; border-radius: 9px; padding: 0 8px; background: transparent; box-shadow: none; }\
+             .kalsit-menu-content > menubutton > button:hover { background: alpha(@accent_bg_color, 0.20); }\
              .kalsit-menu-item { min-height: 38px; border-radius: 9px; }\
-             .kalsit-menu-item:hover, .kalsit-menu-content > menubutton:hover { background: alpha(@accent_bg_color, 0.20); }\
+             .kalsit-menu-item:hover { background: alpha(@accent_bg_color, 0.20); }\
              .kalsit-menu-section { padding: 5px 8px 2px; opacity: 0.72; font-size: 0.82em; }\
              .kalsit-address { min-height: 34px; border-radius: 17px; padding-left: 12px; padding-right: 12px; border: 1px solid #344568; background: #101a30; color: #ecebff; }\
              .kalsit-address:focus { border-color: #a78bfa; background: #111d35; }\
@@ -2522,6 +2540,10 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
         let controls_for_keys = controls.clone();
         let history_for_keys = Rc::clone(&history);
         let history_list_for_keys = history_list.clone();
+        let history_popover_for_keys = history_popover.clone();
+        let downloads_popover_for_keys = downloads_popover.clone();
+        let bookmarks_popover_for_keys = bookmarks_popover.clone();
+        let main_menu_for_keys = main_menu.clone();
         let scroller_for_keys = bookmark_scroller.clone();
         let window_for_keys = window.downgrade();
         let app_for_keys = app.clone();
@@ -2562,6 +2584,24 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
             }
             if !control {
                 return gtk::glib::Propagation::Proceed;
+            }
+
+            if key == gtk::gdk::Key::h {
+                main_menu_for_keys.popdown();
+                history_popover_for_keys.popup();
+                return gtk::glib::Propagation::Stop;
+            }
+            if key == gtk::gdk::Key::j {
+                main_menu_for_keys.popdown();
+                downloads_popover_for_keys.popup();
+                return gtk::glib::Propagation::Stop;
+            }
+            if state.contains(gtk::gdk::ModifierType::SHIFT_MASK)
+                && (key == gtk::gdk::Key::o || key == gtk::gdk::Key::O)
+            {
+                main_menu_for_keys.popdown();
+                bookmarks_popover_for_keys.popup();
+                return gtk::glib::Propagation::Stop;
             }
 
             match key {
