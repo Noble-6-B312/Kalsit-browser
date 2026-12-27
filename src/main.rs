@@ -39,8 +39,8 @@ fn icon_button(icon_name: &str, tooltip: &str) -> gtk::Button {
 fn menu_action_button(icon_name: &str, label: &str, shortcut: &str) -> gtk::Button {
     let button = gtk::Button::new();
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    content.set_margin_top(5);
-    content.set_margin_bottom(5);
+    content.set_margin_top(1);
+    content.set_margin_bottom(1);
     content.set_margin_start(8);
     content.set_margin_end(8);
     let image = gtk::Image::from_icon_name(icon_name);
@@ -2454,7 +2454,7 @@ fn main() -> gtk::glib::ExitCode {
         menu_search.connect_changed(move |entry| {
             let query = entry.text().trim().to_lowercase();
             for (widget, keywords) in &targets_for_filter {
-                widget.set_visible(query.is_empty() || keywords.contains(&query.as_str())
+                widget.set_visible(query.is_empty() || keywords.contains(query.as_str())
                     || keywords.split_whitespace().any(|word| word.starts_with(&query)));
             }
         });
@@ -2492,6 +2492,13 @@ fn main() -> gtk::glib::ExitCode {
         find_content.append(&find_close);
         find_popover.set_child(Some(&find_content));
         find_popover.set_parent(&menu_button);
+        let tabs_for_find_closed = Rc::clone(&tabs);
+        let active_for_find_closed = Rc::clone(&active_id);
+        find_popover.connect_closed(move |_| {
+            if let Some(view) = active_view(&tabs_for_find_closed, &active_for_find_closed) {
+                if let Some(controller) = view.find_controller() { controller.search_finish(); }
+            }
+        });
 
         let menu_for_history_row = main_menu.downgrade();
         let history_popover_for_row = history_popover.clone();
@@ -2809,7 +2816,6 @@ fn main() -> gtk::glib::ExitCode {
 
         let tabs_for_find = Rc::clone(&tabs);
         let active_for_find = Rc::clone(&active_id);
-        let find_entry_for_change = find_entry.clone();
         find_entry.connect_changed(move |entry| {
             let query = entry.text();
             if let Some(view) = active_view(&tabs_for_find, &active_for_find) {
@@ -3294,7 +3300,9 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
                 main_menu_for_keys.popdown();
                 if let Some(view) = active_view(&tabs_for_keys, &active_for_keys) {
                     let operation = webkit6::PrintOperation::new(&view);
-                    operation.run_dialog(window_for_keys.upgrade().as_ref());
+                    if let Some(window) = window_for_keys.upgrade() {
+                        operation.run_dialog(Some(&window));
+                    }
                 }
                 return gtk::glib::Propagation::Stop;
             }
