@@ -2153,11 +2153,9 @@ fn main() -> gtk::glib::ExitCode {
         history_content.set_margin_end(8);
         let history_icon = gtk::Image::from_icon_name("document-open-recent-symbolic");
         history_icon.set_pixel_size(18);
-        history_content.append(&history_icon);
         let history_label = gtk::Label::new(Some("Historial"));
         history_label.set_xalign(0.0);
         history_label.set_hexpand(true);
-        history_content.append(&history_label);
         let history_shortcut = gtk::Label::new(Some("Ctrl+H"));
         history_shortcut.add_css_class("dim-label");
         history_content.append(&history_shortcut);
@@ -2181,8 +2179,6 @@ fn main() -> gtk::glib::ExitCode {
         downloads_icon_slot.set_child(Some(&downloads_icon));
         downloads_indicator.set_size_request(18, 18);
         downloads_icon_slot.add_overlay(&downloads_indicator);
-        downloads_content.append(&downloads_icon_slot);
-        downloads_content.append(&downloads_label);
         let downloads_shortcut = gtk::Label::new(Some("Ctrl+J"));
         downloads_shortcut.add_css_class("dim-label");
         downloads_content.append(&downloads_shortcut);
