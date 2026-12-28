@@ -52,6 +52,10 @@ Before adding a dependency to the browser:
 7. Explicitly enable only the intended x86 backend; confirm that MKL and CUDA
    are not pulled in accidentally. Record the native libraries required at
    runtime using `ldd` and `readelf -d`.
+   CTranslate2 4.9.2 documents INT8 on x86-64 when built with Intel MKL or
+   oneDNN. This POC deliberately selects oneDNN and excludes MKL, so INT8 is a
+   valid candidate backend configuration; it is not yet a measured performance
+   result. Do not assume INT8 is faster than FP32 for these Marian models.
 8. Record CTranslate2, oneDNN, converter, compiler, Rust toolchain, enabled
    features, and resulting native-library requirements.
 9. Verify that the program can be packaged and launched on a clean Debian 13
@@ -124,6 +128,13 @@ Record separately for each direction:
 - Cold process startup and first-translation latency.
 - Warm single-sentence latency.
 - Batch latency for 1, 8, and 32 sentences.
+- For each batch size, compare the same converted INT8 artifact loaded as
+  `int8` and `float32`. The runner also exposes `int8_float32` for an explicit
+  INT8-weight/FP32-compute comparison.
+- Record the requested compute type in every run and preserve the complete
+  stderr logs. Do not infer the effective backend from the converted file
+  format alone; verify the CMake configuration and runtime logs as part of
+  the build record.
 - p50 and p95 latency across repeated runs.
 - Peak resident memory after loading and during translation.
 - CPU utilization and sustained throughput.
