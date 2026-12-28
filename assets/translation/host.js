@@ -59,8 +59,8 @@
       if (command.type === "shutdown") {
         closed = true;
         if (worker) {
+          // Let the worker process shutdown and release its WASM context itself.
           worker.postMessage(command);
-          worker.terminate();
           worker = null;
         }
         return;
