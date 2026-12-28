@@ -237,7 +237,7 @@ mod tests {
 }
 
 
-/// Coordinates one page's DOM batches with the shared translation Worker.
+/// Coordinates one page's DOM batches with a future translation engine.
 ///
 /// The caller supplies globally unique batch IDs. Only one batch per page may
 /// be in flight, which keeps the DOM cursor ordered and makes stale Worker
