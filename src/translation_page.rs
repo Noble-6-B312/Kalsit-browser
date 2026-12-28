@@ -180,6 +180,21 @@ mod tests {
     }
 
     #[test]
+    fn rejects_reordered_or_nonsequential_node_ids() {
+        let batch = PageTextBatch {
+            ok: true,
+            token: "document-token-1".into(),
+            items: vec![
+                PageTextItem { id: 2, text: "segundo".into() },
+                PageTextItem { id: 1, text: "primero".into() },
+            ],
+            next_offset: 2,
+            done: true,
+        };
+        assert!(batch.validate(&snapshot(), 0).is_err());
+    }
+
+    #[test]
     fn builds_json_escaped_apply_call() {
         let call = apply_call("document-token-1", &[PageTranslation {
             id: 7,
