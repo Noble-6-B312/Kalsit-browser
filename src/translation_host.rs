@@ -9,6 +9,8 @@ use crate::translation::{WorkerCommand, WorkerEvent};
 
 const CHANNEL: &str = "kalsitTranslation";
 const HOST_URI: &str = "kalsit-translation://assets/translation/host.html";
+const MAX_BRIDGE_MESSAGE_BYTES: usize = 128 * 1024;
+const MAX_QUEUED_EVENTS: usize = 32;
 
 #[derive(Debug, Default)]
 struct HostState {
@@ -36,6 +38,11 @@ impl TranslationHost {
         // Connect before registering the handler to avoid losing an early message.
         manager.connect_script_message_received(Some(CHANNEL), move |_manager, value| {
             let serialized = value.to_string();
+            if serialized.len() > MAX_BRIDGE_MESSAGE_BYTES {
+                *state_for_messages.error.borrow_mut() =
+                    Some("El mensaje del host supera el límite permitido".to_string());
+                return;
+            }
             let message: serde_json::Value = match serde_json::from_str(&serialized) {
                 Ok(message) => message,
                 Err(error) => {
@@ -56,7 +63,15 @@ impl TranslationHost {
                 Some("worker-event") => {
                     let Some(payload) = message.get("payload") else { return };
                     match serde_json::from_value::<WorkerEvent>(payload.clone()) {
-                        Ok(event) => state_for_messages.events.borrow_mut().push_back(event),
+                        Ok(event) => {
+                            let mut events = state_for_messages.events.borrow_mut();
+                            if events.len() >= MAX_QUEUED_EVENTS {
+                                *state_for_messages.error.borrow_mut() =
+                                    Some("La cola de eventos del traductor está llena".to_string());
+                            } else {
+                                events.push_back(event);
+                            }
+                        },
                         Err(error) => {
                             *state_for_messages.error.borrow_mut() =
                                 Some(format!("Evento del Worker no válido: {error}"));
