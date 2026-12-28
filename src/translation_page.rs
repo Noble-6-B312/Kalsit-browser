@@ -1,14 +1,14 @@
 //! Safe, bounded page-content adapter for the translation pipeline.
 //!
-//! The script is injected into an individual page WebView by the browser
-//! controller. It has no native bridge and exposes only a narrow, document-
-//! local API. Native code validates every value returned by the page.
+//! The script is intended for injection into an individual page WebView when
+//! translation is requested. It has no native bridge and exposes only a narrow,
+//! document-local API. Native code validates every value returned by the page.
 
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
-/// JavaScript adapter installed into a page only when translation is requested.
+/// JavaScript adapter to install into a page only when translation is requested.
 pub const PAGE_ADAPTER_SCRIPT: &str = include_str!("../assets/translation/page-adapter.js");
 
 /// Name of the page-local API installed by the adapter.
@@ -33,7 +33,8 @@ impl PageSnapshot {
     pub fn validate(&self) -> Result<(), &'static str> {
         if !self.ok || self.token.is_empty() || self.token.len() > 128
             || !self.token.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.'))
-            || self.count > MAX_PAGE_NODES || self.bytes > MAX_PAGE_SNAPSHOT_BYTES {
+            || self.count > MAX_PAGE_NODES || self.bytes > MAX_PAGE_SNAPSHOT_BYTES
+            || ((self.count == 0) != (self.bytes == 0)) {
             return Err("El documento devolvió una sesión de traducción no válida");
         }
         Ok(())
