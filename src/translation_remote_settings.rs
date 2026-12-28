@@ -1,22 +1,21 @@
 //! Gecko Remote Settings collection canonicalization.
 //!
-//! This module accepts a complete, already-merged collection snapshot.
-//! Incremental changesets must be applied to a local snapshot before calling
-//! this function. Tombstones are removed here; duplicate live IDs are rejected
-//! rather than resolved ambiguously.
+//! Input must be a complete, already-merged collection snapshot. This mirrors
+//! Gecko's current canonicalStringify algorithm: stable sort by id, then remove
+//! every deleted record and every record whose next sorted record has the same
+//! strictly-equal id. Consequently, the last record in a duplicate-id run wins
+//! unless that last record is a tombstone.
 //!
-//! The serialized object has Gecko's current shape:
-//! {"collection":"<bucket>/<collection>","last_modified":"<timestamp>","data":[...]}
-//! serde_json::Map is lexicographically ordered unless preserve_order is enabled.
+//! CanonicalJSON recursively sorts object keys and escapes non-ASCII Unicode
+//! code points as lowercase \u escapes. Keep this behavior aligned with
+//! toolkit/modules/CanonicalJSON.sys.mjs in Firefox.
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 const MAX_RECORDS: usize = 100_000;
 const MAX_CANONICAL_BYTES: usize = 16 * 1024 * 1024;
 
-/// Build the JSON payload used by Gecko's content-signature protocol.
-/// The returned bytes do not include the Content-Signature NUL prefix;
-/// the signature verifier adds it.
+/// Build Gecko's signed JSON payload (without Content-Signature NUL prefix).
 pub fn canonicalize_gecko_collection(
     bucket: &str,
     collection: &str,
@@ -29,51 +28,138 @@ pub fn canonicalize_gecko_collection(
         return Err("La colección supera el límite de registros".into());
     }
 
-    let mut active = Vec::with_capacity(records.len());
-    let mut seen_ids = std::collections::HashSet::with_capacity(records.len());
-
+    let mut sorted = Vec::with_capacity(records.len());
     for record in records {
         let object = record
             .as_object()
             .ok_or_else(|| "Cada registro Remote Settings debe ser un objeto JSON".to_string())?;
         let id = object
             .get("id")
-            .and_then(Value::as_str)
-            .filter(|id| !id.is_empty())
-            .ok_or_else(|| "Cada registro Remote Settings debe tener un id no vacío".to_string())?;
-
-        if object.get("deleted").and_then(Value::as_bool) == Some(true) {
-            continue;
-        }
-        if !seen_ids.insert(id.to_owned()) {
-            return Err(format!("ID duplicado en la instantánea Remote Settings: {id}"));
-        }
-        active.push((id, record));
+            .filter(|id| matches!(id, Value::String(_) | Value::Number(_)))
+            .ok_or_else(|| "Cada registro Remote Settings debe tener un id string o numérico".to_string())?;
+        sorted.push((id.clone(), record));
     }
 
-    active.sort_unstable_by(|a, b| a.0.cmp(b.0));
+    // Rust's slice::sort_by is stable, matching modern JavaScript Array.sort.
+    sorted.sort_by(|a, b| compare_js_ids(&a.0, &b.0));
 
-    // Keep serde_json's default sorted-map behavior; do not enable preserve_order.
-    let mut payload = Map::new();
-    payload.insert(
-        "collection".into(),
-        Value::String(format!("{bucket}/{collection}")),
-    );
-    payload.insert(
-        "last_modified".into(),
-        Value::String(last_modified.to_string()),
-    );
-    payload.insert(
-        "data".into(),
-        Value::Array(active.into_iter().map(|(_, value)| value.clone()).collect()),
-    );
+    let mut active = Vec::with_capacity(sorted.len());
+    for index in 0..sorted.len() {
+        let (id, record) = &sorted[index];
+        let deleted = record
+            .get("deleted")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let superseded = sorted
+            .get(index + 1)
+            .is_some_and(|(next_id, _)| js_strict_equal(id, next_id));
+        if !deleted && !superseded {
+            active.push((*record).clone());
+        }
+    }
 
-    let bytes = serde_json::to_vec(&Value::Object(payload))
-        .map_err(|e| format!("No se pudo serializar la colección canónica: {e}"))?;
-    if bytes.is_empty() || bytes.len() > MAX_CANONICAL_BYTES {
+    let payload = serde_json::json!({
+        "collection": format!("{bucket}/{collection}"),
+        "last_modified": last_modified.to_string(),
+        "data": active,
+    });
+    let mut output = String::new();
+    write_canonical_value(&payload, &mut output)?;
+    if output.is_empty() || output.len() > MAX_CANONICAL_BYTES {
         return Err("El JSON canónico está vacío o supera el límite permitido".into());
     }
-    Ok(bytes)
+    Ok(output.into_bytes())
+}
+
+fn compare_js_ids(left: &Value, right: &Value) -> std::cmp::Ordering {
+    match (left, right) {
+        (Value::String(a), Value::String(b)) => a.encode_utf16().cmp(b.encode_utf16()),
+        _ => {
+            let a = js_number(left);
+            let b = js_number(right);
+            match (a, b) {
+                (Some(a), Some(b)) if a.is_nan() || b.is_nan() => std::cmp::Ordering::Equal,
+                (Some(a), Some(b)) => a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal),
+                _ => std::cmp::Ordering::Equal,
+            }
+        }
+    }
+}
+
+fn js_number(value: &Value) -> Option<f64> {
+    match value {
+        Value::Number(number) => number.as_f64(),
+        Value::String(string) => {
+            if string.trim().is_empty() { Some(0.0) } else { string.trim().parse().ok() }
+        }
+        _ => None,
+    }
+}
+
+fn js_strict_equal(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::String(a), Value::String(b)) => a == b,
+        (Value::Number(a), Value::Number(b)) => a == b,
+        _ => false,
+    }
+}
+
+fn write_canonical_value(value: &Value, output: &mut String) -> Result<(), String> {
+    match value {
+        Value::Null => output.push_str("null"),
+        Value::Bool(value) => output.push_str(if *value { "true" } else { "false" }),
+        Value::Number(value) => output.push_str(&value.to_string()),
+        Value::String(value) => write_canonical_string(value, output),
+        Value::Array(values) => {
+            output.push('[');
+            for (index, value) in values.iter().enumerate() {
+                if index != 0 { output.push(','); }
+                write_canonical_value(value, output)?;
+            }
+            output.push(']');
+        }
+        Value::Object(values) => {
+            output.push('{');
+            let mut keys: Vec<_> = values.keys().collect();
+            keys.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+            for (index, key) in keys.iter().enumerate() {
+                if index != 0 { output.push(','); }
+                write_canonical_string(key, output);
+                output.push(':');
+                write_canonical_value(&values[*key], output)?;
+            }
+            output.push('}');
+        }
+    }
+    Ok(())
+}
+
+fn write_canonical_string(value: &str, output: &mut String) {
+    output.push('"');
+    for character in value.chars() {
+        match character {
+            '"' => output.push_str("\\\""),
+            '\\' => output.push_str("\\\\"),
+            '\u{08}' => output.push_str("\\b"),
+            '\u{0C}' => output.push_str("\\f"),
+            '\n' => output.push_str("\\n"),
+            '\r' => output.push_str("\\r"),
+            '\t' => output.push_str("\\t"),
+            character if (character as u32) < 0x20 => {
+                use std::fmt::Write;
+                let _ = write!(output, "\\u{:04x}", character as u32);
+            }
+            character if character as u32 > 0x7E => {
+                use std::fmt::Write;
+                let mut units = [0u16; 2];
+                for unit in character.encode_utf16(&mut units).iter() {
+                    let _ = write!(output, "\\u{:04x}", unit);
+                }
+            }
+            character => output.push(character),
+        }
+    }
+    output.push('"');
 }
 
 fn validate_segment(name: &str, value: &str) -> Result<(), String> {
@@ -95,8 +181,7 @@ mod tests {
     #[test]
     fn matches_gecko_payload_shape_and_string_timestamp() {
         let records = [json!({"id":"b","value":2}), json!({"id":"a","value":1})];
-        let bytes = canonicalize_gecko_collection("main", "translations-models-v2", 42, &records)
-            .unwrap();
+        let bytes = canonicalize_gecko_collection("main", "translations-models-v2", 42, &records).unwrap();
         assert_eq!(
             std::str::from_utf8(&bytes).unwrap(),
             r#"{"collection":"main/translations-models-v2","data":[{"id":"a","value":1},{"id":"b","value":2}],"last_modified":"42"}"#
@@ -104,32 +189,55 @@ mod tests {
     }
 
     #[test]
-    fn removes_tombstones_before_sorting_and_signing() {
+    fn keeps_last_duplicate_id_like_gecko() {
         let records = [
-            json!({"id":"gone","deleted":true}),
-            json!({"id":"keep","value":"model"}),
+            json!({"id":"same","value":"old"}),
+            json!({"id":"same","value":"new"}),
         ];
-        let bytes = canonicalize_gecko_collection("main", "translations-wasm-v2", 7, &records)
-            .unwrap();
+        let bytes = canonicalize_gecko_collection("main", "models", 1, &records).unwrap();
         let text = std::str::from_utf8(&bytes).unwrap();
-        assert!(!text.contains("gone"));
-        assert!(text.contains("keep"));
+        assert!(!text.contains("old"));
+        assert!(text.contains("new"));
     }
 
     #[test]
-    fn rejects_duplicate_live_ids_instead_of_signing_ambiguous_data() {
-        let records = [json!({"id":"same","value":1}), json!({"id":"same","value":2})];
-        let error = canonicalize_gecko_collection("main", "models", 1, &records).unwrap_err();
-        assert!(error.contains("duplicado"));
-    }
-
-    #[test]
-    fn ignores_duplicate_id_tombstone_when_live_snapshot_is_unique() {
+    fn removes_duplicate_run_when_last_record_is_tombstone() {
         let records = [
+            json!({"id":"same","value":"old"}),
             json!({"id":"same","deleted":true}),
-            json!({"id":"same","value":2}),
         ];
-        assert!(canonicalize_gecko_collection("main", "models", 1, &records).is_ok());
+        let bytes = canonicalize_gecko_collection("main", "models", 1, &records).unwrap();
+        assert_eq!(
+            std::str::from_utf8(&bytes).unwrap(),
+            r#"{"collection":"main/models","data":[],"last_modified":"1"}"#
+        );
+    }
+
+    #[test]
+    fn preserves_distinct_numeric_and_string_ids() {
+        let records = [
+            json!({"id":1,"value":"number"}),
+            json!({"id":"1","value":"string"}),
+        ];
+        let bytes = canonicalize_gecko_collection("main", "models", 1, &records).unwrap();
+        let text = std::str::from_utf8(&bytes).unwrap();
+        assert!(text.contains(r#""id":1"#));
+        assert!(text.contains(r#""id":"1""#));
+    }
+
+    #[test]
+    fn escapes_unicode_recursively_as_lowercase_codepoints() {
+        let records = [json!({"id":"a","title":"Español 😀"})];
+        let bytes = canonicalize_gecko_collection("main", "models", 1, &records).unwrap();
+        let text = std::str::from_utf8(&bytes).unwrap();
+        assert!(text.contains(r#"Espa\u00f1ol \ud83d\ude00"#));
+    }
+
+    #[test]
+    fn sorts_nested_object_keys() {
+        let records = [json!({"id":"a","z":{"b":1,"a":2}})];
+        let bytes = canonicalize_gecko_collection("main", "models", 1, &records).unwrap();
+        assert!(std::str::from_utf8(&bytes).unwrap().contains(r#""z":{"a":2,"b":1}"#));
     }
 
     #[test]
