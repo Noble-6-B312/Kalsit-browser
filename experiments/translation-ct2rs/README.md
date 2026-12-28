@@ -200,7 +200,7 @@ python3 prepare_corpus.py corpus/en-es.tsv /tmp/en-es-source.txt /tmp/en-es-refe
   models/opus-mt-en-es-ct2 /tmp/en-es-source.txt 5 1 int8 \
   > /tmp/en-es-int8-b1.txt 2> /tmp/en-es-int8-b1.stats
 
-# INT8 weights with FP32 computation, same model and batch size
+# Same INT8 artifact explicitly loaded using FP32 compute, same batch size
 /usr/bin/time -v target/release/kalsit-translation-ct2rs-poc \
   models/opus-mt-en-es-ct2 /tmp/en-es-source.txt 5 1 float32 \
   > /tmp/en-es-fp32-b1.txt 2> /tmp/en-es-fp32-b1.stats
@@ -210,8 +210,8 @@ python3 prepare_corpus.py corpus/en-es.tsv /tmp/en-es-source.txt /tmp/en-es-refe
 
 Do not compare a separately converted FP32 model to an INT8 model and attribute
 all differences to runtime compute type: conversion can change both storage
-and precision. The same INT8 artifact loaded as `int8` and `float32` is the
-cleaner runtime comparison. The runner enables CTranslate2 INFO logging
+and precision. Loading the same INT8 artifact as `int8` versus `float32` is a
+cleaner runtime comparison because it isolates the runtime conversion choice. The runner enables CTranslate2 INFO logging
 before model load; preserve stderr and check its `Selected compute type` line
 to see the effective type chosen by the engine. Record both stdout and stderr
 for every run.
