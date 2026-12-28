@@ -1082,7 +1082,7 @@ Una nueva lectura directa del código actual de `mozilla/gecko-dev` en la rama `
 - El motor WASM de Firefox declara `BERGAMOT_MAJOR_VERSION = 3`; los modelos admitidos están entre major 1 y 2. La explicación del propio código indica que WASM 3.x incorpora ahorro de memoria, mientras que WASM 2.x introdujo cambios de segmentación necesarios para CJK.
 - El `upload-bergamot.py` actual fija `REMOTE_SETTINGS_VERSION = "3.0"`, publica en la colección v1 `translations-wasm` y marca el artefacto con `application/wasm`. En el script consultado el archivo cargado es `bergamot-translator.wasm`, no un adjunto `.wasm.zst`.
 - El filtro que publica ese script es `env.channel == 'nightly' || env.channel == 'default'`; corresponde a Nightly/local, no a Release estable.
-- El `moz.yaml` actual fija la revisión de `mozilla/translations` en `1de4a085d3a7afb625c51a60aabb5ad298e4059f` (release declarada `v0.6.0`, licencia MPL-2.0). Es distinta de la revisión registrada en una auditoría anterior; cualquier artefacto JS/WASM debe asociarse a la revisión exacta que lo generó.
+- En la revisión actual de Firefox consultada, el `moz.yaml` fija `mozilla/translations` en `eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d` (release declarada `v0.6.0`, licencia MPL-2.0). La revisión anterior `1de4a085d3a7afb625c51a60aabb5ad298e4059f` ya no es el pin vigente de Firefox; cualquier artefacto JS/WASM de Kalsit debe asociarse a la revisión exacta que lo generó.
 - El worker de Firefox inicializa WASM con `INITIAL_MEMORY = 234291200` bytes (~223.3 MiB) antes de cargar los pesos. Es una reserva base suficientemente grande como para que Kalsit mida memoria pico y número de motores concurrentes antes de decidir su política de caché.
 - El worker admite `lex` opcional cuando la preferencia de lexical shortlisting está desactivada; exige vocabulario compartido (`vocab`) o el par (`srcvocab`, `trgvocab`). El tipo TypeScript del binding en `mozilla/translations` presenta un contrato más estricto para `lex`, por lo que no se debe usar ese archivo aislado como especificación completa del flujo Firefox: el cargador/worker y el constructor WASM deben revisarse juntos.
 
@@ -1672,3 +1672,59 @@ Tareas:
 - [ ] Verificar y corregir el ciclo de vida del WebView host no parentado/realizado.
 - [ ] Comprobar soporte de transferencia de ArrayBuffer en la versión efectiva de JavaScriptCore.
 - [ ] Implementar precisión GEMM explícita y pivote inglés antes de ampliar el catálogo de idiomas.
+
+### Actualización del pin y receta de compilación de Bergamot según Firefox actual (28-12-2026)
+
+La inspección del moz.yaml en Firefox, revisión 852474798f107a0988f211a7efe068a092cecf21, revela que Mozilla ya avanzó el pin de mozilla/translations desde la revisión que se había registrado en la auditoría inicial.
+
+- Release: v0.6.0.
+- Revisión actualmente fijada por Firefox: eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d.
+- Licencia declarada: MPL-2.0.
+- La revisión anterior usada en el análisis inicial (1de4a085d3a7afb625c51a60aabb5ad298e4059f) está 74 commits detrás de la nueva revisión.
+
+#### Compatibilidad de la API entre ambos pins
+
+Se compararon en ambas revisiones:
+- inference/wasm/CMakeLists.txt;
+- inference/wasm/bindings/bergamot-translator.d.ts;
+- inference/wasm/bindings/service_bindings.cpp;
+- inference/wasm/patch-artifacts-import-gemm-module.sh.
+
+Los cuatro archivos son idénticos entre los dos commits. El script inference/scripts/build-wasm.py sí tiene cambios, pero la diferencia detectada se limita al encabezado AUTO-GENERATED del JS resultante; la configuración de compilación, el parche GEMM, el wrapper loadBergamot(Module), y el toolchain Emscripten 3.1.8 siguen siendo los mismos en los fragmentos revisados. Esto no sustituye una prueba binaria, pero no se encontró un cambio de API WASM que rompa el Worker actual de Kalsit.
+
+#### Flujo de build de Mozilla
+
+El build-bergamot.py de Firefox:
+1. Lee la revisión exacta desde moz.yaml.
+2. Clona/actualiza mozilla/translations a ese commit.
+3. Ejecuta la tarea inference-build-wasm, usando Docker por defecto (o host solo si se solicita explícitamente).
+4. El script upstream fija Emscripten SDK 3.1.8 desde su submódulo.
+5. Genera bergamot-translator.js y .wasm.
+6. Aplica patch-artifacts-import-gemm-module.sh.
+7. Envuelve el JS generado como loadBergamot(Module), añade instrumentación de crecimiento de memoria y comprime el WASM como Zstandard para el flujo de Firefox.
+
+Para Kalsit, la parte esencial es fijar el commit y submódulos, reproducir el build, aplicar GEMM y conservar el JS/WASM sin modificaciones no documentadas. No se debe copiar el script completo de Firefox si eso obliga a incorporar su árbol de herramientas o Taskcluster. Se puede preparar un wrapper de mantenedor pequeño que invoque el build upstream fijado, pero solo después de validar las dependencias reales del script y la salida.
+
+#### Decisión actualizada
+
+- Adoptar como referencia de artefactos el pin que Firefox declara ahora: eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d.
+- No seguir generando artefactos desde el pin antiguo sin una razón documentada.
+- Mantener Emscripten 3.1.8 y el parche GEMM como parte del build reproducible.
+- No exigir a los usuarios de Kalsit que instalen Emscripten o Docker para usar el navegador; esos requisitos corresponden al proceso de mantenimiento/publicación de artefactos, no al runtime.
+- Registrar hash SHA-256, tamaño, versión del motor, commit fuente y parámetros de build de cada artefacto empaquetado.
+
+Fuentes primarias:
+- Firefox moz.yaml: https://github.com/mozilla-firefox/firefox/blob/852474798f107a0988f211a7efe068a092cecf21/toolkit/components/translations/bergamot-translator/moz.yaml
+- Script de integración de Firefox: https://github.com/mozilla-firefox/firefox/blob/852474798f107a0988f211a7efe068a092cecf21/toolkit/components/translations/bergamot-translator/build-bergamot.py
+- Documentación de build de Firefox: https://github.com/mozilla-firefox/firefox/blob/852474798f107a0988f211a7efe068a092cecf21/toolkit/components/translations/docs/resources/03_bergamot.md
+- Build WASM upstream fijado: https://github.com/mozilla/translations/blob/eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d/inference/scripts/build-wasm.py
+- API TypeScript WASM: https://github.com/mozilla/translations/blob/eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d/inference/wasm/bindings/bergamot-translator.d.ts
+- Parche GEMM: https://github.com/mozilla/translations/blob/eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d/inference/wasm/patch-artifacts-import-gemm-module.sh
+
+Tareas:
+- [x] Reconsultar el pin real que Firefox mantiene en su moz.yaml actual.
+- [x] Comparar la API WASM y el parche GEMM entre el pin anterior y el vigente.
+- [x] Confirmar que el script upstream fija Emscripten 3.1.8 y genera el wrapper loadBergamot.
+- [ ] Actualizar la referencia de fuente fijada en la futura receta de artefactos de Kalsit.
+- [ ] Crear un wrapper de build reproducible y mínimo, sin incorporar Taskcluster ni el workspace de Firefox.
+- [ ] Generar artefactos desde el nuevo pin en un entorno de mantenedor y verificar sus hashes.
