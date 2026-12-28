@@ -9,8 +9,18 @@
  */
 "use strict";
 
-// Packaged beside worker.js; no remote script or page-controlled URL is used.
-importScripts("./bergamot-translator.js");
+// The runtime is loaded only when Rust explicitly initializes a language model.
+// This keeps worker startup independent from optional engine assets.
+let runtimeLoaded = false;
+
+function loadBergamotRuntime() {
+  if (runtimeLoaded) return;
+  importScripts("./bergamot-translator.js");
+  if (typeof self.loadBergamot !== "function") {
+    throw new Error("Bergamot runtime does not expose loadBergamot.");
+  }
+  runtimeLoaded = true;
+}
 
 const MAX_TEXT_BYTES = 64 * 1024;
 const MAX_PENDING = 16;
@@ -191,11 +201,8 @@ async function initialize(data) {
   }
   validatePair(data.sourceLanguage, data.targetLanguage);
   validatePayload(data.enginePayload, data.sourceLanguage, data.targetLanguage);
+  loadBergamotRuntime();
   const enginePayload = await loadEnginePayload(data.enginePayload);
-
-  if (typeof self.loadBergamot !== "function") {
-    throw new Error("Bergamot runtime missing; package bergamot-translator.js with Kalsit.");
-  }
 
   const wasm = enginePayload.bergamotWasmArrayBuffer;
   const bergamot = await new Promise((resolve, reject) => {
