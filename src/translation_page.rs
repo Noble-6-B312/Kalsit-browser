@@ -235,7 +235,6 @@ struct PendingPageBatch {
     batch_id: u64,
     token: String,
     next_offset: usize,
-    done: bool,
     ids: Vec<u32>,
 }
 
@@ -287,7 +286,6 @@ impl PageTranslationCoordinator {
             batch_id,
             token: batch.token.clone(),
             next_offset: batch.next_offset,
-            done: batch.done,
             ids: batch.items.iter().map(|item| item.id).collect(),
         };
         let items = batch.items.iter().map(|item| crate::translation::TranslationBatchItem {
@@ -326,7 +324,6 @@ impl PageTranslationCoordinator {
 
         let completed = self.pending.take().expect("pending batch was checked above");
         self.next_offset = completed.next_offset;
-        let _batch_done = completed.done;
         let values = translations.iter().map(|item| PageTranslation {
             id: item.id,
             text: item.text.clone(),
@@ -344,5 +341,78 @@ impl PageTranslationCoordinator {
             }
             _ => Err("El error recibido no corresponde al lote pendiente"),
         }
+    }
+}
+
+
+#[cfg(test)]
+mod coordinator_tests {
+    use super::*;
+    use crate::translation::TranslatedBatchItem;
+
+    fn test_snapshot() -> PageSnapshot {
+        PageSnapshot {
+            ok: true,
+            token: "page-token-1".into(),
+            count: 2,
+            bytes: 9,
+            truncated: false,
+        }
+    }
+
+    fn test_batch() -> PageTextBatch {
+        PageTextBatch {
+            ok: true,
+            token: "page-token-1".into(),
+            items: vec![
+                PageTextItem { id: 1, text: "Hello".into() },
+                PageTextItem { id: 2, text: "world".into() },
+            ],
+            next_offset: 2,
+            done: true,
+        }
+    }
+
+    #[test]
+    fn coordinator_accepts_only_the_reserved_ordered_batch() {
+        let mut coordinator = PageTranslationCoordinator::default();
+        assert_eq!(coordinator.begin_document(test_snapshot()), Ok(1));
+        assert!(!coordinator.is_done());
+
+        let request = coordinator.reserve_batch(41, &test_batch()).unwrap();
+        assert_eq!(request.len(), 2);
+        assert!(coordinator.reserve_batch(42, &test_batch()).is_err());
+
+        let reordered = [
+            TranslatedBatchItem { id: 2, text: "mundo".into() },
+            TranslatedBatchItem { id: 1, text: "hola".into() },
+        ];
+        assert!(coordinator.complete_batch(41, &reordered).is_err());
+
+        let translated = [
+            TranslatedBatchItem { id: 1, text: "hola".into() },
+            TranslatedBatchItem { id: 2, text: "mundo".into() },
+        ];
+        let (token, values) = coordinator.complete_batch(41, &translated).unwrap();
+        assert_eq!(token, "page-token-1");
+        assert_eq!(values.len(), 2);
+        assert!(coordinator.is_done());
+    }
+
+    #[test]
+    fn failed_batch_can_retry_but_navigation_invalidates_old_response() {
+        let mut coordinator = PageTranslationCoordinator::default();
+        coordinator.begin_document(test_snapshot()).unwrap();
+        coordinator.reserve_batch(7, &test_batch()).unwrap();
+        coordinator.fail_batch(7).unwrap();
+        assert_eq!(coordinator.reserve_batch(8, &test_batch()).unwrap().len(), 2);
+
+        coordinator.cancel_document();
+        assert!(coordinator.complete_batch(
+            8,
+            &[TranslatedBatchItem { id: 1, text: "hola".into() },
+              TranslatedBatchItem { id: 2, text: "mundo".into() }]
+        ).is_err());
+        assert!(coordinator.reserve_batch(9, &test_batch()).is_err());
     }
 }
