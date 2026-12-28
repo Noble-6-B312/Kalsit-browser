@@ -1962,3 +1962,21 @@ La API de esquemas personalizados de WebKit está diseñada para atender cargas 
 - [x] Autorizar únicamente WebAssembly en la CSP del host.
 - [x] Confirmar que los recursos del host y Worker están registrados en el esquema.
 - [ ] Verificar en ejecución Worker clásico, `importScripts()`, Fetch y WASM con WebKitGTK 2.54.x.
+
+
+### Revisión del ciclo de inicialización del Worker (28-12-2026)
+
+Se añadió un estado `initializing` al Worker para impedir dos inicializaciones simultáneas. Antes, dos mensajes `initialize` recibidos mientras se descargaban los archivos podían superar las comprobaciones `initialized/engine` y crear dos instancias WASM en paralelo, elevando innecesariamente el consumo de memoria.
+
+El flujo ahora:
+- Marca la inicialización antes de comenzar operaciones asíncronas.
+- Rechaza una segunda inicialización mientras la primera está activa.
+- Restablece el indicador en `finally`, incluso si la validación, descarga o creación del motor falla.
+- Comprueba `shuttingDown` después de la descarga de recursos y después de inicializar WASM, evitando continuar hacia la creación del modelo si el host solicitó cierre.
+
+No se ha añadido una política de reintentos automática; los errores siguen llegando como `initialization-error` para que el controlador nativo decida el siguiente paso.
+
+Commit:
+- `d1ca78f` — proteger el ciclo de inicialización del Worker.
+
+Verificación pendiente: prueba de dos comandos `initialize` consecutivos, cierre durante descarga, cierre durante inicialización WASM y recuperación tras un error.
