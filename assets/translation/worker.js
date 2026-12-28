@@ -209,7 +209,8 @@ async function initialize(data) {
     let settled = false;
     let module;
     module = self.loadBergamot({
-      INITIAL_MEMORY: 234291200,
+      // Match Firefox's measured 40 MiB starting heap; Emscripten can grow it as needed.
+      INITIAL_MEMORY: 41943040,
       print: function () {},
       onAbort: function () {
         if (!settled) {
