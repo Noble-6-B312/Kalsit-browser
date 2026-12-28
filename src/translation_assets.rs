@@ -51,8 +51,12 @@ fn serve_request(request: &webkit6::URISchemeRequest, asset_root: &Path, model_r
         return;
     }
 
-    let (root, relative, content_type) = if let Some(relative) = path.strip_prefix("/translation/models/") {
-        (model_root, relative, "application/octet-stream")
+    let (file_path, content_type) = if let Some(relative) = path.strip_prefix("/translation/models/") {
+        let Some(file_path) = crate::translation_store::resolve_active_file(model_root, relative) else {
+            finish_error(request, gio::IOErrorEnum::NotFound, "Verified active translation model not found");
+            return;
+        };
+        (file_path, "application/octet-stream")
     } else if let Some(relative) = path.strip_prefix("/translation/") {
         let content_type = match relative {
             "bergamot-translator.js" => "text/javascript; charset=utf-8",
@@ -62,13 +66,12 @@ fn serve_request(request: &webkit6::URISchemeRequest, asset_root: &Path, model_r
                 return;
             }
         };
-        (asset_root.join("translation"), relative, content_type)
+        let Some(file_path) = resolve_confined_file(&asset_root.join("translation"), relative) else {
+            finish_error(request, gio::IOErrorEnum::NotFound, "Translation asset not found");
+            return;
+        };
+        (file_path, content_type)
     } else {
-        finish_error(request, gio::IOErrorEnum::NotFound, "Translation asset not found");
-        return;
-    };
-
-    let Some(file_path) = resolve_confined_file(root, relative) else {
         finish_error(request, gio::IOErrorEnum::NotFound, "Translation asset not found");
         return;
     };
