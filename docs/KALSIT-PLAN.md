@@ -2341,3 +2341,15 @@ Commit de esta revisión: `8d1ee93b0470ef9a7a83dd57418229b0a22fdfb6`.
 **Estado:** revisión estática y cambios documentales. No se descargaron modelos, no se instalaron paquetes, no se ejecutaron conversiones, no se compiló ni se midió RAM/disco. No se usó Actions, no se modificó `main` ni se creó PR.
 
 Commits de esta revisión: `49881d62acc735bc7c37b1ad2be8ecbb6a0ede67`, `df37397cb595f28914a04bcd8bdb4ce02731458d`, `531b55304a123ab3645c84d5812810e7fee4f740`.
+
+
+## 28-12-2026 — Validación del paquete completo CTranslate2
+
+- La revisión de la estructura oficial del modelo confirmó que el directorio convertido contiene `config.json`, `model.bin` y los archivos de vocabulario/tokenizador. Se detectó que el preflight Rust solo comprobaba el binario y los dos SentencePiece; ahora también exige `config.json` antes de intentar cargar el modelo.
+- `record_model_manifest.py` registra también el hash SHA-256 del `config.json` generado por CTranslate2, además del binario y los tokenizadores. Esto permite detectar modificaciones del archivo de configuración entre la conversión y el registro del artefacto.
+- README corregido para ejecutar el conversor mediante `.venv-ct2/bin/ct2-transformers-converter`, sin depender de que el entorno esté activado ni de que el ejecutable esté en PATH.
+- El modelo oficial documenta la estructura del paquete y el runtime busca `model.bin` y `config.json`; ver [estructura de modelo CTranslate2](https://github.com/OpenNMT/CTranslate2/blob/v4.9.2/docs/conversion.md) y [carga de modelo](https://github.com/OpenNMT/CTranslate2/blob/v4.9.2/src/models/model.cc).
+
+**Estado:** revisión de fuentes y cambios estáticos. No se ejecutó el conversor, no se generaron modelos, no se compiló ni se probó la carga real.
+
+Commits: `a72ba82ec642b843dba78d8f52084eb2a515b98e`, `47e62c697724185e78361866474082061db700b2`, `13ccbfe1f0b3f58c2284c54ca35fa77c32538d23`, `6aa098f4e00ae1e1b7431a843165aede91d44acc`.
