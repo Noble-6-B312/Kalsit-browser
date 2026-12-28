@@ -227,8 +227,8 @@ The model snapshots should remain read-only after download. Record the exact
 revision, model card, tokenizer files, license text, attribution requirements,
 conversion command, converter version, and SHA-256 hashes for at least
 `config.json`, `source.spm`, `target.spm`, and the converted `model.bin`.
-Confirm that each converted directory contains `model.bin`, `source.spm`,
-and `target.spm`.
+Confirm that each converted directory contains `model.bin`, `config.json`,
+`source.spm`, and `target.spm`.
 
 Generate a manifest for each converted direction. The helper verifies that
 the converted SentencePiece files are byte-for-byte identical to the pinned
