@@ -251,6 +251,23 @@ mod tests {
     }
 
     #[test]
+    fn ephemeral_manager_keeps_remembered_decisions_in_memory_only() {
+        use crate::permissions::{Capability, Decision, OriginKey, PermissionKey};
+
+        let mut manager = PermissionManager::ephemeral();
+        let key = PermissionKey {
+            origin: OriginKey::from_url("https://private.example").unwrap(),
+            capability: Capability::Camera,
+        };
+
+        manager.set_persistent(key.clone(), Decision::Allow)
+            .expect("ephemeral decisions do not require filesystem access");
+
+        assert_eq!(manager.decide(42, &key), Decision::Allow);
+        assert!(manager.path.is_none());
+    }
+
+    #[test]
     fn missing_file_loads_as_empty_ask_policy() {
         let directory = temporary_directory();
         let loaded = load(&directory.join("permissions.json")).expect("missing file is safe default");
