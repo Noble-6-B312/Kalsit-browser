@@ -1827,3 +1827,35 @@ Tareas:
 La inspección recursiva de los tres submódulos confirma que SentencePiece, intgemm y Emscripten no declaran submódulos anidados. ONNXJS sí declara uno: Eigen en inference/marian-fork/src/3rd_party/onnxjs/deps/eigen, fijado en fff37f4ca0397af9ed7e04f3bd6b893a1ea2b08e. Por tanto, el conjunto de checkout recursivo para WASM incluye cuatro rutas principales y el submódulo Eigen anidado dentro de ONNXJS.
 
 - 12d60a503060027afe1b8cf5adb06c3be8f467e8 — esperar al estado mapped del WebView antes de cargar el host.
+
+
+### Restricción de navegación del host interno de traducción (28-12-2026)
+
+Se añadió una política explícita al WebView privilegiado de TranslationHost:
+
+- En `NavigationAction`, el host solo acepta el URI exacto `kalsit-translation://assets/translation/host.html`.
+- Si la decisión no puede convertirse a `NavigationPolicyDecision`, no contiene acción/request/URI o apunta a cualquier otro destino, se rechaza.
+- Todas las decisiones `NewWindowAction` se rechazan; el host no puede abrir ventanas ni pestañas.
+- Las demás decisiones se dejan al comportamiento normal de WebKit, ya que esta política no debe interferir con solicitudes de recursos como los scripts del host o el Worker.
+- Se añadió una función pura con pruebas para la comparación exacta del URI autorizado y varios destinos no permitidos.
+
+Esto limita las navegaciones del documento principal; no sustituye CSP ni la validación del esquema personalizado. Los recursos del host siguen gobernados por CSP y por el registro nativo del esquema. La política todavía requiere compilación y prueba manual del usuario para confirmar el comportamiento real en WebKitGTK instalado.
+
+Referencias API verificadas para la dependencia exacta `webkit6 0.6.1`:
+- `WebView::connect_decide_policy`: https://docs.rs/webkit6/0.6.1/webkit6/struct.WebView.html
+- `NavigationPolicyDecision::navigation_action`: https://docs.rs/webkit6/0.6.1/webkit6/struct.NavigationPolicyDecision.html
+- `NavigationAction::request`: https://docs.rs/webkit6/0.6.1/webkit6/struct.NavigationAction.html
+- `URIRequest::uri`: https://docs.rs/webkit6/0.6.1/webkit6/struct.URIRequest.html
+- `PolicyDecisionType`: https://docs.rs/webkit6/0.6.1/webkit6/enum.PolicyDecisionType.html
+- Política `decide-policy` de WebKit: https://webkitgtk.org/reference/webkitgtk/stable/signal.WebView.decide-policy.html
+
+Commit:
+- 788f004f1a56cf0f79d271dd77d2a41d29fdf792 — restringir navegación del host.
+- 00bb1f0a43b83f94f016f42495805095d918c630 — importar explícitamente el trait de conversión dinámica de GLib.
+
+Tareas:
+- [x] Restringir navegación del host al documento interno exacto.
+- [x] Rechazar solicitudes de nuevas ventanas.
+- [x] Añadir pruebas unitarias de la lista permitida de URI.
+- [ ] Confirmar con compilación local que los bindings coinciden con la API documentada.
+- [ ] Probar que el host carga normalmente y que el Worker clásico sigue pudiendo cargar `worker.js` y los artefactos internos.
