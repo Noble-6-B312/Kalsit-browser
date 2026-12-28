@@ -2049,3 +2049,26 @@ La verificación local protege contra corrupción y cambios accidentales; la aut
 
 **Estado de esta revisión:** auditoría estática. No se añadieron módulos incompletos ni se modificó el código de ejecución. No se compiló, no se ejecutaron pruebas y no se usó GitHub Actions.
 
+
+
+### Primer almacén atómico de modelos de traducción (28-12-2026)
+
+Se implementó la primera capa del almacén local en `src/translation_store.rs` y se conectó al servidor del esquema `kalsit-translation://`.
+
+- Cada pareja de idiomas conserva generaciones inmutables bajo `models/<pareja>/sets/<id>/`.
+- Antes de escribir, el almacén valida nombres permitidos, conjunto mínimo de archivos, límites por archivo y total, y SHA-256 esperado de cada archivo.
+- Los archivos y el manifiesto se escriben en un directorio staging privado, se sincronizan y se publican como una generación completa.
+- Solo después se reemplaza atómicamente `active.json`; un fallo previo no cambia la generación activa anterior.
+- El servidor WebKit ya no sirve cualquier archivo que aparezca bajo la caché: resuelve el puntero activo, valida el manifiesto, comprueba tamaño y vuelve a calcular SHA-256 antes de devolver el archivo.
+- Se mantienen permisos privados en Unix y se rechazan directorios/archivos simbólicos en las rutas críticas.
+- El formato del manifiesto es versionado y rechaza campos JSON desconocidos.
+
+**Límite de confianza:** la función de instalación recibe los hashes esperados, pero todavía no existe el cliente de catálogo ni la verificación criptográfica de Remote Settings. Por tanto, esta capa garantiza integridad frente a corrupción después de una instalación aceptada; no autentica por sí sola el origen del modelo. No se deben instalar modelos de Internet hasta completar esa fase.
+
+Pruebas unitarias añadidas para instalación/resolución de una generación y rechazo de un archivo alterado. No se ejecutaron ni se compiló el proyecto.
+
+Pendiente:
+- [ ] Conectar la instalación al cliente de catálogo autenticado.
+- [ ] Añadir pruebas de fallo a mitad de escritura, manifiesto inválido, symlinks en puntero/manifiesto y conservación de la generación anterior.
+- [ ] Resolver de forma inequívoca los identificadores de parejas con etiquetas BCP-47 regionales antes de ampliar el catálogo.
+- [ ] Ejecutar compilación y pruebas locales en el equipo del usuario.
