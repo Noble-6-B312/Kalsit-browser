@@ -1468,3 +1468,52 @@ Tareas:
 - [ ] Obtener los registros reales de producción y el contrato de API utilizado por la colección de modelos v2.
 - [ ] Validar firmas y adjuntos reales para español ↔ inglés.
 - [ ] Diseñar y documentar el manifiesto local y la verificación offline de archivos previamente aceptados.
+
+
+### Esquema real del publicador oficial de `translations-models-v2`
+
+Se inspeccionó directamente el código del repositorio público `mozilla/firefox-translations-models`, no solo documentación secundaria. El repositorio aparece archivado y de solo lectura desde el 15 de diciembre de 2025; sus archivos sirven como evidencia del publicador usado por Mozilla, pero no demuestran por sí solos que cada registro siga vigente hoy.
+
+#### Hallazgos reproducibles en el código
+
+- `remote_settings/client.py` define `COLLECTION = "translations-models-v2"`, pero las URLs de servidor terminan en `/v1`. Para producción usa el bucket `main-workspace`; el modo local usa `main`. Esto confirma con código de publicación que el sufijo `-v2` del nombre de colección no determina la versión HTTP.
+- El publicador comprime cada archivo con Zstandard y compara los niveles 1 y 19, conservando el archivo comprimido más pequeño.
+- El adjunto se publica como `application/zstd`.
+- El registro incluye `name`, `sourceLanguage`, `targetLanguage`, `architecture`, `version`, `fileType`, `filter_expression`, `decompressedSize` y `decompressedHash`.
+- El adjunto Remote Settings tiene sus propios campos `hash`, `size`, `filename`, `location` y `mimetype`.
+- Los tipos de archivo que el publicador reconoce incluyen `model`, `lex`, `vocab`, `srcvocab`, `trgvocab` y `qualityModel`.
+- El publicador deriva los idiomas y el tipo desde el nombre del archivo. Kalsit debe validar explícitamente los nombres y los campos, no confiar ciegamente en esa convención.
+- Los filtros de publicación dependen de versión y plataforma. El publicador genera expresiones JEXL para canales `default`, `nightly`, `release` y restricciones Android/Desktop.
+
+#### Distinción entre dos generaciones del esquema
+
+El archivo actual de tipos compartidos en `mozilla/translations/utils/common/remote_settings.py` todavía describe el esquema anterior (`fromLang`, `toLang`, `variant`) y colecciones sin sufijo v2. En cambio, el publicador archivado `firefox-translations-models/remote_settings/common.py` describe `translations-models-v2` con `sourceLanguage`, `targetLanguage`, `architecture`, `decompressedHash` y `decompressedSize`.
+
+No mezclar ambos contratos en un único parser permisivo. Kalsit debe identificar la colección/esquema esperado y validar un conjunto cerrado de campos requeridos; cualquier migración de esquema debe ser explícita y versionada.
+
+#### Consecuencias para la implementación de Kalsit
+
+1. La descarga de adjuntos v2 debe tratar el contenido de red como Zstandard, verificar primero `attachment.size` y `attachment.hash` sobre los bytes descargados y después verificar `decompressedSize` y `decompressedHash` sobre el contenido descomprimido.
+2. Aplicar límites independientes al tamaño comprimido, tamaño descomprimido, ratio de expansión, tiempo y memoria. No reservar memoria basándose directamente en tamaños remotos sin límites.
+3. No activar un modelo hasta que firma de colección, esquema, filtros, hash del adjunto y hash descomprimido hayan pasado la validación.
+4. El filtro de plataforma/canal debe evaluarse con un contexto local controlado y una implementación JEXL compatible; no ejecutar expresiones remotas como código.
+5. No fijar rutas de adjuntos ni asumir que el nombre del bucket es idéntico entre entornos. Usar metadatos del servidor y el contrato validado.
+
+#### Fuentes primarias inspeccionadas
+
+- `mozilla/firefox-translations-models/remote_settings/client.py`: publicador, colección, rutas /v1, bucket, compresión Zstandard, metadatos y filtros.
+- `mozilla/firefox-translations-models/remote_settings/common.py`: tipos `Attachment` y `ModelRecord` del esquema v2.
+- `mozilla/firefox-translations-models/remote_settings/README.md`: publicación y filtros por versión/plataforma.
+- `mozilla/translations/utils/common/remote_settings.py`: tipos de la generación anterior.
+
+Limitación: todavía no se recuperaron los registros firmados de producción ni se verificaron las firmas, los filtros, los IDs o los adjuntos actuales para español ↔ inglés. El código del publicador define cómo se construyen registros, pero no sustituye la validación de los registros que Kalsit descargará.
+
+Tareas:
+- [x] Confirmar con el publicador oficial que `translations-models-v2` se consulta a través de API `/v1`.
+- [x] Confirmar los campos reales del registro y del adjunto v2.
+- [x] Confirmar Zstandard y hashes/tamaños en ambas capas (adjunto y contenido descomprimido).
+- [x] Identificar las expresiones JEXL de canal y plataforma generadas por el publicador.
+- [ ] Recuperar registros firmados actuales de producción y validar el contrato completo.
+- [ ] Confirmar filtros vigentes y construir fixtures para evaluación local segura de JEXL.
+- [ ] Definir límites de descarga/descompresión y pruebas contra archivos truncados, expansiones excesivas y hashes incorrectos.
+- [ ] No implementar todavía el descargador ni activar modelos sin verificación de confianza completa.
