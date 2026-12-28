@@ -112,3 +112,42 @@ The first isolated implementation is in `src/translation_remote_settings.rs` and
 The implementation relies on serde_json's default lexicographically ordered object map; do not enable its `preserve_order` feature. The module has focused tests for payload shape, record ordering, tombstones, duplicate IDs, and collection identity. These tests have not been run, and the module has not been compiled.
 
 This is a first implementation candidate, not yet proof of byte-for-byte Gecko compatibility. Before wiring it to the verifier or any network catalogue, compare its output against Mozilla's current `RemoteSettingsWorker.canonicalStringify` behavior and upstream fixtures, especially nested object key ordering, duplicate/superseded record handling, and JavaScript-versus-Rust number serialization. Until that comparison and a positive production signature fixture pass, no catalogue is trusted and no translation model download is enabled.
+
+
+### Gecko canonicalization details confirmed against current Firefox source
+
+The implementation was compared against the current Firefox source revision
+`a9c532d999637e648da4022831fbab9105980cc1`:
+
+- `services/settings/RemoteSettings.worker.mjs` sorts records by `id` using
+  JavaScript's stable `Array.sort`, then removes a record when it is deleted
+  **or** when the next sorted record has the same strictly-equal ID. This means
+  the last record in a duplicate-ID run wins; if that last record is a
+  tombstone, the ID is absent. It does not simply reject duplicate IDs.
+- `toolkit/modules/CanonicalJSON.sys.mjs` recursively sorts object keys and
+  escapes non-ASCII Unicode as lowercase hexadecimal code points. It also
+  preserves negative zero as `-0`.
+- Firefox's upstream worker tests explicitly cover a numeric ID and a string ID
+  with the same visible value as distinct IDs.
+
+Kalsit's serializer was updated to mirror these behaviors: stable ID sorting,
+last-record-wins duplicate filtering, numeric/string ID distinction, recursive
+key ordering, Unicode escapes, and negative-zero handling. Added unit tests
+cover those cases. These tests remain unexecuted because this work has not been
+compiled locally.
+
+Mozilla also publishes signature-verification fixtures in
+`services/settings/test/unit/test_remote_settings_signatures.js`, including
+a known-good P-384 signature and a PEM chain. That fixture uses the special
+`onecrl.content-signature.mozilla.org` signer and the XPCShell test trust root,
+not the production `main` bucket signer/root pinned by Kalsit. It is useful
+evidence for the protocol's raw P-384 signature encoding, but it must **not**
+be fed to Kalsit's production verifier or treated as a production trust test.
+A production-root positive fixture for
+`remote-settings.content-signature.mozilla.org` is still required.
+
+Primary upstream references:
+- [Firefox Remote Settings worker at the inspected revision](https://github.com/mozilla-firefox/firefox/blob/a9c532d999637e648da4022831fbab9105980cc1/services/settings/RemoteSettings.worker.mjs)
+- [Firefox CanonicalJSON implementation at the inspected revision](https://github.com/mozilla-firefox/firefox/blob/a9c532d999637e648da4022831fbab9105980cc1/toolkit/modules/CanonicalJSON.sys.mjs)
+- [Firefox canonical worker tests at the inspected revision](https://github.com/mozilla-firefox/firefox/blob/a9c532d999637e648da4022831fbab9105980cc1/services/settings/test/unit/test_remote_settings_worker.js)
+- [Firefox signature tests at the inspected revision](https://github.com/mozilla-firefox/firefox/blob/a9c532d999637e648da4022831fbab9105980cc1/services/settings/test/unit/test_remote_settings_signatures.js)
