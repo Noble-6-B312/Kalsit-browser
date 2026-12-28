@@ -1756,6 +1756,7 @@ La configuración WASM activa SentencePiece, intgemm y ONNX SGEMM. Los submódul
 | inference/marian-fork/src/3rd_party/sentencepiece | ae41b7740d7006596bb9257e83340b2620db9d00 |
 | inference/marian-fork/src/3rd_party/intgemm | f7401513da71758dacce52fed1c7855549abee59 |
 | inference/marian-fork/src/3rd_party/onnxjs | 924924b08e9596b41aeebada4a172f026be95f5a |
+| inference/marian-fork/src/3rd_party/onnxjs/deps/eigen | fff37f4ca0397af9ed7e04f3bd6b893a1ea2b08e |
 
 La ruta WASM excluye explícitamente ssplit-cpp en inference/3rd_party/CMakeLists.txt. NCCL, FBGEMM y Ruy no son dependencias de la configuración WASM x86 actual. Los demás submódulos del repositorio incluyen componentes de entrenamiento y no deben descargarse sin necesidad.
 
@@ -1822,3 +1823,5 @@ Tareas:
 - [ ] Diseñar y revisar el parche temporal que evita las actualizaciones globales de submódulos.
 - [ ] Crear la receta propia de build sin copiar Taskcluster ni el wrapper completo de Firefox.
 - [ ] Probar en WebKitGTK real el handshake host-ready, Worker clásico, importScripts y Fetch sobre kalsit-translation://.
+
+La inspección recursiva de los tres submódulos confirma que SentencePiece, intgemm y Emscripten no declaran submódulos anidados. ONNXJS sí declara uno: Eigen en inference/marian-fork/src/3rd_party/onnxjs/deps/eigen, fijado en fff37f4ca0397af9ed7e04f3bd6b893a1ea2b08e. Por tanto, el conjunto de checkout recursivo para WASM incluye cuatro rutas principales y el submódulo Eigen anidado dentro de ONNXJS.
