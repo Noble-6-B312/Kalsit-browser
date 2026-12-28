@@ -1517,3 +1517,62 @@ Tareas:
 - [ ] Confirmar filtros vigentes y construir fixtures para evaluación local segura de JEXL.
 - [ ] Definir límites de descarga/descompresión y pruebas contra archivos truncados, expansiones excesivas y hashes incorrectos.
 - [ ] No implementar todavía el descargador ni activar modelos sin verificación de confianza completa.
+
+
+### Registro oficial actual de modelos: comprobación de español ↔ inglés (28-12-2026)
+
+Se volvió a consultar directamente el índice público oficial de modelos de Mozilla en Google Cloud Storage:
+
+`https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json`
+
+El documento declara `generated: 2026-12-28T00:42:40Z` y publica el `baseUrl` del bucket. En la instantánea consultada aparecen ambos sentidos español ↔ inglés con arquitectura `base-memory` y `releaseStatus: "Release"`.
+
+#### Registros observados
+
+| Dirección | Arquitectura | Estado del índice | Tamaño descomprimido del modelo | SHA-256 descomprimido |
+|---|---|---|---:|---|
+| es → en | base-memory | Release | 31,561,787 bytes | `4aed7734152ae0045d1a69ae49c86cfda18f53c61f90e95e1d1de1c7c7c3b033` |
+| en → es | base-memory | Release | 31,561,787 bytes | `3b1c399511c01c84c36fae5c0524df44096288efdc8236e182b5c97d7ad2244c` |
+
+Cada dirección contiene tres recursos: modelo Marian/Bergamot comprimido en gzip, vocabulario SentencePiece y lexical shortlist. Son dos modelos unidireccionales distintos; no existe un único modelo bidireccional. El índice no publica tamaño/hash de vocabulario ni shortlist en esos registros, por lo que no se puede deducir el tamaño total de descarga a partir de los 31.56 MB del modelo.
+
+#### Métricas publicadas para FLORES200-plus
+
+- es → en: BLEU 26.85; chrF 58.0639; COMET22 0.8572.
+- en → es: BLEU 27.5229; chrF 56.144; COMET22 0.854.
+
+Son métricas del conjunto de evaluación FLORES200-plus, no una garantía de calidad en cualquier página web ni una medición de rendimiento de Kalsit.
+
+#### Límite de confianza: índice GCS no equivale a Remote Settings firmado
+
+El índice GCS es útil para descubrir modelos, rutas, tamaños descomprimidos, hashes y estado de publicación. No contiene por sí mismo el registro Remote Settings completo ni su firma de colección; tampoco incluye los hashes/tamaños de adjuntos Zstandard de Remote Settings v2. Por tanto:
+
+- No usar `releaseStatus` como raíz de confianza.
+- No descargar/activar modelos únicamente porque aparezcan en `models.json`.
+- Mantener la verificación del changeset firmado y de cada adjunto como requisito previo a la descarga confiable.
+- Verificar después el contenido descomprimido con el tamaño y SHA-256 del índice/model record que corresponda, una vez establecida la cadena de confianza.
+- No convertir las rutas GCS del índice en una API de sincronización propia sin evaluar el contrato y la política de uso.
+
+#### Advertencia de Mozilla sobre clientes Remote Settings independientes
+
+La especificación oficial de Remote Settings desaconseja expresamente crear clientes ad hoc, señala que la fragmentación aumenta el coste de mantenimiento y seguridad, y pide consultar al equipo de Remote Settings para validar una implementación nueva. También establece que los clientes v1 deben mantenerse lo más cerca posible de los clientes existentes; la API v2 continúa en despliegue gradual. Esta advertencia cambia el criterio de diseño: antes de implementar un sincronizador propio, Kalsit debe evaluar la reutilización de un cliente oficial compatible y consultar al equipo de Mozilla. No asumir que un parser reducido propio basta para cumplir el contrato operativo.
+
+#### Fuentes primarias
+
+- Índice oficial GCS, instantánea generada el 28-12-2026: https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json
+- README oficial de `mozilla/translations`, que identifica GCS como alojamiento de modelos y declara MPL-2.0: https://github.com/mozilla/translations/blob/main/README.md
+- Especificación oficial de clientes Remote Settings, secciones de API, firma y adjuntos: https://remote-settings.readthedocs.io/en/main/client-specifications.html
+- Dashboard oficial de modelos publicados: https://mozilla.github.io/translations/firefox-models/
+
+#### Estado actualizado
+
+- [x] Confirmar en el índice oficial actual que es → en y en → es están publicados como `base-memory` Release.
+- [x] Registrar tamaño y hash SHA-256 descomprimido de ambos modelos.
+- [x] Confirmar que cada sentido requiere su propio modelo y que el índice lista modelo, vocabulario y lexical shortlist.
+- [x] Registrar métricas FLORES200-plus sin tratarlas como garantía de calidad web.
+- [x] Identificar que el índice GCS no sustituye los registros y firmas Remote Settings.
+- [x] Incorporar la advertencia oficial de Mozilla contra clientes Remote Settings ad hoc.
+- [ ] Recuperar y validar el changeset firmado real de `translations-models-v2`, incluidos metadatos, certificados, filtros y registros actuales de ambos sentidos.
+- [ ] Consultar al equipo de Remote Settings de Mozilla y evaluar primero el cliente oficial reutilizable.
+- [ ] Obtener y verificar los metadatos reales de adjuntos comprimidos (hash, tamaño, MIME y ubicación) para es ↔ en.
+- [ ] Completar pruebas negativas de firma, esquema, filtros, adjuntos y descompresión antes de diseñar el descargador.
