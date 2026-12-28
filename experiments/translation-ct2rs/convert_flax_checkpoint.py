@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Convert a pinned Marian Flax checkpoint to PyTorch safetensors without loading .bin."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.metadata
+import json
+import shutil
+import sys
+from pathlib import Path
+
+
+TOKENIZER_FILES = (
+    "source.spm",
+    "target.spm",
+    "vocab.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "added_tokens.json",
+)
+
+
+def package_version(name: str) -> str | None:
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Load Marian weights from flax_model.msgpack (not pytorch_model.bin), "
+            "then save a PyTorch safetensors checkpoint for CTranslate2."
+        )
+    )
+    parser.add_argument("snapshot_dir", type=Path, help="Immutable local Hugging Face snapshot")
+    parser.add_argument("output_dir", type=Path, help="New output directory; must not already exist")
+    parser.add_argument("--model-id", required=True, help="Upstream model ID for provenance")
+    parser.add_argument("--revision", required=True, help="Full immutable upstream commit revision")
+    args = parser.parse_args()
+
+    snapshot = args.snapshot_dir.resolve()
+    output = args.output_dir.resolve()
+
+    if not snapshot.is_dir():
+        parser.error(f"snapshot directory does not exist: {snapshot}")
+    if output.exists():
+        parser.error(f"output path already exists; refusing to overwrite: {output}")
+
+    required = ("config.json", "flax_model.msgpack", "source.spm", "target.spm", "vocab.json")
+    missing = [name for name in required if not (snapshot / name).is_file()]
+    if missing:
+        parser.error("snapshot is missing required files: " + ", ".join(missing))
+
+    try:
+        import torch
+        from safetensors import safe_open
+        from transformers import MarianMTModel, __version__ as transformers_version
+    except Exception as exc:
+        print(
+            "Missing or unusable conversion dependencies. Install compatible "
+            "PyTorch, Transformers, Flax/JAX and safetensors packages first. "
+            f"Import failed: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        config = json.loads((snapshot / "config.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        parser.error(f"cannot read snapshot config.json: {exc}")
+
+    if config.get("model_type") != "marian":
+        parser.error(f"expected model_type='marian', got {config.get('model_type')!r}")
+
+    print("Loading Flax checkpoint explicitly; pytorch_model.bin will not be selected.")
+    print(f"Transformers: {transformers_version}; PyTorch: {torch.__version__}")
+    try:
+        model = MarianMTModel.from_pretrained(
+            str(snapshot),
+            config=None,
+            from_flax=True,
+            local_files_only=True,
+        )
+    except Exception as exc:
+        print(
+            "Flax-to-PyTorch loading failed. No unsafe .bin fallback will be attempted. "
+            f"{type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        return 1
+
+    output.mkdir(parents=True)
+    try:
+        model.save_pretrained(output, safe_serialization=True)
+        for filename in TOKENIZER_FILES:
+            source = snapshot / filename
+            if source.is_file():
+                shutil.copy2(source, output / filename)
+
+        safe_files = sorted(output.glob("*.safetensors"))
+        if not safe_files:
+            raise RuntimeError("save_pretrained did not produce any .safetensors file")
+        if any(output.glob("*.bin")):
+            raise RuntimeError("unexpected .bin file found in safe output directory")
+
+        tensor_count = 0
+        for safe_file in safe_files:
+            with safe_open(str(safe_file), framework="pt", device="cpu") as handle:
+                tensor_count += len(handle.keys())
+        if tensor_count == 0:
+            raise RuntimeError("safetensors checkpoint contains no tensors")
+
+        for filename in ("source.spm", "target.spm", "vocab.json"):
+            if not (output / filename).is_file():
+                raise RuntimeError(f"tokenizer file was not copied: {filename}")
+            if (snapshot / filename).read_bytes() != (output / filename).read_bytes():
+                raise RuntimeError(f"copied tokenizer file differs from snapshot: {filename}")
+
+        provenance = {
+            "model_id": args.model_id,
+            "revision": args.revision,
+            "source_weights": "flax_model.msgpack",
+            "source_pytorch_bin_used": False,
+            "output_format": "safetensors",
+            "transformers_version": transformers_version,
+            "pytorch_version": torch.__version__,
+            "safetensors_version": package_version("safetensors"),
+            "flax_version": package_version("flax"),
+            "jax_version": package_version("jax"),
+            "safetensors_files": [path.name for path in safe_files],
+            "tensor_count": tensor_count,
+            "tokenizer_files_copied": [
+                filename for filename in TOKENIZER_FILES if (output / filename).is_file()
+            ],
+        }
+        (output / "conversion-provenance.json").write_text(
+            json.dumps(provenance, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    except Exception:
+        shutil.rmtree(output, ignore_errors=True)
+        raise
+
+    print(f"Converted checkpoint saved safely to: {output}")
+    print(f"Safetensors files: {len(safe_files)}; tensors: {tensor_count}")
+    print("No PyTorch .bin checkpoint was loaded or written.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
