@@ -77,8 +77,8 @@ before importing Transformers and requires `TF_USE_LEGACY_KERAS=1`. TensorFlow
 2.16 and newer default to Keras 3; Keras documents that legacy mode requires
 installing `tf-keras` and setting this variable before TensorFlow is imported.
 The helper sets it for its own fresh process unless the environment explicitly
-sets a conflicting value. Keep `tensorflow` and `tf-keras` on matching release
-versions and preserve the resolved versions in the lock file.
+sets a conflicting value. Keep `tensorflow` and `tf-keras` on the same major.minor release
+series and preserve the resolved versions in the lock file.
 
 The handoff into CTranslate2 is compatible with this staging format in the
 pinned versions: CTranslate2 4.9.2's Transformers converter selects the
