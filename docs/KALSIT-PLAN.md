@@ -1044,3 +1044,31 @@ Tareas:
 - [ ] Implementar pruebas de compatibilidad JEXL para cada filtro que aparezca en las colecciones de traducción.
 - [ ] Definir y probar la raíz de confianza, rotación de certificados, caducidad, revocación y tratamiento de fallos de firma para producción.
 - [ ] Confirmar el contrato de canonical JSON y la cobertura de firma para los changesets v2 actuales antes de implementar el verificador.
+
+
+### Auditoría adicional — filtros de publicación de modelos de traducción
+
+Se inspeccionó `ReleaseStatusCollector` en el repositorio oficial `mozilla/translations` (archivo `db/updater.py`). El pipeline de datos de Mozilla clasifica los modelos desplegados usando estas expresiones exactas:
+
+| Expresión JEXL | Clasificación que asigna el pipeline |
+|---|---|
+| expresión vacía | Release |
+| `env.appinfo.OS == 'Android'` | Release Android |
+| `env.appinfo.OS != 'Android'` | Release Desktop |
+| `env.channel == 'default' || env.channel == 'nightly'` | Nightly |
+
+Hallazgos y límites:
+
+- Esto proporciona ejemplos concretos de filtros que Kalsit deberá poder interpretar y probar, en particular la comparación de `env.appinfo.OS` y la combinación booleana de `env.channel`.
+- La clasificación es lógica del pipeline de métricas de Mozilla, no una respuesta actual de Remote Settings v2 ni una garantía de que todos los registros presentes hoy usen únicamente esas cuatro expresiones.
+- El código de ese pipeline todavía consulta un endpoint v1 para generar estadísticas de despliegue. No se debe usar ese endpoint v1 como sustituto del cliente v2 de producción ni asumir que el registro visto por el pipeline contiene exactamente el mismo esquema de adjuntos.
+- La expresión Nightly `env.channel == 'default' || env.channel == 'nightly'` no debe aceptarse como Release. Kalsit debe excluirla de su catálogo estable.
+- Los registros sin filtro se clasifican como Release por ese pipeline. Aun así, Kalsit debe validar versión, tipo de archivo, licencia, coherencia de grupo y firma; un filtro vacío no convierte un registro arbitrario en artefacto confiable.
+- Se detectó que algunos tipos/interfaces auxiliares del repositorio `mozilla/translations` conservan nombres de campos heredados (`fromLang`, `toLang`, `fileType`) mientras que el visor actual usa `sourceLanguage`, `targetLanguage` y datos de exportación asociados. No mezclar esos esquemas sin comprobar el registro real de cada colección.
+
+Tareas:
+- [x] Obtener ejemplos reales de filtros de publicación usados por el pipeline de Mozilla.
+- [x] Identificar el filtro Nightly y evitar clasificarlo como estable.
+- [ ] Recuperar los records actuales v2 y confirmar qué filtros y esquema contienen hoy.
+- [ ] Implementar pruebas JEXL con los cuatro ejemplos observados y con expresiones desconocidas/no soportadas.
+- [ ] Definir un contexto propio de Kalsit sin fingir que su canal es Firefox Release.
