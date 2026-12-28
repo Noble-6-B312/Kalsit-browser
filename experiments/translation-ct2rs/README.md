@@ -145,6 +145,37 @@ Use one input sentence per line. The program writes one translated sentence per
 line. No browser content is uploaded; inference is local after the model is
 prepared.
 
+## Run the 100-pair evaluation corpus
+
+The original bilingual corpus is in `corpus/en-es.tsv` and `corpus/es-en.tsv`.
+Each file has 100 aligned source/reference pairs across five categories.
+The reference translations are draft baselines and require independent fluent
+human review before they can be treated as authoritative quality targets.
+
+The standard-library helper validates the row count, category balance, unique
+IDs, and one-line-per-entry format, then writes aligned source and reference
+text files:
+
+```bash
+python3 prepare_corpus.py corpus/en-es.tsv /tmp/en-es-source.txt /tmp/en-es-reference.txt
+python3 prepare_corpus.py corpus/es-en.tsv /tmp/es-en-source.txt /tmp/es-en-reference.txt
+```
+
+Run the model with the generated source files and save output separately:
+
+```bash
+target/release/kalsit-translation-ct2rs-poc models/opus-mt-en-es-ct2 /tmp/en-es-source.txt > /tmp/en-es-output.txt 2> /tmp/en-es-stats.txt
+target/release/kalsit-translation-ct2rs-poc models/opus-mt-es-en-ct2 /tmp/es-en-source.txt > /tmp/es-en-output.txt 2> /tmp/es-en-stats.txt
+```
+
+Check that each output contains exactly 100 non-empty lines, then review it
+against the matching reference file by category. Do not use exact string
+equality as the sole quality criterion: valid translations can differ in
+wording. Record omissions, additions, terminology errors, number/name changes,
+and meaning changes separately. Keep the raw outputs and review notes with the
+benchmark record; do not upload private browsing text to external evaluation
+services.
+
 ## Evaluation still required
 
 This scaffold is not a benchmark and has not been compiled or run. Evaluate both
