@@ -2377,3 +2377,15 @@ Commits: `39cbe4e721e27813cd27dbd1639b3924947b005b`, `0906628d3f4e1257a848da3fa4
 **Estado:** revisión de API y cambio estático. Sin compilación, tests, conversión ni inferencia ejecutada.
 
 Commit: `e1594ac41493945ccbe77cbedfdc6e56f7e0f0af`.
+
+
+## 28-12-2026 — Configuración de generación upstream y preflight de benchmarks
+
+- Se inspeccionaron los `generation_config.json` de las revisiones OPUS-MT fijadas: inglés→español `5bc4493d463cf000c1f0b50f8d56886a392ed4ab` y español→inglés `c96e2c5399ebfae4fc43d9669556b9afa74bb69`.
+- Ambas declaran `num_beams: 4`, `max_length: 512`, `forced_eos_token_id: 0` y una secuencia prohibida correspondiente al token de padding.
+- La POC conserva por ahora beam 2 y salida máxima 256 como baseline controlado de recursos/calidad. No equivale a los valores upstream ni permite afirmar paridad con Transformers.
+- Se documentó que `max_length` de Transformers no debe copiarse directamente a `max_decoding_length` de CTranslate2: hay que considerar el token inicial y la semántica de EOS. También queda pendiente verificar cómo mapear la secuencia prohibida y EOS forzado con la API exacta de CTranslate2.
+- El script `run_benchmarks.sh` ahora comprueba también `config.json` en ambos paquetes antes de iniciar la matriz, alineándose con los requisitos del ejecutor Rust.
+- Estado: inspección de configuración upstream y cambios estáticos. No se compilaron modelos ni ejecutaron benchmarks, conversión o pruebas locales. No se usó Actions, no se modificó `main` y no se creó PR.
+
+Commits: `9c18db2e15795950b3730cae04ef08d6c77ab4d3`, `05e9abf824d94304db6a124fe2c270f1887768ae`, `0565501140a312ea545135931ca886e5ea631d56`.
