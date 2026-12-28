@@ -151,3 +151,33 @@ Primary upstream references:
 - [Firefox CanonicalJSON implementation at the inspected revision](https://github.com/mozilla-firefox/firefox/blob/a9c532d999637e648da4022831fbab9105980cc1/toolkit/modules/CanonicalJSON.sys.mjs)
 - [Firefox canonical worker tests at the inspected revision](https://github.com/mozilla-firefox/firefox/blob/a9c532d999637e648da4022831fbab9105980cc1/services/settings/test/unit/test_remote_settings_worker.js)
 - [Firefox signature tests at the inspected revision](https://github.com/mozilla-firefox/firefox/blob/a9c532d999637e648da4022831fbab9105980cc1/services/settings/test/unit/test_remote_settings_signatures.js)
+
+
+### ECMAScript number serialization hardening
+
+A further comparison with Firefox's `CanonicalJSON.sys.mjs` showed that Rust's
+ordinary `serde_json::Number::to_string()` is not a safe substitute for
+JavaScript's number serialization. JavaScript parses JSON numbers as IEEE-754
+binary64 and serializes them using ECMAScript Number-to-String rules; integer
+precision can therefore be rounded, and exponent formatting can differ.
+
+Kalsit now uses the small, pure-Rust `ryu-js` crate (Apache-2.0 OR Boost
+Software License 1.0) for ECMAScript-compatible binary64 formatting. The
+canonicalizer converts JSON numbers through `as_f64()`, retains Gecko's
+explicit negative-zero behavior, and has regression coverage for integral
+floats, values above 2^53, and exponent notation. Dependency and source changes
+are committed, but no build or tests have been run.
+
+The Mozilla Application Services source also contains a useful known-good
+P-384 cryptographic fixture whose leaf SAN is
+`remote-settings.content-signature.mozilla.org`. However, that fixture uses
+the test Add-ons signing root (fingerprint begins
+`3C:01:44:6A...`) and an old certificate chain that expired in 2024. It can
+serve as a historical raw-signature/encoding reference only; it cannot validate
+Kalsit's production-root trust path or be accepted by the production verifier.
+A current production-root positive fixture is still outstanding.
+
+References:
+- [ryu-js documentation](https://docs.rs/ryu-js/latest/ryu_js/)
+- [Mozilla Application Services content-signature implementation and test vector](https://github.com/mozilla/application-services/blob/main/components/support/rc_crypto/src/contentsignature.rs)
+- [Firefox CanonicalJSON implementation](https://github.com/mozilla-firefox/firefox/blob/a9c532d999637e648da4022831fbab9105980cc1/toolkit/modules/CanonicalJSON.sys.mjs)
