@@ -2366,3 +2366,14 @@ Commits: `a72ba82ec642b843dba78d8f52084eb2a515b98e`, `47e62c697724185e7836186647
 **Estado:** cambio estático y revisión de fuentes. No se compiló, no se ejecutó el test ni se cargaron modelos; compatibilidad real de SentencePiece y calidad de salida siguen pendientes de validación local.
 
 Commits: `39cbe4e721e27813cd27dbd1639b3924947b005b`, `0906628d3f4e1257a848da3fa4c91c861916492a`, `235fedea5e0f525e84b4199d9cf5417b6b02dd92`, `ae4818f3d96e6fed7a65fe41675ad969b913106d`.
+
+
+## 28-12-2026 — Parámetros de decodificación explícitos
+
+- La inspección de `ct2rs 0.12.0` confirmó los valores por defecto: beam size 2, longitud máxima de entrada 1.024 tokens, longitud máxima de salida 256 y longitud mínima 1. La POC ya no depende silenciosamente de `Default::default()`: pasa explícitamente esos límites mediante `TranslationOptions`.
+- La salida no incluye EOS. La línea de estadísticas registra beam size y límites para que cada benchmark conserve su configuración.
+- Importante: estos valores son parámetros controlados de la POC, no una afirmación de que coincidan con el `generation_config.json` original de cada revisión OPUS-MT. CTranslate2 trunca entradas que exceden el límite; la futura traducción de páginas debe segmentar contenido largo y no reutilizar este ejecutor por frases para traducir páginas completas.
+
+**Estado:** revisión de API y cambio estático. Sin compilación, tests, conversión ni inferencia ejecutada.
+
+Commit: `e1594ac41493945ccbe77cbedfdc6e56f7e0f0af`.
