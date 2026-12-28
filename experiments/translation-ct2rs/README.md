@@ -183,8 +183,9 @@ python3 record_model_manifest.py \
 ```
 
 The manifest is provenance evidence, not a cryptographic signature and not
-proof that the upstream model is trustworthy. Keep the snapshot revision and
-license review alongside it.
+proof that the upstream model is trustworthy. The helper refuses to overwrite
+an existing manifest; remove or archive it deliberately before regenerating.
+Keep the snapshot revision and license review alongside it.
 
 CTranslate2 documents MarianMT conversion and the `--copy_files` option.
 The POC's Rust binding uses its SentencePiece tokenizer to encode raw input
@@ -254,7 +255,9 @@ bash run_benchmarks.sh 30
 This runs both directions, compute types `int8` and `float32`, and batch
 sizes 1, 8, and 32, with 30 measured corpus passes per configuration. It
 stores each translation output and complete stderr/`time -v` log under a
-timestamped `results/` directory. Generated models, snapshots, safe staging directories, build output,
+timestamped `results/` directory. It refuses to reuse an existing result
+directory, so previous benchmark outputs cannot be silently overwritten.
+Generated models, snapshots, safe staging directories, build output,
 and benchmark results are excluded by this directory's `.gitignore`; the
 resolved `Cargo.lock` is intentionally not ignored.
 
