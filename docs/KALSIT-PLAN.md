@@ -38,6 +38,21 @@ Prioridades generales:
 
 **Principio rector: primero conocer qué capacidades podemos construir y con qué tecnología; después diseñar e implementar la función y su interfaz.** No se debe descartar una función solo porque todavía no tenga backend en Kalsit. Se investiga su viabilidad, se decide una implementación y entonces se planifica su botón, ajustes y experiencia de usuario.
 
+## Decisión técnica vigente — traducción (28-12-2026)
+
+Esta sección prevalece sobre las auditorías históricas de traducción que aparecen más adelante en este documento. Los registros antiguos se conservan como historial de investigación, no como instrucciones vigentes de implementación.
+
+- Kalsit **no reproducirá la infraestructura interna de Firefox/Gecko**: no adoptar Remote Settings, su canonicalización y cadena de firmas, sus actores/IPC, ni su catálogo, sincronización o distribución de modelos.
+- Kalsit tendrá un sistema propio y acotado para catálogo, distribución, autenticidad, integridad, instalación, actualización y eliminación de modelos. Se prefiere un manifiesto versionado propio, firma detached sobre los bytes exactos del catálogo, hashes por archivo, límites estrictos, activación atómica y protección anti-rollback.
+- El motor será intercambiable y no será dueño de la UI, detección de idioma, extracción/restauración DOM, ciclo de vida por pestaña ni privacidad.
+- La prioridad funcional será: traducir texto seleccionado, traducir la página visible y manejar contenido dinámico. La traducción será local una vez descargados los modelos; no se enviará contenido de páginas a servicios externos sin consentimiento explícito.
+- Se permite reutilizar motores y bibliotecas maduras, incluido estudiar Bergamot/Mozilla como referencia técnica, respetando licencias y atribución. No se copiará su integración de Firefox ni se asumirá que su infraestructura es necesaria.
+- Candidato de prueba actual: CTranslate2 mediante el binding Rust `ct2rs`, en una prueba aislada con OPUS-MT inglés↔español, CTranslate2 4.9.2, oneDNN y GNU OpenMP. Es una hipótesis experimental, **no una selección definitiva**. La prueba debe validar conversión segura de modelos, compilación nativa, empaquetado Debian, calidad humana y consumo/latencia antes de cualquier integración.
+- No añadir todavía CTranslate2, oneDNN ni otra dependencia de motor al `Cargo.toml` principal. La prueba vive en `experiments/translation-ct2rs/` y no autoriza cambios en UI o `src/main.rs`.
+- La auditoría anterior de Bergamot/Remote Settings queda archivada como referencia histórica. Sus conclusiones sobre requisitos internos de Mozilla no son requisitos de Kalsit.
+
+**Siguiente criterio de salida:** completar y evaluar la prueba aislada del motor. Si no supera calidad, rendimiento, coste de empaquetado y seguridad, comparar otro motor sin comprometer la arquitectura propia de Kalsit.
+
 ## Lenguajes y tecnologías
 
 Kalsit no tiene que limitarse a un único lenguaje. Los navegadores reales combinan lenguajes y tecnologías según la responsabilidad de cada capa.
@@ -432,7 +447,7 @@ Esta etapa se realiza antes de cerrar el diseño definitivo de todas las opcione
 - [ ] Auditar APIs nativas de WebKitGTK antes de buscar sustitutos externos.
 - [ ] Estudiar Epiphany como referencia directa GTK + WebKitGTK.
 - [ ] Estudiar Orion por módulos concretos, C++20, Blueprint, dependencias y licencias de terceros.
-- [ ] Evaluar traducción local: Bergamot/Firefox Translations, Argos Translate y alternativas.
+- [~] Evaluar traducción local mediante la prueba aislada `experiments/translation-ct2rs/`; CTranslate2/OPUS-MT es candidato experimental, no decisión de integración. Mantener el catálogo/distribución de modelos propios de Kalsit y no reproducir Remote Settings.
 - [ ] Evaluar bloqueo de contenido: WebKitGTK y adblock-rust.
 - [ ] Evaluar contraseñas/autocompletado: KeePassXC, Secret Service/libsecret y capacidades del motor.
 - [ ] Evaluar perfiles, permisos, grupos de pestañas y extensiones.
@@ -548,7 +563,7 @@ Ejecutar los tres cuando el conjunto de cambios lo amerite; si una tanda requier
 - Kalsit puede combinar Rust con C, C++, JavaScript, CSS y otros lenguajes si cada uno tiene una responsabilidad clara y una integración mantenible.
 - La auditoría técnica precede al diseño definitivo de las opciones avanzadas de UI.
 - Estudiar Epiphany, Orion, Firefox, Brave y Chromium con criterios de compatibilidad, licencia, seguridad y mantenimiento.
-- La traducción de páginas es una capacidad deseada; investigar motores locales antes de decidir su implementación y UI.
+- La traducción local es una capacidad deseada. La arquitectura propia de catálogo, distribución, verificación y gestión de modelos prevalece; el motor sigue siendo intercambiable. CTranslate2/ct2rs está en evaluación aislada, sin dependencia en la aplicación principal.
 - Mantener los tres accesos superiores del menú inspirados en Chrome.
 - Quitar Recargar y Detener del menú porque ya están en la barra superior.
 - No crear UI para funciones sin backend real.
@@ -591,7 +606,7 @@ Los identificadores anteriores son referencias del historial compartido; confirm
 1. Auditar dependencias, módulos y lenguajes reales de Kalsit.
 2. Revisar primero las capacidades nativas de WebKitGTK y Epiphany.
 3. Estudiar Orion por componentes, sin copiar su arquitectura completa.
-4. Investigar primero la traducción local (Bergamot y Argos) y después el resto de capacidades.
+4. Continuar la evaluación aislada del motor de traducción (ct2rs/CTranslate2 + oneDNN) sin integrar dependencias en la aplicación; validar primero conversión de modelos, compilación y empaquetado en Debian.
 5. Comparar licencias, dependencias, consumo, integración y mantenimiento.
 6. Decidir qué funciones son viables y qué tecnología utilizar.
 7. Actualizar el menú y los ajustes conforme a las capacidades aprobadas.
@@ -599,10 +614,18 @@ Los identificadores anteriores son referencias del historial compartido; confirm
 
 **El plan es vivo:** iremos marcando, revisando y tachando tareas conforme exista evidencia. No se considera una promesa de que todas las funciones se implementarán; cada una debe superar la evaluación técnica antes de entrar en Kalsit.
 
+### Reconciliación del plan — 28-12-2026
 
-## Hallazgos iniciales — auditoría de traducción y bloqueo
+- Se corrigió la dirección de traducción para que el plan refleje el sistema propio de catálogo, distribución, autenticidad e instalación de modelos.
+- Las investigaciones antiguas sobre Bergamot/Remote Settings se conservan como historial, pero ya no autorizan reproducir la infraestructura de Firefox.
+- La prueba `experiments/translation-ct2rs/` permanece aislada y sin dependencia en el `Cargo.toml` principal. Su código, conversión de modelos y benchmarks aún no están validados por compilación/ejecución.
+- No se modificó código de ejecución, UI ni `src/main.rs`; no se compiló, no se ejecutaron pruebas y no se usó GitHub Actions.
+- Siguiente paso: cerrar de forma segura la conversión del modelo de prueba y completar la validación de la POC; después retomar las auditorías de WebKitGTK/Epiphany y las demás capacidades de la Etapa A.
 
-Estos hallazgos son una primera evaluación documental, no una aprobación de integración.
+
+## Hallazgos históricos — auditoría inicial de traducción y bloqueo
+
+Este bloque conserva la investigación inicial realizada antes de la decisión técnica vigente del 28-12-2026. Sus recomendaciones sobre Bergamot como candidato principal, Argos y Remote Settings están supersedidas cuando contradigan la sección «Decisión técnica vigente — traducción». No utilizar estas conclusiones históricas como instrucciones de implementación.
 
 ### Traducción
 
@@ -646,7 +669,7 @@ Fuentes iniciales: Bergamot describe su núcleo de traducción Marian NMT y comp
 - No se ha seleccionado ni integrado ningún motor de traducción. Esta actualización registra líneas de investigación, no una implementación.
 - Próximo paso: completar matriz comparativa empezando por traducción, WebKitGTK/Epiphany y Orion; después adblock y gestores externos de contraseñas.
 
-## Actualización — 2026-12-27: auditoría profunda de Bergamot / Firefox Translations
+## HISTÓRICO SUPERSEDIDO — 2026-12-27: auditoría profunda de Bergamot / Firefox Translations
 
 Esta revisión documental identifica una ruta moderna y más concreta que la referencia inicial al repositorio histórico:
 
@@ -2089,7 +2112,7 @@ Pruebas añadidas/ajustadas:
 Estas pruebas están escritas, pero siguen sin ejecutarse. La revisión fue estática y no equivale a una compilación.
 
 
-### Contrato de confianza de Remote Settings: revisión de especificación oficial (28-12-2026)
+### HISTÓRICO SUPERSEDIDO — Contrato de confianza de Remote Settings: revisión de especificación oficial (28-12-2026)
 
 Se contrastó el diseño del cliente de catálogo con la especificación oficial vigente de Mozilla Remote Settings.
 
