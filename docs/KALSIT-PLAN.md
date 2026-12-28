@@ -1980,3 +1980,18 @@ Commit:
 - `d1ca78f` — proteger el ciclo de inicialización del Worker.
 
 Verificación pendiente: prueba de dos comandos `initialize` consecutivos, cierre durante descarga, cierre durante inicialización WASM y recuperación tras un error.
+
+
+### Recuperación del host ante fallos del Worker (28-12-2026)
+
+Se endureció `assets/translation/host.js`:
+- Si el Worker emite un error no controlado o un `messageerror`, el host elimina su referencia, termina esa instancia y notifica el error a Rust.
+- Si la creación del Worker o el primer `postMessage` falla sincrónicamente, el host informa el fallo por el canal nativo y vuelve a propagar la excepción.
+- En el siguiente comando de inicialización se podrá crear una instancia limpia, sin conservar una referencia a un Worker que ya falló.
+
+El documento host permanece listo; el fallo del Worker no se confunde con la pérdida del WebView o del canal nativo. El controlador todavía debe decidir cuándo reintentar y cuándo mostrar el error.
+
+Commit:
+- `2e5be39` — recuperar el host tras fallos del Worker.
+
+Verificación pendiente: forzar errores de creación, ejecución y transferencia de mensajes en WebKitGTK; confirmar que el siguiente intento crea un Worker nuevo.
