@@ -69,11 +69,23 @@ SHA-256 hashes. Confirm that each converted directory contains
 
 ## Build and run
 
-From this directory:
+From this directory, run both smoke fixtures:
 
 ```bash
-cargo run --release -- models/opus-mt-en-es-ct2 input.txt
+# English -> Spanish
+cargo run --release -- \
+  models/opus-mt-en-es-ct2 fixtures/smoke-en.txt
+
+# Spanish -> English
+cargo run --release -- \
+  models/opus-mt-es-en-ct2 fixtures/smoke-es.txt
 ```
+
+Each fixture contains ten short, original sentences covering conversation,
+browser/UI terminology, dates, numbers, punctuation, and accents. They are
+smoke inputs only, not the 100-sentence quality corpus described in
+`docs/translation-engine-poc.md`, and they do not include authoritative
+reference translations.
 
 Use one input sentence per line. The program writes one translated sentence per
 line. No browser content is uploaded; inference is local after the model is
