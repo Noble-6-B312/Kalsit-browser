@@ -79,7 +79,7 @@ fn serve_request(request: &webkit6::URISchemeRequest, asset_root: &Path, model_r
 }
 
 fn resolve_confined_file(root: &Path, relative: &str) -> Option<PathBuf> {
-    if relative.is_empty() || relative.contains(['\\\\', '?', '#', '%']) {
+    if relative.is_empty() || relative.chars().any(|ch| matches!(ch, '\\\\' | '?' | '#' | '%')) {
         return None;
     }
     let mut candidate = root.to_path_buf();
