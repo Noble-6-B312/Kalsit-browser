@@ -2389,3 +2389,6 @@ Commit: `e1594ac41493945ccbe77cbedfdc6e56f7e0f0af`.
 - Estado: inspección de configuración upstream y cambios estáticos. No se compilaron modelos ni ejecutaron benchmarks, conversión o pruebas locales. No se usó Actions, no se modificó `main` y no se creó PR.
 
 Commits: `9c18db2e15795950b3730cae04ef08d6c77ab4d3`, `05e9abf824d94304db6a124fe2c270f1887768ae`, `0565501140a312ea545135931ca886e5ea631d56`.
+
+- Ajuste posterior de trazabilidad: los comandos `hf download` ahora incluyen `generation_config.json`, y `record_model_manifest.py` exige ese archivo en el snapshot y registra su SHA-256. El README aclara que el manifiesto cubre ese parámetro upstream.
+- Commits adicionales: `0e3915d34774640bae38d8facd47bd2b61ccc783`, `ce1f1123e8c12a9a087999e3e38c92e0bbd72745`, `dff08c0ff32ff9cfc61232491f9a78d019197bde`.
