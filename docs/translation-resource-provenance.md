@@ -107,11 +107,11 @@ No model catalogue is trusted merely because it was fetched over HTTPS. No resou
 
 ## Canonical serializer candidate in Kalsit
 
-The first isolated implementation is in `src/translation_remote_settings.rs` and is exported from `src/lib.rs`. It builds the Gecko payload with the combined `bucket/collection` identity, string-valued `last_modified`, active records sorted by `id`, and compact JSON bytes. It removes tombstones and rejects duplicate live IDs instead of guessing which duplicate is authoritative. Its input contract is therefore a complete, already-merged collection snapshot, not an incremental changeset.
+The isolated implementation is in `src/translation_remote_settings.rs` and is exported from `src/lib.rs`. It builds the Gecko payload with the combined `bucket/collection` identity and string-valued `last_modified`. Its input contract is a complete, already-merged collection snapshot, not an incremental changeset.
 
-The implementation relies on serde_json's default lexicographically ordered object map; do not enable its `preserve_order` feature. The module has focused tests for payload shape, record ordering, tombstones, duplicate IDs, and collection identity. These tests have not been run, and the module has not been compiled.
+The initial implementation's duplicate-ID rejection was superseded after inspecting Gecko's actual worker: Kalsit now uses stable sorting and removes deleted records and superseded duplicates, so the last record in a duplicate-ID run wins unless it is a tombstone. The canonical JSON writer recursively orders keys by UTF-16, applies Gecko's Unicode escaping, preserves negative zero, and uses `ryu-js` for ECMAScript number formatting. Do not enable serde_json's `preserve_order` feature; the writer sorts keys itself.
 
-This is a first implementation candidate, not yet proof of byte-for-byte Gecko compatibility. Before wiring it to the verifier or any network catalogue, compare its output against Mozilla's current `RemoteSettingsWorker.canonicalStringify` behavior and upstream fixtures, especially nested object key ordering, duplicate/superseded record handling, and JavaScript-versus-Rust number serialization. Until that comparison and a positive production signature fixture pass, no catalogue is trusted and no translation model download is enabled.
+Focused unit tests cover the payload shape, record filtering, numeric/string IDs, Unicode, nested key ordering, negative zero, and ECMAScript number formatting. They have not been run, and the module has not been compiled. Byte-for-byte compatibility and a positive production-root signature fixture remain required before any catalogue is trusted or model download is enabled.
 
 
 ### Gecko canonicalization details confirmed against current Firefox source
