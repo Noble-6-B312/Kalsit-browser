@@ -166,15 +166,49 @@ readelf -d target/release/kalsit-translation-ct2rs-poc | grep NEEDED
 du -sh models/opus-mt-en-es-ct2 models/opus-mt-es-en-ct2
 ```
 
-The program prints the initial batch time, then performs one unmeasured warm-up
-batch and five measured repeated batches by default. It reports model-load time,
-p50/p95 and average warm batch latency, average time per sentence, and
-throughput to stderr. Pass an optional positive iteration count after the input
-file to change the number of measured batches (maximum 1,000). The initial
-translations are printed once; benchmark repetitions do not duplicate stdout.
-`/usr/bin/time -v` reports process resource usage, including maximum resident
-set size. Run the already-built binary rather than `cargo run` when measuring,
-so compilation time is not included.
+The runner accepts optional `iterations`, `batch-size`, and `compute-type`
+arguments, in that order. Defaults are 5 measured passes, batch size 8, and
+the model's saved compute type. Supported compute types are `default`,
+`auto`, `int8`, `int8_float32`, and `float32`. Each pass translates the
+entire input file in chunks of the selected batch size. It prints the first
+pass's translations once and sends model-load time, first-pass time, p50/p95,
+average pass latency, average time per sentence, and throughput to stderr.
+
+For a controlled CPU comparison, use the same converted INT8 model directory
+for every run. This isolates the runtime compute type from differences in
+model conversion. Example with the 100-sentence corpus:
+
+```bash
+python3 prepare_corpus.py corpus/en-es.tsv /tmp/en-es-source.txt /tmp/en-es-reference.txt
+
+# INT8 compute, single sentence per batch
+/usr/bin/time -v target/release/kalsit-translation-ct2rs-poc \
+  models/opus-mt-en-es-ct2 /tmp/en-es-source.txt 5 1 int8 \
+  > /tmp/en-es-int8-b1.txt 2> /tmp/en-es-int8-b1.stats
+
+# INT8 weights with FP32 computation, same model and batch size
+/usr/bin/time -v target/release/kalsit-translation-ct2rs-poc \
+  models/opus-mt-en-es-ct2 /tmp/en-es-source.txt 5 1 float32 \
+  > /tmp/en-es-fp32-b1.txt 2> /tmp/en-es-fp32-b1.stats
+
+# Repeat at batch sizes 8 and 32; repeat both compute types and directions.
+```
+
+Do not compare a separately converted FP32 model to an INT8 model and attribute
+all differences to runtime compute type: conversion can change both storage
+and precision. The same INT8 artifact loaded as `int8` and `float32` is the
+cleaner runtime comparison. Record both stdout and stderr for every run.
+
+The benchmark measures complete corpus passes, not individual sentence
+latencies. Batch sizes 1, 8, and 32 are required comparison points. Repeat
+each configuration several times after warm-up, and compare throughput,
+p50/p95 pass latency, model-load time, and maximum RSS from `/usr/bin/time -v`.
+The helper reports a simple p95 nearest-rank statistic over the measured
+whole-corpus passes; with only five repetitions it is descriptive, not a
+stable latency percentile. Use more iterations for a more meaningful
+distribution, while keeping the same iteration count across configurations.
+Run the already-built binary rather than `cargo run` when measuring, so
+compilation time is not included.
 
 After a successful local run, repeat it in a clean Debian 13 environment that
 has only the declared runtime packages (including `libgomp1`, if `ldd`
