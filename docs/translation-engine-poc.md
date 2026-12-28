@@ -19,12 +19,28 @@ Evaluate CTranslate2 through the Rust binding `ct2rs` as one possible local infe
 
 Before adding a dependency to the browser:
 
-1. Pin the exact `ct2rs` version and inspect its Rust API and native dependency graph.
-2. Build a separate throwaway proof-of-concept program with CMake and a C++ compiler available.
-3. Explicitly enable only the intended x86 backend; confirm that MKL is not pulled in accidentally.
-4. Record the CTranslate2 version, oneDNN version, compiler, Rust toolchain, enabled features, and resulting dynamic/shared-library requirements.
-5. Verify that the program can be packaged and launched on a clean Debian 13 installation without developer-only environment variables.
-6. Check model conversion tooling and tokenizer compatibility before choosing the final artifact list.
+1. Pin `ct2rs = 0.12.0`. Its `ct2rs-sys` submodule points to
+   `jkawamoto/CTranslate2` commit
+   `46c1365bd48e06c60343c763fbe7d53ef33bd67d`; that source reports
+   CTranslate2 **4.9.2** in `python/ctranslate2/version.py`.
+2. Pin the model converter to `ctranslate2==4.9.2` as well. Do not use an
+   unpinned `pip install --upgrade ctranslate2`: a newer converter may emit
+   artifacts against a different engine version. CTranslate2 4.9.2 already
+   supports the converter's `--revision` option.
+3. The binding selects `onednn-src 0.1.24` through its `dnnl` feature.
+   Inspect the resolved Cargo dependency graph and record the actual oneDNN
+   version built by that crate.
+4. Build a separate throwaway proof-of-concept program with CMake and a C++17
+   compiler available.
+5. Explicitly enable only the intended x86 backend; confirm that MKL and CUDA
+   are not pulled in accidentally. On Linux, verify the GNU OpenMP runtime
+   dependency and its packaging.
+6. Record CTranslate2, oneDNN, converter, compiler, Rust toolchain, enabled
+   features, and resulting native-library requirements.
+7. Verify that the program can be packaged and launched on a clean Debian 13
+   installation without developer-only environment variables.
+8. Check model conversion output and tokenizer compatibility before choosing
+   the final artifact list.
 
 Failure at this gate means do not add the binding to Kalsit's Cargo dependencies.
 
