@@ -773,3 +773,72 @@ El rendimiento no es una optimización secundaria: es uno de los objetivos centr
 - [ ] Priorizar mejoras que beneficien el uso real y no solo pruebas sintéticas.
 
 **Estado actual:** objetivo incorporado al plan; todavía no existe una línea base ni evidencia comparativa suficiente para afirmar que Kalsit supera a otro navegador. La siguiente tarea es inventariar el consumo actual y definir un protocolo de medición reproducible en Debian 13.
+
+## Actualización — 2026-12-27: modelos oficiales español ↔ inglés y ciclo de vida de Bergamot
+
+Se consultó el registro de producción actual de Mozilla en Google Cloud Storage:
+`https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json`
+
+El JSON observado declara generación `2026-12-28T00:42:40Z` (todavía 27 de diciembre en Guatemala). Se encontraron ambos sentidos como modelos de producción `base-memory`, con `releaseStatus: Release`:
+
+| Dirección | Arquitectura / estado | Archivo del modelo | Tamaño descomprimido | SHA-256 descomprimido |
+|---|---|---|---:|---|
+| Español → inglés (`es-en`) | `base-memory` / Release | `model.esen.intgemm.alphas.bin.gz` | 31,561,787 bytes (~30.1 MiB) | `4aed7734152ae0045d1a69ae49c86cfda18f53c61f90e95e1d1de1c7c7c3b033` |
+| Inglés → español (`en-es`) | `base-memory` / Release | `model.enes.intgemm.alphas.bin.gz` | 31,561,787 bytes (~30.1 MiB) | `3b1c399511c01c84c36fae5c0524df44096288efdc8236e182b5c97d7ad2244c` |
+
+Rutas completas del registro:
+- `models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/`
+- `models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/`
+
+Cada dirección también incluye un archivo de shortlist léxico (`lex.50.50.*.s2t.bin.gz`) y un vocabulario (`vocab.*.spm.gz`). El registro consultado no declara tamaño comprimido ni hash de esos dos archivos, y tampoco el tamaño comprimido de los modelos principales. No inventar esos datos: antes de implementar el gestor de descargas habrá que obtener metadatos de los objetos GCS o verificar los archivos descargados y generar un manifiesto local fijado por versión.
+
+Métricas publicadas por Mozilla para el conjunto `flores200-plus` (referencia del modelo, no garantía de calidad en cualquier página):
+- `es-en`: BLEU 26.85; chrF 58.0639; COMET22 0.8572.
+- `en-es`: BLEU 27.5229; chrF 56.144; COMET22 0.8540.
+
+### Qué significa para la primera versión de Kalsit
+
+- [x] Confirmada la disponibilidad de los dos sentidos español ↔ inglés en producción.
+- [x] Confirmada la arquitectura `base-memory`, con un peso principal descomprimido de ~30.1 MiB por dirección.
+- [x] Confirmados los hashes SHA-256 del peso principal de ambas direcciones.
+- [ ] Obtener tamaños comprimidos y metadatos verificables de todos los archivos (modelo, shortlist y vocabulario).
+- [ ] Descargar bajo demanda solo el sentido que haga falta; no instalar los dos modelos por defecto ni incluirlos en el paquete inicial.
+- [ ] Definir espacio en disco, progreso, reintento, cancelación, actualización y eliminación de cada paquete.
+- [ ] Verificar hash después de descargar y antes de descomprimir/cargar. Limitar el tamaño descomprimido permitido y rechazar rutas/archivos inesperados.
+- [ ] Mantener los artefactos de cada dirección como un conjunto indivisible y versionado: no mezclar modelo, shortlist o vocabulario de registros distintos.
+
+### Artefactos WASM y proceso de construcción
+
+- Firefox sigue fijando Bergamot en `mozilla/translations`, versión `v0.6.0`, revisión `eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d`, licencia MPL-2.0, mediante su `moz.yaml`.
+- En el árbol actual de Firefox, `bergamot-translator.js` aparece como artefacto generado de 100,187 bytes. El WASM correspondiente no está versionado como archivo binario ordinario en ese directorio: el script oficial `build-bergamot.py` clona la revisión fijada, compila con la tarea `inference-build-wasm` (Docker por defecto, opción de ejecutar en host), aplica parches y genera `.wasm` y `.js`; después comprime el WASM con Zstandard a `.wasm.zst`.
+- La declaración de 100,187 bytes corresponde al JS del árbol actual de Firefox, no al tamaño del WASM ni al tamaño total de descarga. No tratar el JS como un glue genérico: debe mantenerse emparejado con el WASM producido por exactamente la misma revisión y configuración.
+- La construcción oficial usa CMake/Emscripten y el flujo de tareas de Mozilla. No se debe exigir Docker, Emscripten ni el toolchain completo a cada persona que compile Kalsit. La opción preferida sigue siendo consumir artefactos precompilados, versionados, con hashes y avisos de licencia; el proceso de actualización/proveedor se documentará aparte.
+- [ ] Obtener el tamaño comprimido y SHA-256 del par WASM/JS que Kalsit vaya a fijar.
+- [ ] Determinar si se distribuye WASM sin SIMD como fallback, o si se limita explícitamente la compatibilidad a equipos con SSE4.1.
+- [ ] No copiar el JS actual de Firefox sin confirmar que corresponde al WASM y a la revisión fijada.
+
+### Contrato y ciclo de vida observados en Firefox
+
+- La API expone `BlockingService.translate()` para lotes de texto de un modelo y `translateViaPivoting()` para dos modelos cuando se necesita traducción pivote.
+- Cada modelo necesita peso principal, shortlist léxico y vocabulario (compartido o separado en origen/destino). El binding declara alineación de memoria: 256 bytes para el modelo y 64 bytes para shortlist/vocabularios.
+- Firefox carga el motor y los archivos de modelo en un Web Worker. Tras copiarlos a la memoria WASM transfiere los ArrayBuffers para que los buffers originales puedan liberarse; esto evita retener grandes copias JavaScript.
+- El worker procesa las solicitudes mediante colas asociadas a la página/documento. Hay mensajes diferenciados para traducir, descartar una cola y cancelar una traducción individual.
+- Firefox mantiene el motor/modelo en caché para reutilizarlo entre páginas; la capa de gestión termina el worker y libera el motor después de un periodo de inactividad. El código actual describe motores como pesados y usa un timeout de caché; Kalsit debe medir su propio punto de equilibrio antes de copiar el valor.
+- Para Kalsit: conservar un único motor por dirección activa, evitar cargar ambos sentidos simultáneamente sin necesidad, cancelar el trabajo al navegar/cerrar pestaña y liberar el motor cuando ya no compense mantenerlo en RAM. El hilo GTK nunca debe ejecutar inferencia síncrona.
+- [ ] Probar en WebKitGTK/JSC el Worker local, carga WASM, memoria máxima/crecimiento del heap y cancelación real.
+- [ ] Medir RAM durante carga, traducción, caché inactiva y destrucción del motor.
+- [ ] Verificar errores de carga parcial, falta de memoria, archivos corruptos, interrupción de descarga y cierre de pestaña durante una traducción.
+
+### Compatibilidad del entorno GTK/WebKit
+
+- El paquete Debian 13 `libwebkitgtk-6.0-4` aparece actualmente en la rama estable con versiones 2.54.x (la revisión exacta depende de la actualización de seguridad instalada). La crate declarada por Kalsit es `webkit6 = 0.6.1`; falta contrastar las APIs efectivamente expuestas por esa crate y el WebKitGTK instalado en la laptop.
+- La API Rust documentada de `webkit6` expone `UserContentManager::register_script_message_handler(name, world_name)` y su variante con respuesta. El handler debe conectarse antes de registrarse para evitar carreras.
+- Esto confirma la disponibilidad de un canal de mensajes en un mundo de scripts separado, pero no demuestra que un Worker WASM servido desde recursos locales funcione bajo las CSP de sitios reales. Los permisos de archivos locales no deben ampliarse globalmente para resolverlo.
+- [ ] Consultar versión efectiva instalada y features de `webkit6 0.6.1` en el entorno de compilación del usuario.
+- [ ] Crear un prototipo aislado que cargue un Worker desde un origen controlado por Kalsit, instancie WASM local y devuelva una traducción de texto plano.
+- [ ] Probar CSP restrictiva, navegación entre orígenes, pestañas simultáneas y cierre/reinicio del Worker.
+- [ ] Si el Worker local no resulta robusto, evaluar un esquema de recursos interno controlado por Kalsit o una integración nativa separada; no relajar permisos globales del navegador.
+
+### Decisión provisional actualizada
+
+**Bergamot sigue siendo el candidato principal para la traducción local de páginas y español ↔ inglés ya tiene modelos Release en ambos sentidos.** El siguiente hito no es construir la UI: es validar un prototipo técnico mínimo de Worker + WASM + modelo en WebKitGTK 6.0, con recursos servidos de forma segura y medición de memoria. Todavía no se añadió código ni dependencias a Kalsit.
