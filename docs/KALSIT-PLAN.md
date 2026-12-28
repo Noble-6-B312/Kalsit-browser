@@ -2202,3 +2202,18 @@ Commits:
 **Pendiente:** conectar la obtención de lotes del adaptador con este comando y aplicar las respuestas al mismo documento. Aún no hay coordinación por pestaña ni interfaz de traducción.
 
 **Comprobación:** revisión estática. No se compiló ni se ejecutaron pruebas.
+
+
+### Dependencias pendientes antes de habilitar la traducción (28-12-2026)
+
+El adaptador DOM y la inferencia por lotes ya tienen contratos acotados, pero todavía no existe un camino completo de extremo a extremo. No añadir un botón de traducción hasta cerrar estas dependencias:
+
+1. **Motor ejecutable:** producir y empaquetar `bergamot-translator.js` y `bergamot-translator.wasm` con la receta revisada; la receta no se ha ejecutado.
+2. **Provisión confiable de modelos:** definir catálogo, descarga, verificación de adjuntos y activación atómica. La caché local verifica integridad, pero no autentica el origen. No implementar un verificador Remote Settings parcial ni confiar solo en `models.json`; seguir la decisión documentada de consultar el enfoque aceptado por Mozilla.
+3. **Inicialización real:** construir el `TranslationEnginePayload` desde un conjunto activo verificado y enviar `Initialize` al host. Hoy el host no se inicializa automáticamente.
+4. **Ciclo de eventos:** recoger eventos del Worker, asociarlos con el lote pendiente y entregarlos a la pestaña propietaria.
+5. **Aislamiento por documento:** cancelar lotes al navegar, recargar o cerrar; aplicar resultados solo si coinciden tanto el token del documento como el lote actual.
+
+Los commits `c09f8fc` y `5d4cef8` aclaran el límite de integración y añaden una prueba de orden de nodos. No cambian el estado funcional: la traducción de páginas sigue sin estar disponible.
+
+Esta secuencia evita construir UI que prometa una función sin motor, modelos autenticados y ciclo de vida operativo.
