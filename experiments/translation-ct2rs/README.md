@@ -232,8 +232,8 @@ Confirm that each converted directory contains `model.bin`, `config.json`,
 
 Generate a manifest for each converted direction. The helper verifies that
 the converted SentencePiece files are byte-for-byte identical to the pinned
-snapshot, then records SHA-256 hashes for the snapshot metadata/tokenizers and
-converted model artifacts:
+snapshot, then records SHA-256 hashes for the snapshot metadata (including
+`generation_config.json`), tokenizers, and converted model artifacts:
 
 ```bash
 python3 record_model_manifest.py \
