@@ -263,6 +263,32 @@ mod tests {
     }
 
     #[test]
+    fn worker_error_events_match_the_javascript_protocol() {
+        let initialization: WorkerEvent = serde_json::from_str(
+            r#"{"type":"initialization-error","error":"Bergamot runtime missing"}"#
+        )
+        .unwrap();
+        assert_eq!(
+            initialization,
+            WorkerEvent::InitializationError {
+                error: "Bergamot runtime missing".into()
+            }
+        );
+
+        let translation: WorkerEvent = serde_json::from_str(
+            r#"{"type":"translation-error","messageId":9,"error":{"message":"Worker is not ready."}}"#
+        )
+        .unwrap();
+        assert_eq!(
+            translation,
+            WorkerEvent::TranslationError {
+                message_id: 9,
+                error: WorkerError { message: "Worker is not ready.".into() }
+            }
+        );
+    }
+
+    #[test]
     fn worker_messages_use_mozilla_compatible_names() {
         let command = WorkerCommand::TranslationRequest {
             message_id: 42,
