@@ -163,8 +163,9 @@
     return true;
   }
 
+  if (Object.prototype.hasOwnProperty.call(window, API_KEY)) return;
   Object.defineProperty(window, API_KEY, {
-    configurable: true,
+    configurable: false,
     enumerable: false,
     writable: false,
     value: Object.freeze({ begin, getBatch, apply, restore, dispose })
