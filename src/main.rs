@@ -289,6 +289,7 @@ pub(crate) struct TabRecord {
     load_failure: Option<String>,
     process_failure: Option<String>,
     translation: rhovian_browser::translation_page::PageTranslationCoordinator,
+    translation_adapter_ready: bool,
     _session: webkit6::NetworkSession,
 }
 
@@ -1515,22 +1516,35 @@ fn install_page_translation_adapter(
     }
 
     let expected_uri = uri.clone();
+    let script = rhovian_browser::translation_page::adapter_install_script();
     view.evaluate_javascript(
-        rhovian_browser::translation_page::PAGE_ADAPTER_SCRIPT,
+        &script,
         Some(rhovian_browser::translation_page::TRANSLATION_WORLD),
         Some(uri.as_str()),
         None::<&webkit6::gio::Cancellable>,
         move |result| {
             let Some(tabs) = tabs.upgrade() else { return };
-            let is_current = tabs.borrow().get(&tab_id).is_some_and(|tab| {
-                tab.translation.generation() == generation
-                    && tab.web_view.uri().is_some_and(|current| current.as_str() == expected_uri)
-            });
-            if !is_current {
+            let mut tabs = tabs.borrow_mut();
+            let Some(tab) = tabs.get_mut(&tab_id) else { return };
+            let current_uri = tab.web_view.uri().map(|current| current.to_string());
+            if tab.translation.generation() != generation
+                || current_uri.as_deref() != Some(expected_uri.as_str())
+            {
                 return;
             }
-            if let Err(error) = result {
-                eprintln!("No se pudo preparar el adaptador de traducción de la página: {error}");
+
+            match result {
+                Ok(value) if value.to_boolean() => {
+                    tab.translation_adapter_ready = true;
+                }
+                Ok(_) => {
+                    tab.translation_adapter_ready = false;
+                    eprintln!("El adaptador de traducción no expuso la API esperada.");
+                }
+                Err(error) => {
+                    tab.translation_adapter_ready = false;
+                    eprintln!("No se pudo preparar el adaptador de traducción de la página: {error}");
+                }
             }
         },
     );
@@ -1684,6 +1698,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         page: page.clone(), tab_page: tab_page.clone(), stack: stack.clone(),
         web_view: web_view.clone(), load_failure: None, process_failure: None,
         translation: rhovian_browser::translation_page::PageTranslationCoordinator::default(),
+        translation_adapter_ready: false,
         _session: session.clone(),
     });
     if defer_presentation {
@@ -1727,6 +1742,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
                         tab.process_failure = None;
                         // Invalidate the previous document before any late translation can be applied.
                         tab.translation.cancel_document();
+                        tab.translation_adapter_ready = false;
                     }
                 }
             }
@@ -1773,6 +1789,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
                 // one-time codes, session tokens, or other sensitive values.
                 tab.load_failure = Some("No se pudo cargar la página.".to_string());
                 tab.translation.cancel_document();
+                tab.translation_adapter_ready = false;
                 tab.tab_page.set_loading(false);
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_error, &controls_for_error);
@@ -1789,6 +1806,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
                 // Keep engine-specific termination details out of the UI.
                 tab.process_failure = Some("interrumpido".to_string());
                 tab.translation.cancel_document();
+                tab.translation_adapter_ready = false;
                 tab.tab_page.set_loading(false);
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_process, &controls_for_process);
