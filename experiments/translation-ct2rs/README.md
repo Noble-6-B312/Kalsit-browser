@@ -176,6 +176,23 @@ and meaning changes separately. Keep the raw outputs and review notes with the
 benchmark record; do not upload private browsing text to external evaluation
 services.
 
+Create a human-review sheet for each direction:
+
+```bash
+python3 build_review_sheet.py corpus/en-es.tsv /tmp/en-es-output.txt /tmp/en-es-review.tsv
+python3 build_review_sheet.py corpus/es-en.tsv /tmp/es-en-output.txt /tmp/es-en-review.tsv
+```
+
+Open the resulting TSV in a spreadsheet editor. Rate meaning, fluency, and
+terminology from 1 (unacceptable) to 5 (excellent), mark whether numbers and
+names were preserved, and add concise notes for omissions, additions, or
+meaning changes. Review every sentence; do not infer quality from a single
+aggregate score. The script checks that all 100 output lines are present and
+keeps blank output lines visible as possible omissions. It intentionally does
+not calculate BLEU, exact-match accuracy, or another automatic quality score:
+those would be misleading for this small corpus without validated references
+and a carefully selected metric.
+
 ## Evaluation still required
 
 This scaffold is not a benchmark and has not been compiled or run. Evaluate both
