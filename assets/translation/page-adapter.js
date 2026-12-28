@@ -115,7 +115,7 @@
       bytes += size;
       index += 1;
     }
-    return { ok: true, items, nextOffset: index, done: index >= session.entries.length };
+    return { ok: true, token: session.token, items, nextOffset: index, done: index >= session.entries.length };
   }
 
   function apply(token, translations) {
