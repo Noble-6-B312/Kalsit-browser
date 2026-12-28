@@ -30,6 +30,7 @@ const ALIGNMENTS = Object.freeze({
 
 let engine = null;
 let initialized = false;
+let initializing = false;
 let shuttingDown = false;
 const pending = new Set();
 
@@ -196,51 +197,59 @@ function createModel(bergamot, payload) {
 }
 
 async function initialize(data) {
-  if (initialized || engine || shuttingDown) {
+  if (initialized || engine || initializing || shuttingDown) {
     throw new Error("Worker cannot be initialized more than once.");
   }
-  validatePair(data.sourceLanguage, data.targetLanguage);
-  validatePayload(data.enginePayload, data.sourceLanguage, data.targetLanguage);
-  loadBergamotRuntime();
-  const enginePayload = await loadEnginePayload(data.enginePayload);
 
-  const wasm = enginePayload.bergamotWasmArrayBuffer;
-  const bergamot = await new Promise((resolve, reject) => {
-    let settled = false;
-    let module;
-    module = self.loadBergamot({
-      // Match Firefox's measured 40 MiB starting heap; Emscripten can grow it as needed.
-      INITIAL_MEMORY: 41943040,
-      print: function () {},
-      onAbort: function () {
-        if (!settled) {
-          settled = true;
-          reject(new Error("Bergamot WASM initialization failed."));
-        }
-      },
-      onRuntimeInitialized: async function () {
-        // Emscripten may invoke this before the captured module variable is fully assigned.
-        // Yield one microtask, matching Mozilla's Bergamot initialization sequence.
-        await Promise.resolve();
-        if (!settled) {
-          settled = true;
-          resolve(module);
-        }
-      },
-      wasmBinary: wasm,
+  initializing = true;
+  try {
+    validatePair(data.sourceLanguage, data.targetLanguage);
+    validatePayload(data.enginePayload, data.sourceLanguage, data.targetLanguage);
+    loadBergamotRuntime();
+    const enginePayload = await loadEnginePayload(data.enginePayload);
+    if (shuttingDown) return;
+
+    const wasm = enginePayload.bergamotWasmArrayBuffer;
+    const bergamot = await new Promise((resolve, reject) => {
+      let settled = false;
+      let module;
+      module = self.loadBergamot({
+        // Match Firefox's measured 40 MiB starting heap; Emscripten can grow it as needed.
+        INITIAL_MEMORY: 41943040,
+        print: function () {},
+        onAbort: function () {
+          if (!settled) {
+            settled = true;
+            reject(new Error("Bergamot WASM initialization failed."));
+          }
+        },
+        onRuntimeInitialized: async function () {
+          // Emscripten may invoke this before the captured module variable is fully assigned.
+          // Yield one microtask, matching Mozilla's Bergamot initialization sequence.
+          await Promise.resolve();
+          if (!settled) {
+            settled = true;
+            resolve(module);
+          }
+        },
+        wasmBinary: wasm,
+      });
     });
-  });
+    if (shuttingDown) return;
 
-  const model = createModel(bergamot, enginePayload.translationModelPayloads[0]);
-  const service = new bergamot.BlockingService({ cacheSize: 0 });
-  engine = {
-    sourceLanguage: data.sourceLanguage,
-    bergamot: bergamot,
-    model: model,
-    service: service,
-  };
-  initialized = true;
-  self.postMessage({ type: "initialization-success" });
+    const model = createModel(bergamot, enginePayload.translationModelPayloads[0]);
+    const service = new bergamot.BlockingService({ cacheSize: 0 });
+    engine = {
+      sourceLanguage: data.sourceLanguage,
+      bergamot: bergamot,
+      model: model,
+      service: service,
+    };
+    initialized = true;
+    self.postMessage({ type: "initialization-success" });
+  } finally {
+    initializing = false;
+  }
 }
 
 function cleanText(sourceText) {
