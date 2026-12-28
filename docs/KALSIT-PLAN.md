@@ -1264,3 +1264,51 @@ Fuente: Debian Packages, paquete `libwebkitgtk-6.0-4` en Trixie y fuente `webkit
 Tarea:
 - [x] Comprobar que Debian 13 publica la API WebKitGTK GTK4 6.0 en la serie 2.54.
 - [ ] Registrar la versión exacta instalada en el entorno del usuario y verificar SIMD/Worker en tiempo de ejecución.
+
+
+### Remote Settings v2: integridad por archivo y política de cliente — auditoría adicional
+
+La inspección del PR oficial `mozilla/translations#1317`, su implementación y la especificación vigente de Remote Settings permite precisar cómo debe verificarse el paquete:
+
+#### No confundir los metadatos GCS con los adjuntos Remote Settings
+
+- El PR #1317 añade `pipeline/quantize/save_metadata.py`. Su `metadata.json` se genera en el directorio exportado y contiene arquitectura, tamaño descomprimido y SHA-256 del **archivo de pesos del modelo**, además de configuración/estadísticas. El código calcula esos valores leyendo el archivo `.intgemm.alphas.bin.gz`; no calcula hashes ni tamaños del vocabulario o de la shortlist.
+- El mismo PR hace coincidir ese hash del modelo con `decompressedHash` de Remote Settings v2 para derivar la etiqueta de despliegue que se muestra en el registro/dashboard. Por tanto, el hash de `metadata.json` no autentica automáticamente los archivos auxiliares.
+- La guía de publicación de Mozilla confirma que cada archivo se publica como un registro/adjunto independiente. Los tipos incluyen `model`, `lex`, `vocab` y, para algunos modelos, `srcvocab` y `trgvocab`.
+- La especificación de Remote Settings define para cada adjunto `attachment.location`, `attachment.hash` (SHA-256 del archivo adjunto) y `attachment.size`. El cliente debe comprobar hash y tamaño de la copia descargada. Para los modelos v2, el esquema de Firefox también expone `decompressedHash` y `decompressedSize`; estos sirven para validar el contenido descomprimido del artefacto cuando el registro los incluye.
+
+**Política de validación para Kalsit:** por cada registro/archivo, validar primero la firma de la colección; después validar el tamaño y SHA-256 del adjunto descargado tal como se sirve; si el registro incluye hash/tamaño descomprimidos, descomprimir de forma limitada y validar también esos valores. No reutilizar el hash del modelo para dar por verificados vocabulario o shortlist. Si falta un campo obligatorio para un tipo de archivo, rechazar ese archivo o paquete hasta que exista una regla documentada y verificable.
+
+#### API y sincronización: usar el contrato recomendado
+
+La especificación actual indica que Remote Settings v2 empezó su despliegue a finales de 2025 y define como lectura recomendada el endpoint `/v2/buckets/{bucket}/collections/{collection}/changeset?_expected={timestamp}`; el parámetro `_expected` es obligatorio. El endpoint `/v1/.../records` que aparece en el PR del dashboard demuestra cómo esa UI consultaba los registros, pero no debe confundirse con el contrato recomendado de sincronización para un cliente nuevo.
+
+La documentación de Remote Settings **desaconseja expresamente crear clientes ad hoc** por los costes de mantenimiento, seguridad y compatibilidad. Existe un cliente Rust de Mozilla dentro de application-services que implementa sincronización y verificación de firmas. Antes de escribir un cliente propio, Kalsit debe evaluar si puede reutilizar ese componente o, como mínimo, su implementación de validación. La tabla de capacidades documenta límites distintos entre clientes; no asumir que reutilizar el cliente Rust elimina la obligación de verificar hash/tamaño de cada adjunto.
+
+#### Firma de colección y almacenamiento seguro
+
+La especificación documenta el proceso de confianza: validar cadena X.509 desde `x5u`, raíz fijada en el cliente, identidad `signer_id` del certificado final y firma de los registros ordenados por ID y serializados con Canonical JSON; el modo documentado es ECDSA P-384/SHA-384. La firma protege la colección y sus metadatos; la integridad de cada binario descargado se completa comprobando `attachment.hash` y `attachment.size`.
+
+Kalsit debe aplicar la verificación antes de hacer visibles los cambios en su caché persistente. Importación, actualización y timestamp deben confirmarse atómicamente solo después de validar firma, esquema, filtros y adjuntos requeridos. Un error de descarga, certificado, firma o hash debe conservar el último estado válido y no dejar registros parciales activos.
+
+#### Estado de evidencia y límites
+
+- El PR #1317 confirma el uso de `translations-models-v2` por el dashboard/registro para correlacionar hash del modelo y estado de despliegue; no demuestra que el runtime de Firefox haya migrado de sus colecciones v1.
+- La especificación general confirma el formato de adjuntos y el proceso de firma, y la documentación de publicación confirma registros independientes por archivo.
+- El endpoint de producción de la colección no pudo recuperarse como JSON legible durante esta sesión. Por ello, **todavía no están confirmados** los IDs, versiones, filtros, hashes, tamaños ni adjuntos concretos vigentes para es↔en. Tampoco se debe afirmar que se verificaron las firmas de esos registros específicos.
+- No se ha cambiado código del navegador ni se ha compilado.
+
+Fuentes primarias:
+- `mozilla/translations#1317` y `pipeline/quantize/save_metadata.py`: metadatos exportados y correlación de hash del modelo con Remote Settings.
+- `mozilla/firefox-translations-models/remote_settings/README.md`: publicación de registros/adjuntos por archivo y tipos de archivo.
+- Remote Settings Client Specifications: API v2, cambiosets, firma de colección y verificación de adjuntos.
+- Firefox `translations.d.ts`: campos de registro de modelos, incluidos `decompressedHash`, `decompressedSize` y `attachment`.
+
+Tareas:
+- [x] Confirmar que el `metadata.json` de GCS solo calcula hash/tamaño para el archivo de pesos, no para vocabulario ni shortlist.
+- [x] Confirmar que Remote Settings representa cada adjunto con su propio hash y tamaño.
+- [x] Documentar la API de cambios recomendada para v2 y la política de firma de colección.
+- [ ] Obtener cambioset v2 real de producción para `translations-models-v2` y revisar registros es↔en.
+- [ ] Verificar en esos registros concretos `attachment.hash/size`, `decompressedHash/Size`, tipos, versiones, filtros y rutas de los tres archivos.
+- [ ] Evaluar reutilización del cliente Rust Mozilla Remote Settings y el tamaño/dependencias que introduciría en Kalsit.
+- [ ] Diseñar sincronización y caché transaccionales: validar todo antes de activar o reemplazar datos.
