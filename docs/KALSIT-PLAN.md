@@ -2276,3 +2276,19 @@ Pruebas añadidas: enrutamiento entre dos pestañas, descarte tras navegación, 
 **Límite actual:** el router todavía no está conectado al drenaje de eventos de `TranslationHost` ni a `TabRecord`. La integración GTK/WebKit y la inicialización segura de modelos siguen pendientes. No hay una función de traducción de páginas disponible en la interfaz todavía.
 
 **Comprobación:** revisión estática únicamente; no se compiló ni ejecutaron pruebas y no se utilizó GitHub Actions.
+
+
+### POC de conversión segura OPUS-MT con CTranslate2 (28-12-2026)
+
+Se continuó la prueba aislada del motor intercambiable. Esta entrada refleja el estado vigente y supersede las instrucciones históricas de integración Bergamot/Worker que permanecen en el registro antiguo:
+
+- Se añadió `experiments/translation-ct2rs/convert_checkpoint.py` para convertir los pesos originales sin cargar `pytorch_model.bin`: Flax `flax_model.msgpack` para inglés→español y TensorFlow `tf_model.h5` para español→inglés.
+- El conversor exige SHA-256 esperado para el archivo de pesos, registra hashes de pesos/tokenizador y versiones, guarda el intermedio en `safetensors`, comprueba que no aparezcan pesos PyTorch `.bin` y valida que el tokenizador copiado sea idéntico al snapshot.
+- Se detectó y corrigió una diferencia real de Transformers 4.57.6: la ruta Flax devuelve `loading_info=None`; el helper captura las advertencias explícitas de pesos no utilizados o recién inicializados. La ruta TensorFlow utiliza su información estructurada y rechaza claves faltantes o inesperadas.
+- La ruta TensorFlow exige `tf-keras` de la misma serie mayor/menor que TensorFlow y `TF_USE_LEGACY_KERAS=1` antes de importar TensorFlow.
+- Se verificó en el código fijado de CTranslate2 4.9.2 que el conversor usa `MarianMTModel.from_pretrained()`; Transformers 4.57.6 prioriza `model.safetensors` en el directorio local cuando existe. CTranslate2 genera después su propio `model.bin` optimizado, que es el formato esperado por el runtime Rust; no es el checkpoint pickle de PyTorch.
+- Se actualizaron `experiments/translation-ct2rs/README.md` y `docs/translation-engine-poc.md` con las rutas y las salvaguardas.
+
+**Estado:** preparación estática del flujo, no validación de ejecución. No se ha ejecutado la conversión, no se ha compilado el crate POC, no se ha probado inferencia ni se han medido recursos. La dependencia `ct2rs` sigue aislada de `Cargo.toml` raíz. No se usó Codespaces, no se modificó `main`, no se creó PR ni se usó Actions.
+
+Commit de esta revisión: `8224b5465a30bf449625f888c8bac93064e54e57`.
