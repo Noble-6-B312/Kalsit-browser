@@ -68,7 +68,8 @@ impl PageTextBatch {
         let mut ids = HashSet::with_capacity(self.items.len());
         let mut bytes = 0usize;
         for item in &self.items {
-            if item.id == 0 || !ids.insert(item.id) || item.text.trim().is_empty()
+            if item.id as usize != expected_offset + ids.len() + 1
+                || !ids.insert(item.id) || item.text.trim().is_empty()
                 || item.text.contains('\0') {
                 return Err("El lote contiene texto o identificadores no válidos");
             }
@@ -89,6 +90,18 @@ impl PageTextBatch {
 pub struct PageTranslation {
     pub id: u32,
     pub text: String,
+}
+
+pub fn begin_call() -> String {
+    format!("window.{PAGE_ADAPTER_GLOBAL}.begin();")
+}
+
+pub fn get_batch_call(token: &str, offset: usize) -> Result<String, String> {
+    if token.is_empty() || token.len() > 128 || offset > MAX_PAGE_NODES {
+        return Err("El cursor de traducción no es válido".into());
+    }
+    let token = serde_json::to_string(token).map_err(|error| error.to_string())?;
+    Ok(format!("window.{PAGE_ADAPTER_GLOBAL}.getBatch({token}, {offset});"))
 }
 
 /// Build a JSON-safe call into the page-local adapter. The page never receives
