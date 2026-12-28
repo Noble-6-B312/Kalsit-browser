@@ -199,29 +199,6 @@ button.kalsit-shortcut {
   font-size: 13px;
 }
 
-/* El menú usa filas compactas, no mosaicos superiores. */
-.kalsit-menu-content { min-width: 320px; }
-.kalsit-menu-list { background: transparent; }
-.kalsit-menu-item {
-  min-height: 34px;
-  border-radius: 7px;
-  padding: 0;
-  color: #edf1ff;
-}
-.kalsit-menu-item:hover { background: rgba(167, 139, 250, 0.16); }
-.kalsit-menu-item image { color: #c5c9e8; }
-.kalsit-menu-item label { font-size: 13px; }
-.kalsit-menu-group {
-  padding: 4px 2px;
-  border-radius: 0;
-  background: transparent;
-}
-.kalsit-menu-group + .kalsit-menu-group {
-  margin-top: 5px;
-  padding-top: 7px;
-  border-top: 1px solid rgba(180, 190, 220, 0.16);
-}
-
 /* Corrección de las tarjetas: un solo marco exterior por acceso. */
 button.kalsit-shortcut {
   min-width: 88px;
@@ -272,7 +249,7 @@ button.kalsit-shortcut:hover {
   color: #e8ecf5;
 }
 .kalsit-menu-content {
-  min-width: 300px;
+  min-width: 320px;
   background: #20242c;
   color: #e8ecf5;
 }
@@ -289,7 +266,7 @@ button.kalsit-shortcut:hover {
 }
 .kalsit-menu-tile {
   min-width: 0;
-  min-height: 66px;
+  min-height: 88px;
   padding: 5px 3px;
   border-radius: 11px;
   background: #252d3a;
