@@ -1899,7 +1899,7 @@ El parche GEMM oficial modifica el JS generado mediante una sustitución de text
 - [x] Confirmar que Eigen es el único submódulo anidado de la ruta WASM seleccionada.
 - [x] Identificar el interruptor para desactivar TCMalloc opcional.
 - [x] Definir el alcance exacto del checkout temporal y del parche a Marian.
-- [ ] Implementar y revisar el script de build reproducible.
+- [x] Crear y revisar estáticamente el script de build reproducible; falta ejecutarlo.
 - [ ] Probar el script en un entorno de mantenedor; no se ha compilado Bergamot.
 - [ ] Verificar los artefactos y registrar sus hashes antes de incorporarlos a Kalsit.
 
