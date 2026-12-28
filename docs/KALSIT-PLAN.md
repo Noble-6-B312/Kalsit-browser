@@ -2307,3 +2307,13 @@ Commit de esta revisión: `8224b5465a30bf449625f888c8bac93064e54e57`.
 **Estado:** revisión de código fuente y documentación. Sin conversión de modelos, sin build, sin ejecución de benchmarks. No se usó Codespaces, Actions, main ni PR.
 
 Commit de esta revisión: `8d1ee93b0470ef9a7a83dd57418229b0a22fdfb6`.
+
+
+### Protección de resultados y manifiestos de la POC (28-12-2026)
+
+- La matriz de benchmarks ahora se niega a reutilizar un directorio de resultados existente. Evita que una ejecución posterior sobrescriba silenciosamente traducciones, logs o mediciones previas.
+- `record_model_manifest.py` también se niega a sobrescribir un manifiesto de modelo existente. Para regenerarlo, primero se debe archivar o retirar deliberadamente el manifiesto anterior.
+- README actualizado para explicar ambas protecciones.
+- Revisión estática adicional de `main.rs`: valida límites de iteraciones y batch, comprueba los tres artefactos obligatorios, separa carga/primera inferencia/calentamiento/mediciones, valida que el motor devuelva una salida por entrada y calcula percentiles nearest-rank. No se ejecutó.
+
+**Estado:** protecciones y revisión estática; sin conversión, compilación ni benchmarks. Commit de revisión: `0ec33342ec2926e6ccefef645646444100d27ec4`.
