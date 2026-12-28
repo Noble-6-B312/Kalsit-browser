@@ -72,7 +72,7 @@ python -m pip install "ctranslate2==4.9.2" "transformers[torch]==4.57.6" \
 python -m pip freeze > conversion-requirements.lock.txt
 ```
 
-The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint. JAX/Flax and TensorFlow are conversion-time dependencies only; they are not part of Kalsit's runtime.
+The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It also requests Transformers loading diagnostics and refuses to save if keys are missing, unexpected, mismatched, or reported as errors. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax and TensorFlow are conversion-time dependencies only; they are not part of Kalsit's runtime.
 
 Fetch the exact immutable snapshots, including their tokenizer files:
 
