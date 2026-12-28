@@ -425,7 +425,25 @@ La auditoría anterior de `src/main.rs` encontró estas acciones y zonas. Deben 
 
 No intentar implementar todas las funciones en paralelo. Seguir este orden y revisar el plan al cerrar cada etapa.
 
-## Etapa A — Cerrar la tanda de interfaz actual
+## Etapa A — Auditoría técnica de capacidades y componentes (prioridad inmediata)
+
+Esta etapa se realiza antes de cerrar el diseño definitivo de todas las opciones de interfaz. El objetivo es descubrir qué funciones son viables, qué tecnologías necesitan y qué podemos reutilizar sin introducir dependencias innecesarias.
+
+- [ ] Auditar la base actual de Kalsit: crates, módulos, bindings, dependencias nativas y puntos de integración.
+- [ ] Crear un mapa de lenguajes y responsabilidades reales del proyecto.
+- [ ] Auditar APIs nativas de WebKitGTK antes de buscar sustitutos externos.
+- [ ] Estudiar Epiphany como referencia directa GTK + WebKitGTK.
+- [ ] Estudiar Orion por módulos concretos, C++20, Blueprint, dependencias y licencias de terceros.
+- [ ] Evaluar traducción local: Bergamot/Firefox Translations, Argos Translate y alternativas.
+- [ ] Evaluar bloqueo de contenido: WebKitGTK y adblock-rust.
+- [ ] Evaluar contraseñas/autocompletado: KeePassXC, Secret Service/libsecret y capacidades del motor.
+- [ ] Evaluar perfiles, permisos, grupos de pestañas y extensiones.
+- [ ] Elaborar una matriz por función con lenguaje, licencia, dependencias, integración, consumo, mantenimiento, riesgos y recomendación.
+- [ ] Separar las funciones en: reutilizar directamente, adaptar, integrar como servicio opcional, implementar en Rust, solo tomar el patrón o descartar.
+- [ ] Actualizar el diseño del menú y ajustes con las funciones que hayan superado la evaluación.
+- [ ] No incorporar dependencias ni copiar código hasta cerrar la ficha técnica y legal.
+
+## Etapa B — Cerrar la tanda actual de interfaz
 
 - [ ] Revisar el estado de la rama y los archivos actuales.
 - [ ] Corregir el dragón y el halo.
@@ -434,9 +452,10 @@ No intentar implementar todas las funciones en paralelo. Seguir este orden y rev
 - [ ] Mantener los tres accesos grandes superiores.
 - [ ] Auditar callbacks de cada elemento y actualizar estados visuales.
 - [ ] Revisar CSS duplicado sin eliminar reglas a ciegas.
+- [ ] Incorporar en la UI las capacidades aprobadas por la auditoría, sin mostrar acciones ficticias.
 - [ ] Entregar cambios agrupados para validación local.
 
-## Etapa B — Estabilidad y comportamiento esencial
+## Etapa C — Estabilidad y comportamiento esencial
 
 - [ ] Repetir `cargo check`.
 - [ ] Repetir `cargo test`.
