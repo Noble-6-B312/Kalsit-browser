@@ -21,6 +21,7 @@ struct HostState {
     ready: Cell<bool>,
     error: RefCell<Option<String>>,
     events: RefCell<VecDeque<WorkerEvent>>,
+    event_handler: RefCell<Option<Box<dyn Fn(WorkerEvent)>>>,
 }
 
 /// Owns the private WebView and its bounded native event queue.
@@ -72,12 +73,19 @@ impl TranslationHost {
                     let Some(payload) = message.get("payload") else { return };
                     match serde_json::from_value::<WorkerEvent>(payload.clone()) {
                         Ok(event) => {
-                            let mut events = state_for_messages.events.borrow_mut();
-                            if events.len() >= MAX_QUEUED_EVENTS {
-                                *state_for_messages.error.borrow_mut() =
-                                    Some("La cola de eventos del traductor está llena".to_string());
+                            let handler = state_for_messages.event_handler.borrow();
+                            if let Some(handler) = handler.as_ref() {
+                                // WebKit delivers this signal on the GTK main context.
+                                // Dispatch directly so responses are not stranded in a queue.
+                                handler(event);
                             } else {
-                                events.push_back(event);
+                                let mut events = state_for_messages.events.borrow_mut();
+                                if events.len() >= MAX_QUEUED_EVENTS {
+                                    *state_for_messages.error.borrow_mut() =
+                                        Some("La cola de eventos del traductor está llena".to_string());
+                                } else {
+                                    events.push_back(event);
+                                }
                             }
                         },
                         Err(error) => {
@@ -191,6 +199,19 @@ impl TranslationHost {
 
     pub fn take_events(&self) -> Vec<WorkerEvent> {
         self.state.events.borrow_mut().drain(..).collect()
+    }
+
+    /// Deliver future Worker events directly on the GTK main context.
+    /// Events received before a handler is installed remain available through take_events().
+    pub fn set_event_handler(&self, handler: impl Fn(WorkerEvent) + 'static) {
+        let mut state_handler = self.state.event_handler.borrow_mut();
+        *state_handler = Some(Box::new(handler));
+        let queued = self.take_events();
+        if let Some(callback) = state_handler.as_ref() {
+            for event in queued {
+                callback(event);
+            }
+        }
     }
 
     /// Send one typed command after the internal host has announced readiness.
