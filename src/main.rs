@@ -2390,7 +2390,7 @@ fn main() -> gtk::glib::ExitCode {
             content.append(&text);
             button.set_child(Some(&content));
             button.set_hexpand(true);
-            button.set_size_request(0, 66);
+            button.set_size_request(0, 88);
             button.add_css_class("kalsit-menu-tile");
             button
         };
@@ -2446,7 +2446,7 @@ fn main() -> gtk::glib::ExitCode {
         add_menu_row(&downloads_button, "Descargas", &menu_rows, &mut searchable_menu_buttons);
         add_menu_row(&bookmarks_button, "Marcadores y listas", &menu_rows, &mut searchable_menu_buttons);
 
-        let menu_clear_data = ui::menu::action_button("edit-clear-symbolic", "Eliminar datos de navegación", "Ctrl+Shift+Del");
+        let menu_clear_data = ui::menu::action_button("edit-clear-symbolic", "Eliminar datos de navegación", "");
         add_menu_row(&menu_clear_data, "Eliminar datos de navegación", &menu_rows, &mut searchable_menu_buttons);
 
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -2485,7 +2485,7 @@ fn main() -> gtk::glib::ExitCode {
 
         let menu_find = ui::menu::action_button("edit-find-symbolic", "Buscar en la página", "Ctrl+F");
         let menu_print = ui::menu::action_button("document-print-symbolic", "Imprimir", "Ctrl+P");
-        let menu_save_page = ui::menu::action_button("document-save-as-symbolic", "Guardar página como…", "Ctrl+S");
+        let menu_save_page = ui::menu::action_button("document-save-as-symbolic", "Guardar página como…", "");
         let menu_copy_link = ui::menu::action_button("edit-copy-symbolic", "Copiar enlace", "");
         let menu_toggle_bookmarks =
             ui::menu::action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra de marcadores", "Ctrl+Shift+B");
