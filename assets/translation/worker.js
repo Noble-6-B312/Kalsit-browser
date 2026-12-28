@@ -42,10 +42,23 @@ function validatePair(source, target) {
   }
 }
 
-function validatePayload(payload, source, target) {
-  if (!payload || !(payload.bergamotWasmArrayBuffer instanceof ArrayBuffer)) {
-    throw new Error("Missing Bergamot WASM buffer.");
+function validateAssetUrl(path) {
+  if (typeof path !== "string" || !path.startsWith("/translation/") ||
+      /[\\\\?#%]/.test(path) || path.split("/").some(part => part === "." || part === "..")) {
+    throw new Error("Invalid internal translation asset path.");
   }
+  const url = new URL(path, self.location.href);
+  if (url.protocol !== self.location.protocol || url.host !== self.location.host) {
+    throw new Error("Translation assets must use the internal Kalsit origin.");
+  }
+  return url.href;
+}
+
+function validatePayload(payload, source, target) {
+  if (!payload || typeof payload.wasmUrl !== "string") {
+    throw new Error("Missing Bergamot WASM asset URL.");
+  }
+  validateAssetUrl(payload.wasmUrl);
   const models = payload.translationModelPayloads;
   if (!Array.isArray(models) || models.length !== 1) {
     throw new Error("This milestone requires exactly one translation model.");
@@ -55,16 +68,72 @@ function validatePayload(payload, source, target) {
     throw new Error("Model language pair does not match worker initialization.");
   }
   const files = model.languageModelFiles;
-  if (!files || !files.model || !files.lex ||
-      !(files.vocab || (files.srcvocab && files.trgvocab))) {
+  if (!files || typeof files.model !== "string" || typeof files.lex !== "string" ||
+      !(typeof files.vocab === "string" ||
+        (typeof files.srcvocab === "string" && typeof files.trgvocab === "string"))) {
     throw new Error("Translation model is missing required files.");
   }
-  for (const [kind, file] of Object.entries(files)) {
-    if (!Object.prototype.hasOwnProperty.call(ALIGNMENTS, kind) ||
-        !file || !(file.buffer instanceof ArrayBuffer) || file.buffer.byteLength === 0) {
+  for (const [kind, path] of Object.entries(files)) {
+    if (!Object.prototype.hasOwnProperty.call(ALIGNMENTS, kind) || typeof path !== "string") {
       throw new Error("Invalid model file: " + kind);
     }
+    validateAssetUrl(path);
   }
+}
+
+const MAX_ASSET_BYTES = 128 * 1024 * 1024;
+const MAX_ENGINE_BYTES = 256 * 1024 * 1024;
+
+async function fetchAsset(path) {
+  const url = validateAssetUrl(path);
+  const response = await fetch(url, {
+    method: "GET",
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error",
+    mode: "same-origin",
+  });
+  if (!response.ok) throw new Error("Unable to load local translation asset (HTTP " + response.status + ").");
+  if (response.url) {
+    const finalUrl = new URL(response.url);
+    if (finalUrl.protocol !== self.location.protocol || finalUrl.host !== self.location.host) {
+      throw new Error("Translation asset redirected outside the internal origin.");
+    }
+  }
+  const declaredLength = Number(response.headers.get("content-length") || 0);
+  if (declaredLength > MAX_ASSET_BYTES) throw new Error("Translation asset exceeds the per-file size limit.");
+  const buffer = await response.arrayBuffer();
+  if (buffer.byteLength === 0 || buffer.byteLength > MAX_ASSET_BYTES) {
+    throw new Error("Translation asset is empty or exceeds the per-file size limit.");
+  }
+  return buffer;
+}
+
+async function loadEnginePayload(payload) {
+  const modelDescriptors = payload.translationModelPayloads;
+  const totalFiles = [payload.wasmUrl];
+  for (const model of modelDescriptors) totalFiles.push(...Object.values(model.languageModelFiles));
+  let estimatedTotal = 0;
+  const wasmBuffer = await fetchAsset(payload.wasmUrl);
+  estimatedTotal += wasmBuffer.byteLength;
+  if (estimatedTotal > MAX_ENGINE_BYTES) throw new Error("Translation engine exceeds the total memory limit.");
+  const translationModelPayloads = [];
+  for (const descriptor of modelDescriptors) {
+    const languageModelFiles = {};
+    const entries = Object.entries(descriptor.languageModelFiles);
+    const buffers = await Promise.all(entries.map(([, path]) => fetchAsset(path)));
+    entries.forEach(([kind], index) => {
+      estimatedTotal += buffers[index].byteLength;
+      if (estimatedTotal > MAX_ENGINE_BYTES) throw new Error("Translation engine exceeds the total memory limit.");
+      languageModelFiles[kind] = { buffer: buffers[index] };
+    });
+    translationModelPayloads.push({
+      sourceLanguage: descriptor.sourceLanguage,
+      targetLanguage: descriptor.targetLanguage,
+      languageModelFiles,
+    });
+  }
+  return { bergamotWasmArrayBuffer: wasmBuffer, translationModelPayloads };
 }
 
 function modelConfig() {
@@ -124,12 +193,13 @@ async function initialize(data) {
   }
   validatePair(data.sourceLanguage, data.targetLanguage);
   validatePayload(data.enginePayload, data.sourceLanguage, data.targetLanguage);
+  const enginePayload = await loadEnginePayload(data.enginePayload);
 
   if (typeof self.loadBergamot !== "function") {
     throw new Error("Bergamot runtime missing; package bergamot-translator.js with Kalsit.");
   }
 
-  const wasm = data.enginePayload.bergamotWasmArrayBuffer;
+  const wasm = enginePayload.bergamotWasmArrayBuffer;
   const bergamot = await new Promise((resolve, reject) => {
     let settled = false;
     let module;
@@ -152,7 +222,7 @@ async function initialize(data) {
     });
   });
 
-  const model = createModel(bergamot, data.enginePayload.translationModelPayloads[0]);
+  const model = createModel(bergamot, enginePayload.translationModelPayloads[0]);
   const service = new bergamot.BlockingService({ cacheSize: 0 });
   engine = {
     sourceLanguage: data.sourceLanguage,
