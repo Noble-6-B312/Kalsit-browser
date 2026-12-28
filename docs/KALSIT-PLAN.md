@@ -1911,3 +1911,32 @@ Fuentes fijadas:
 - https://github.com/kpu/intgemm/blob/f7401513da71758dacce52fed1c7855549abee59/CMakeLists.txt
 - https://github.com/browsermt/onnxjs/blob/924924b08e9596b41aeebada4a172f026be95f5a/CMakeLists.txt
 - https://github.com/abhi-agg/eigen-git-mirror/tree/fff37f4ca0397af9ed7e04f3bd6b893a1ea2b08e
+
+
+### Receta reproducible inicial para generar Bergamot WASM (28-12-2026)
+
+Se añadió `tools/build-bergamot-wasm.sh` en la rama de trabajo.
+
+Qué hace:
+- Clona/fija el código fuente en el commit `eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d`.
+- Inicializa únicamente Emscripten, SentencePiece, intgemm y ONNXJS con su Eigen anidado; comprueba que cada HEAD coincide con el gitlink esperado.
+- Modifica temporalmente el CMake de Marian dentro del checkout de build para omitir su segunda actualización recursiva de submódulos. La sustitución falla si el bloque no aparece exactamente una vez.
+- Instala/activa Emscripten 3.1.8, configura explícitamente la ruta WASM y desactiva tests, TCMalloc opcional y dependencias no usadas.
+- Compila, inserta el módulo GEMM con una comprobación de unicidad y crea el wrapper `loadBergamot(Module)` esperado por el Worker de Kalsit.
+- Verifica la cabecera WASM, registra tamaño y SHA-256 de los artefactos y las revisiones de los submódulos en `MANIFEST.txt`.
+
+Uso previsto, desde la raíz del repositorio:
+
+```bash
+bash tools/build-bergamot-wasm.sh
+```
+
+Por seguridad y para no llenar RAM, el script usa dos trabajos de compilación por defecto; se puede aumentar explícitamente con `JOBS=4` si el equipo lo permite.
+
+Los archivos resultantes quedan en `${XDG_CACHE_HOME:-~/.cache}/kalsit/bergamot-build/output/`. El script no copia ni activa nada en `assets/translation`, no modifica el repositorio de Kalsit y no crea un fork de Bergamot.
+
+**Estado:** revisión estática del script únicamente. No se ha ejecutado, no se ha instalado Emscripten, no se ha compilado Bergamot y no se ha verificado el formato final de los artefactos. Antes de usar el motor en el navegador aún deben probarse el host WebKit, Worker, carga de WASM, modelos y traducciones reales.
+
+Commit:
+- 50dc9798180fb215c821626890c981f0e9b6cc2a — añadir receta de build fijada.
+- ef8742ee0877fd8dc3398558d7129525a22c5d7e — registrar las revisiones de submódulos y artefactos en el manifiesto.
