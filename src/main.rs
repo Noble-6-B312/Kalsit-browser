@@ -1529,6 +1529,7 @@ fn install_page_translation_adapter(
             let current_uri = tab.web_view.uri().map(|current| current.to_string());
             if tab.translation.generation() != generation
                 || current_uri.as_deref() != Some(expected_uri.as_str())
+                || tab.translation_adapter_ready
             {
                 return;
             }
