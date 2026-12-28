@@ -102,6 +102,7 @@ fn open_secondary_window(
     address.set_placeholder_text(Some("Buscar o escribir una dirección"));
     address.set_input_purpose(gtk::InputPurpose::Url);
     let toolbar = ui::toolbar::build(&back, &forward, &reload, &home, &address);
+    toolbar.append(&stop);
     root.append(&toolbar);
 
     let status = gtk::Label::new(Some("Nueva ventana"));
