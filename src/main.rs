@@ -2841,6 +2841,7 @@ fn main() -> gtk::glib::ExitCode {
             );
             chooser.set_current_name("pagina.mhtml");
             let view_for_save = view.clone();
+            let parent_for_save = parent.clone();
             chooser.connect_response(move |dialog, response| {
                 if response != gtk::ResponseType::Accept {
                     return;
@@ -2848,7 +2849,7 @@ fn main() -> gtk::glib::ExitCode {
                 let Some(file) = dialog.file() else {
                     return;
                 };
-                let parent = dialog.transient_for();
+                let parent = parent_for_save.clone();
                 view_for_save.save_to_file(
                     &file,
                     webkit6::SaveMode::Mhtml,
