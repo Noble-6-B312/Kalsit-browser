@@ -4,7 +4,7 @@
 
 /*
  * Kalsit translation worker.
- * The Rust/model manager supplies verified, decompressed ArrayBuffers.
+ * Rust supplies verified internal asset URLs; the worker fetches local files directly.
  * Bergamot's generated JS runtime must be packaged beside this worker.
  */
 "use strict";
