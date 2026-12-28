@@ -6,6 +6,8 @@ use gio::prelude::*;
 
 const SCHEME: &str = "kalsit-translation";
 const WORKER_JS: &[u8] = include_bytes!("../assets/translation/worker.js");
+const HOST_HTML: &[u8] = include_bytes!("../assets/translation/host.html");
+const HOST_JS: &[u8] = include_bytes!("../assets/translation/host.js");
 const MAX_MODEL_FILE_BYTES: u64 = 128 * 1024 * 1024;
 
 /// Register a secure, isolated origin for the translation worker and its local files.
@@ -36,10 +38,16 @@ fn serve_request(request: &webkit6::URISchemeRequest, asset_root: &Path, model_r
     };
     let path = path.as_str();
 
-    if path == "/translation/worker.js" {
-        let bytes = glib::Bytes::from_static(WORKER_JS);
+    let embedded = match path {
+        "/translation/worker.js" => Some((WORKER_JS, "text/javascript; charset=utf-8")),
+        "/translation/host.html" => Some((HOST_HTML, "text/html; charset=utf-8")),
+        "/translation/host.js" => Some((HOST_JS, "text/javascript; charset=utf-8")),
+        _ => None,
+    };
+    if let Some((content, content_type)) = embedded {
+        let bytes = glib::Bytes::from_static(content);
         let stream = gio::MemoryInputStream::from_bytes(&bytes);
-        request.finish(&stream, bytes.len() as i64, Some("text/javascript; charset=utf-8"));
+        request.finish(&stream, bytes.len() as i64, Some(content_type));
         return;
     }
 
