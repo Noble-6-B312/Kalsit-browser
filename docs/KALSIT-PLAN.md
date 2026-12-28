@@ -2327,3 +2327,17 @@ Commit de esta revisión: `8d1ee93b0470ef9a7a83dd57418229b0a22fdfb6`.
 - Se añadieron exclusiones de Git para los entornos virtuales locales y los archivos de lock generados localmente.
 - `docs/translation-engine-poc.md` también registra la separación de toolchains como requisito de Gate 1.
 - Estado: cambios documentales y de higiene del repositorio únicamente. No se instalaron paquetes, no se ejecutó la conversión, no se compiló CTranslate2 ni se ejecutaron benchmarks.
+
+
+## 28-12-2026 — Reducción de descargas y trazabilidad de recursos en la POC
+
+- Las descargas de OPUS-MT ahora solicitan solo el checkpoint elegido (Flax para en-es; TensorFlow para es-en), configuración y archivos de tokenización/vocabulario de la revisión inmutable. Se excluyen checkpoints de frameworks alternativos que no se usan.
+- Los comandos usan el ejecutable `hf` del entorno virtual correspondiente, evitando depender de un comando instalado globalmente.
+- Las conversiones de checkpoint se envuelven con `/usr/bin/time -v` para registrar el pico real de RSS en el equipo de prueba. No se establecen requisitos mínimos de RAM o disco sin mediciones locales.
+- Se documentó preservar `conversion-provenance.json` junto al modelo CTranslate2 final. Los snapshots y staging solo se pueden retirar después de verificar el manifiesto y copiar la procedencia; el manifiesto compara los tokenizadores con el snapshot original.
+- Se actualizó Gate 1 para evitar contradicciones con la descarga filtrada y conservar el orden seguro de verificación y limpieza.
+- La POC sigue aislada: no se cambió el `Cargo.toml` raíz ni la integración del navegador.
+
+**Estado:** revisión estática y cambios documentales. No se descargaron modelos, no se instalaron paquetes, no se ejecutaron conversiones, no se compiló ni se midió RAM/disco. No se usó Actions, no se modificó `main` ni se creó PR.
+
+Commits de esta revisión: `49881d62acc735bc7c37b1ad2be8ecbb6a0ede67`, `df37397cb595f28914a04bcd8bdb4ce02731458d`, `531b55304a123ab3645c84d5812810e7fee4f740`.
