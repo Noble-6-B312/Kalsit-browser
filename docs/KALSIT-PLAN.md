@@ -2317,3 +2317,12 @@ Commit de esta revisión: `8d1ee93b0470ef9a7a83dd57418229b0a22fdfb6`.
 - Revisión estática adicional de `main.rs`: valida límites de iteraciones y batch, comprueba los tres artefactos obligatorios, separa carga/primera inferencia/calentamiento/mediciones, valida que el motor devuelva una salida por entrada y calcula percentiles nearest-rank. No se ejecutó.
 
 **Estado:** protecciones y revisión estática; sin conversión, compilación ni benchmarks. Commit de revisión: `0ec33342ec2926e6ccefef645646444100d27ec4`.
+
+## 28-12-2026 — Aislamiento del entorno Python de la POC del traductor
+
+- Se detectó que las instrucciones de la POC instalaban CTranslate2, Flax/JAX y TensorFlow en un solo entorno. Esto mezclaba dos frameworks alternativos de conversión y el conversor final, aumentando tamaño y superficie de dependencias sin necesidad.
+- README reorganizado en tres entornos virtuales independientes: `.venv-flax` para en-es (Flax → PyTorch Safetensors), `.venv-tensorflow` para es-en (TensorFlow → PyTorch Safetensors) y `.venv-ct2` para Safetensors → formato optimizado CTranslate2.
+- Los comandos del helper usan el intérprete correspondiente; CTranslate2 se ejecuta desde su propio entorno. Los snapshots se descargan antes de invocar el helper.
+- Se evita declarar un lock reproducible antes de una instalación real. Tras una instalación y conversión correctas, se generan tres registros `pip freeze` separados; todavía no existen locks validados ni se fijan versiones transitivas por conjetura.
+- Se añadieron exclusiones de Git para los entornos virtuales locales y los archivos de lock generados localmente.
+- Estado: cambios documentales y de higiene del repositorio únicamente. No se instalaron paquetes, no se ejecutó la conversión, no se compiló CTranslate2 ni se ejecutaron benchmarks.
