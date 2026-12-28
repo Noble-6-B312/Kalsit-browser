@@ -56,13 +56,16 @@
           !["initialize", "translation-request", "shutdown"].includes(command.type)) {
         throw new TypeError("Invalid native translation command.");
       }
-      const instance = createWorker();
-      instance.postMessage(command);
       if (command.type === "shutdown") {
         closed = true;
-        instance.terminate();
-        worker = null;
+        if (worker) {
+          worker.postMessage(command);
+          worker.terminate();
+          worker = null;
+        }
+        return;
       }
+      createWorker().postMessage(command);
     }
   });
 
