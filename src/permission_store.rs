@@ -19,7 +19,8 @@ static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 #[derive(Debug)]
 pub struct PermissionManager {
     policy: crate::permissions::PermissionPolicy,
-    path: PathBuf,
+    // None means decisions are session-local and must never touch disk.
+    path: Option<PathBuf>,
 }
 
 impl PermissionManager {
@@ -31,7 +32,16 @@ impl PermissionManager {
         let document = load(&path)?;
         let policy = crate::permissions::PermissionPolicy::from_document(document)
             .map_err(|error| format!("No se pudo construir la política de permisos: {error:?}"))?;
-        Ok(Self { policy, path })
+        Ok(Self { policy, path: Some(path) })
+    }
+
+    /// Create a manager whose permission decisions exist only in memory.
+    /// Used by private browsing so even "remember" choices disappear on close.
+    pub fn ephemeral() -> Self {
+        Self {
+            policy: crate::permissions::PermissionPolicy::default(),
+            path: None,
+        }
     }
 
     pub fn decide(&self, tab_id: u64, key: &crate::permissions::PermissionKey)
@@ -49,7 +59,9 @@ impl PermissionManager {
     ) -> Result<(), String> {
         let mut candidate = self.policy.clone();
         candidate.set_persistent(key, decision);
-        save(candidate.document(), &self.path)?;
+        if let Some(path) = &self.path {
+            save(candidate.document(), path)?;
+        }
         self.policy = candidate;
         Ok(())
     }

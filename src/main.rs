@@ -15,7 +15,6 @@ mod ui;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::rc::{Rc, Weak};
 
 use history::VisitHistory;
@@ -157,15 +156,7 @@ impl Controls {
 }
 
 fn create_private_permission_manager() -> Result<PermissionManager, String> {
-    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-    let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!(
-        "kalsit-private-permissions-{}-{sequence}.json",
-        std::process::id(),
-    ));
-    // This file is only a unique, initially absent backing path. Private
-    // permission prompts remain per-tab/in-memory and do not reuse saved policy.
-    PermissionManager::open(path)
+    Ok(PermissionManager::ephemeral())
 }
 
 fn permission_label(type_name: &str) -> Option<&'static str> {
