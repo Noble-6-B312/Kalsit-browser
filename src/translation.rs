@@ -12,6 +12,9 @@ use serde::{Deserialize, Serialize};
 pub const MAX_TRANSLATION_BYTES: usize = 64 * 1024;
 /// Prevent an unresponsive worker from accumulating an unbounded request queue.
 pub const MAX_PENDING_TRANSLATIONS: usize = 16;
+/// One DOM batch is kept below the Worker text limit with room for JSON overhead.
+pub const MAX_TRANSLATION_BATCH_ITEMS: usize = 100;
+pub const MAX_TRANSLATION_BATCH_BYTES: usize = 48 * 1024;
 
 /// A validated BCP-47-like language tag used by the first translation milestone.
 ///
@@ -154,6 +157,42 @@ fn validate_asset_path(path: &str) -> Result<(), TranslationError> {
     Ok(())
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranslationBatchItem {
+    pub id: u32,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranslatedBatchItem {
+    pub id: u32,
+    pub text: String,
+}
+
+pub fn validate_translation_batch(items: &[TranslationBatchItem]) -> Result<(), TranslationError> {
+    if items.is_empty() || items.len() > MAX_TRANSLATION_BATCH_ITEMS {
+        return Err(TranslationError::InvalidBatch);
+    }
+    let mut ids = HashSet::with_capacity(items.len());
+    let mut bytes = 0usize;
+    for item in items {
+        if item.id == 0 || !ids.insert(item.id) || item.text.trim().is_empty() {
+            return Err(TranslationError::InvalidBatch);
+        }
+        if item.text.contains('\0') {
+            return Err(TranslationError::NulByte);
+        }
+        if item.text.len() > MAX_TRANSLATION_BATCH_BYTES {
+            return Err(TranslationError::InvalidBatch);
+        }
+        bytes = bytes.checked_add(item.text.len()).ok_or(TranslationError::InvalidBatch)?;
+        if bytes > MAX_TRANSLATION_BATCH_BYTES {
+            return Err(TranslationError::InvalidBatch);
+        }
+    }
+    Ok(())
+}
+
 /// Messages sent from Rust to the dedicated worker.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -173,6 +212,12 @@ pub enum WorkerCommand {
         message_id: u64,
         #[serde(rename = "sourceText")]
         source_text: String,
+    },
+    #[serde(rename = "translation-batch-request")]
+    TranslationBatchRequest {
+        #[serde(rename = "batchId")]
+        batch_id: u64,
+        items: Vec<TranslationBatchItem>,
     },
     #[serde(rename = "shutdown")]
     Shutdown,
@@ -199,6 +244,20 @@ pub enum WorkerEvent {
     TranslationError {
         #[serde(rename = "messageId")]
         message_id: u64,
+        error: WorkerError,
+    },
+    #[serde(rename = "translation-batch-response")]
+    TranslationBatchResponse {
+        #[serde(rename = "batchId")]
+        batch_id: u64,
+        translations: Vec<TranslatedBatchItem>,
+        #[serde(rename = "inferenceMilliseconds")]
+        inference_milliseconds: Option<f64>,
+    },
+    #[serde(rename = "translation-batch-error")]
+    TranslationBatchError {
+        #[serde(rename = "batchId")]
+        batch_id: u64,
         error: WorkerError,
     },
 }
@@ -260,6 +319,7 @@ pub enum TranslationError {
     UnknownRequestId(u64),
     QueueFull,
     InvalidEnginePayload,
+    InvalidBatch,
 }
 
 impl std::fmt::Display for TranslationError {
@@ -275,6 +335,7 @@ impl std::fmt::Display for TranslationError {
             Self::UnknownRequestId(id) => write!(formatter, "La respuesta {id} no corresponde a una solicitud pendiente"),
             Self::QueueFull => write!(formatter, "La cola de traducción está llena"),
             Self::InvalidEnginePayload => write!(formatter, "El paquete local del motor de traducción no es válido"),
+            Self::InvalidBatch => write!(formatter, "El lote de traducción no es válido"),
         }
     }
 }
@@ -412,6 +473,45 @@ mod tests {
         assert_eq!(json["type"], "initialize");
         assert_eq!(json["enginePayload"]["wasmUrl"], "/translation/bergamot-translator.wasm");
         assert_eq!(json["enginePayload"]["translationModelPayloads"][0]["languageModelFiles"]["model"], "/translation/models/6573-656e/model");
+    }
+
+    #[test]
+    fn validates_bounded_translation_batches() {
+        let items = vec![
+            TranslationBatchItem { id: 1, text: "Hola".into() },
+            TranslationBatchItem { id: 2, text: "mundo".into() },
+        ];
+        assert!(validate_translation_batch(&items).is_ok());
+        let duplicate = vec![items[0].clone(), items[0].clone()];
+        assert_eq!(validate_translation_batch(&duplicate), Err(TranslationError::InvalidBatch));
+        let huge = vec![TranslationBatchItem {
+            id: 1, text: "x".repeat(MAX_TRANSLATION_BATCH_BYTES + 1),
+        }];
+        assert_eq!(validate_translation_batch(&huge), Err(TranslationError::InvalidBatch));
+    }
+
+    #[test]
+    fn batch_protocol_uses_stable_json_field_names() {
+        let command = WorkerCommand::TranslationBatchRequest {
+            batch_id: 77,
+            items: vec![TranslationBatchItem { id: 3, text: "Hola".into() }],
+        };
+        let json = serde_json::to_value(command).unwrap();
+        assert_eq!(json["type"], "translation-batch-request");
+        assert_eq!(json["batchId"], 77);
+        assert_eq!(json["items"][0]["id"], 3);
+
+        let event: WorkerEvent = serde_json::from_value(serde_json::json!({
+            "type": "translation-batch-response",
+            "batchId": 77,
+            "translations": [{"id": 3, "text": "Hello"}],
+            "inferenceMilliseconds": 2.0
+        })).unwrap();
+        assert_eq!(event, WorkerEvent::TranslationBatchResponse {
+            batch_id: 77,
+            translations: vec![TranslatedBatchItem { id: 3, text: "Hello".into() }],
+            inference_milliseconds: Some(2.0),
+        });
     }
 
     #[test]
