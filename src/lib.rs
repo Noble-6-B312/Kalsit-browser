@@ -8,5 +8,3 @@ pub mod translation_host;
 pub mod translation_page;
 pub mod translation_store;
 pub mod translation_router;
-pub mod translation_signature;
-pub mod translation_remote_settings;
