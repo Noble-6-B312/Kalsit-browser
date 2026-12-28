@@ -26,6 +26,8 @@ struct HostState {
 /// message channel.
 pub struct TranslationHost {
     view: WebView,
+    // Keep the manager alive for exactly as long as its WebView/channel.
+    manager: UserContentManager,
     state: Rc<HostState>,
 }
 
@@ -93,9 +95,21 @@ impl TranslationHost {
             .web_context(context)
             .user_content_manager(&manager)
             .build();
+
+        let state_for_load = Rc::clone(&state);
+        view.connect_load_failed(move |_view, _event, failing_uri, error| {
+            state_for_load.ready.set(false);
+            *state_for_load.error.borrow_mut() = Some(if failing_uri == HOST_URI {
+                format!("No se pudo cargar el host interno de traducción: {error}")
+            } else {
+                "El WebView interno intentó cargar un recurso distinto del host autorizado".to_string()
+            });
+            true
+        });
+
         view.load_uri(HOST_URI);
 
-        Ok(Self { view, state })
+        Ok(Self { view, manager, state })
     }
 
     pub fn is_ready(&self) -> bool {
@@ -143,6 +157,8 @@ impl TranslationHost {
 
 impl Drop for TranslationHost {
     fn drop(&mut self) {
+        self.state.ready.set(false);
+        self.manager.unregister_script_message_handler(CHANNEL, None);
         self.view.stop_loading();
     }
 }
