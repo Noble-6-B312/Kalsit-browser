@@ -82,7 +82,7 @@ Before adding a dependency to the browser:
     the published value before loading it; the helper requires that expected
     hash on the command line and records source hashes in its provenance file. Save each result with
     `safe_serialization=True`, request Transformers loading diagnostics, and
-    reject missing, unexpected, or mismatched parameter keys before saving. Transformers 4.57.6 returns no structured `loading_info` for Flax, so the helper captures and rejects the Flax loader's explicit unused/newly-initialized-weight warnings; TensorFlow returns structured diagnostics. The TensorFlow path also requires `tf-keras` from the same major.minor release series as TensorFlow and `TF_USE_LEGACY_KERAS=1`, set before importing TensorFlow, to avoid Keras 3 compatibility problems in this conversion stack.
+    reject missing, unexpected, or mismatched parameter keys before saving. Transformers 4.57.6 returns no structured `loading_info` for Flax, so the helper captures and rejects the Flax loader's explicit unused/newly-initialized-weight warnings and requires both positive completeness confirmations; TensorFlow returns structured diagnostics. The TensorFlow path also requires `tf-keras` from the same major.minor release series as TensorFlow and `TF_USE_LEGACY_KERAS=1`, set before importing TensorFlow, to avoid Keras 3 compatibility problems in this conversion stack.
     Verify the staging directory contains `.safetensors` and no `.bin`, and
     preserve the helper's `conversion-provenance.json`. See
     `experiments/translation-ct2rs/convert_checkpoint.py` and its README.
