@@ -2072,3 +2072,18 @@ Pendiente:
 - [ ] Añadir pruebas de fallo a mitad de escritura, manifiesto inválido, symlinks en puntero/manifiesto y conservación de la generación anterior.
 - [ ] Resolver de forma inequívoca los identificadores de parejas con etiquetas BCP-47 regionales antes de ampliar el catálogo.
 - [ ] Ejecutar compilación y pruebas locales en el equipo del usuario.
+
+
+#### Corrección de claves regionales y validación del almacén (28-12-2026)
+
+La revisión posterior encontró que separar directamente las etiquetas con un guion no era inequívoco: tanto `pt-BR` como `zh-Hans` contienen guiones válidos. Se cambió la clave de directorio a dos etiquetas codificadas en hexadecimal UTF-8 y separadas por un único guion (por ejemplo, `pt-BR → 70742d4252`). Las rutas internas de los modelos deben usar esta clave nueva; los fixtures de `translation.rs` se actualizaron para español → inglés.
+
+También se reforzó la lectura del manifiesto de generación: ahora se rechaza si falta, es un enlace simbólico o supera el límite de tamaño antes de deserializarlo. La validación de etiquetas de idioma del almacén se alineó con el subconjunto BCP-47-like usado por el protocolo de traducción. Se corrigió además una terminación de sentencia en el reemplazo atómico que impedía analizar el código Rust.
+
+Pruebas añadidas/ajustadas:
+- Clave regional inequívoca para `pt-BR → zh-Hans`.
+- Resolución solo mediante la clave codificada.
+- Conservación del conjunto activo si una instalación nueva falla por hash incorrecto.
+- Rechazo de archivos modificados después de instalar.
+
+Estas pruebas están escritas, pero siguen sin ejecutarse. La revisión fue estática y no equivale a una compilación.
