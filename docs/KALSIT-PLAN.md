@@ -1796,7 +1796,7 @@ La inspección del flujo real de creación de ventana mostró que TranslationHos
 Se corrigió el ciclo de vida en dos commits:
 - TranslationHost ahora crea el WebView y registra sus callbacks, pero no carga el documento durante el constructor.
 - Se añadió attach_to_overlay(), que inserta el WebView en un GtkOverlay de la ventana con tamaño 1×1, opacidad cero, sin eventos de puntero y sin foco. Los widgets overlay no afectan al tamaño mínimo/natural del hijo principal.
-- Se añadió start(), que carga el host únicamente después de window.present().
+- Se añadió start(), que espera a que el WebView esté realmente mapeado en GTK (usa is_mapped() o el primer evento map) antes de llamar load_uri(). El inicio se solicita después de window.present().
 - La ventana ahora usa GtkOverlay como raíz visual y mantiene la caja principal existente como hijo. No se ha añadido UI visible.
 
 Esto elimina el estado de WebView completamente huérfano y hace que el documento host tenga un lugar en el árbol GTK de la ventana. No demuestra todavía que JavaScriptCore ejecute el Worker correctamente en todos los entornos; esa verificación sigue pendiente de una prueba local en WebKitGTK 2.54.
@@ -1825,3 +1825,5 @@ Tareas:
 - [ ] Probar en WebKitGTK real el handshake host-ready, Worker clásico, importScripts y Fetch sobre kalsit-translation://.
 
 La inspección recursiva de los tres submódulos confirma que SentencePiece, intgemm y Emscripten no declaran submódulos anidados. ONNXJS sí declara uno: Eigen en inference/marian-fork/src/3rd_party/onnxjs/deps/eigen, fijado en fff37f4ca0397af9ed7e04f3bd6b893a1ea2b08e. Por tanto, el conjunto de checkout recursivo para WASM incluye cuatro rutas principales y el submódulo Eigen anidado dentro de ONNXJS.
+
+- 12d60a503060027afe1b8cf5adb06c3be8f467e8 — esperar al estado mapped del WebView antes de cargar el host.
