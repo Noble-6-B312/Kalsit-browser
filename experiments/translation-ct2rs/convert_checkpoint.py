@@ -102,11 +102,12 @@ def main() -> int:
     )
     print(f"Transformers: {transformers_version}; PyTorch: {torch.__version__}")
     try:
-        model = MarianMTModel.from_pretrained(
+        model, loading_info = MarianMTModel.from_pretrained(
             str(snapshot),
             from_flax=args.source_format == "flax",
             from_tf=args.source_format == "tensorflow",
             local_files_only=True,
+            output_loading_info=True,
         )
     except Exception as exc:
         print(
@@ -114,6 +115,20 @@ def main() -> int:
             f"{type(exc).__name__}: {exc}",
             file=sys.stderr,
         )
+        return 1
+
+    loading_problems = {
+        key: loading_info.get(key, [])
+        for key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs")
+        if loading_info.get(key)
+    }
+    if loading_problems:
+        print(
+            "The source checkpoint did not map cleanly to MarianMTModel; "
+            "refusing to save a potentially incomplete conversion:",
+            file=sys.stderr,
+        )
+        print(json.dumps(loading_problems, ensure_ascii=False, indent=2), file=sys.stderr)
         return 1
 
     output.mkdir(parents=True)
@@ -163,6 +178,12 @@ def main() -> int:
             "tensorflow_version": package_version("tensorflow"),
             "safetensors_files": [path.name for path in safe_files],
             "tensor_count": tensor_count,
+            "loading_info": {
+                "missing_keys": loading_info.get("missing_keys", []),
+                "unexpected_keys": loading_info.get("unexpected_keys", []),
+                "mismatched_keys": loading_info.get("mismatched_keys", []),
+                "error_msgs": loading_info.get("error_msgs", []),
+            },
             "tokenizer_files_copied": [
                 filename for filename in TOKENIZER_FILES if (output / filename).is_file()
             ],
