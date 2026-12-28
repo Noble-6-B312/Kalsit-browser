@@ -72,6 +72,19 @@ Before adding a dependency to the browser:
 12. Repeat the runtime test on a clean Debian 13 installation without custom
     `LD_LIBRARY_PATH`; a successful developer-machine build is not a packaging
     result.
+13. Convert each immutable OPUS-MT snapshot to a PyTorch `safetensors`
+    staging directory without loading `pytorch_model.bin`. The selected
+    English-to-Spanish revision includes `flax_model.msgpack`; load it with
+    `MarianMTModel.from_pretrained(..., from_flax=True)`. The selected
+    Spanish-to-English revision includes `tf_model.h5` rather than a Flax
+    checkpoint; load it with `from_tf=True`. Transformers documents both
+    cross-framework loading paths. Save each result with
+    `safe_serialization=True`, verify the staging directory contains
+    `.safetensors` and no `.bin`, and preserve the helper's
+    `conversion-provenance.json`. See
+    `experiments/translation-ct2rs/convert_checkpoint.py` and its README.
+    These are conversion-time dependencies only. Never set
+    `weights_only=False` to bypass a failed conversion.
 
 Failure at this gate means do not add the binding to Kalsit's Cargo dependencies.
 
