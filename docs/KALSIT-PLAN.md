@@ -1940,3 +1940,25 @@ Los archivos resultantes quedan en `${XDG_CACHE_HOME:-~/.cache}/kalsit/bergamot-
 Commit:
 - 50dc9798180fb215c821626890c981f0e9b6cc2a — añadir receta de build fijada.
 - ef8742ee0877fd8dc3398558d7129525a22c5d7e — registrar las revisiones de submódulos y artefactos en el manifiesto.
+
+
+### CSP del host y permiso mínimo para WebAssembly (28-12-2026)
+
+La revisión del host detectó que la política CSP original permitía scripts propios, pero no declaraba `'wasm-unsafe-eval'`. Bergamot inicializa un módulo WebAssembly desde el Worker; una política con `script-src` explícito puede bloquear la compilación/instanciación de WASM si no autoriza esa capacidad.
+
+Cambio aplicado en `assets/translation/host.html`:
+- `script-src 'self' 'wasm-unsafe-eval'`
+- Se mantiene `default-src 'none'`.
+- Se mantiene `worker-src 'self'`.
+- Se mantiene `connect-src 'self'`.
+- No se habilita `'unsafe-eval'`, por lo que no se abre evaluación arbitraria de JavaScript.
+
+La documentación de CSP distingue `'wasm-unsafe-eval'` de `'unsafe-eval'`: el primero permite compilar/instanciar WebAssembly sin habilitar `eval()` ni `Function()`. Referencia: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src
+
+También se confirmó en el código actual que `src/translation_assets.rs` sirve como recursos embebidos los tres archivos `host.html`, `host.js` y `worker.js`, con MIME JavaScript/HTML correspondiente; por tanto, el Worker tiene una ruta registrada en el esquema personalizado y no necesita una carpeta física de recursos desplegada junto al ejecutable.
+
+La API de esquemas personalizados de WebKit está diseñada para atender cargas de documentos y subrecursos; la documentación de WPE/WebKit también describe su uso con Fetch y XMLHttpRequest: https://wpewebkit.org/blog/06-integrating-wpe.html. Esto no sustituye la prueba real de `new Worker()`, `importScripts()` y `fetch()` en la versión WebKitGTK instalada por Kalsit.
+
+- [x] Autorizar únicamente WebAssembly en la CSP del host.
+- [x] Confirmar que los recursos del host y Worker están registrados en el esquema.
+- [ ] Verificar en ejecución Worker clásico, `importScripts()`, Fetch y WASM con WebKitGTK 2.54.x.
