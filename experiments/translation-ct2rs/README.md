@@ -149,16 +149,18 @@ framework conversion and CTranslate2.
 
 The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper checks the source checkpoint against the published SHA-256 before loading it. It does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It also requests Transformers loading diagnostics and refuses to save if keys are missing, unexpected, mismatched, or reported as errors. Transformers 4.57.6 returns `loading_info=None` for Flax loads, so the helper captures that release's Flax loader warnings, rejects its explicit warnings about unused or newly initialized weights, and requires both positive messages confirming that all source weights were used and all target weights were initialized. TensorFlow uses the structured loading information returned by the loader. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax, TensorFlow, and tf-keras are conversion-time dependencies only; they are not part of Kalsit's runtime.
 
-Fetch the exact immutable snapshots, including their tokenizer files:
+Fetch only the exact checkpoint and required configuration/tokenizer files:
 
 ```bash
-hf download Helsinki-NLP/opus-mt-en-es \
+.venv-flax/bin/hf download Helsinki-NLP/opus-mt-en-es \
   --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
-  --local-dir upstream/opus-mt-en-es
+  --local-dir upstream/opus-mt-en-es \
+  --include config.json flax_model.msgpack source.spm target.spm vocab.json tokenizer_config.json special_tokens_map.json added_tokens.json
 
-hf download Helsinki-NLP/opus-mt-es-en \
+.venv-tensorflow/bin/hf download Helsinki-NLP/opus-mt-es-en \
   --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69 \
-  --local-dir upstream/opus-mt-es-en
+  --local-dir upstream/opus-mt-es-en \
+  --include config.json tf_model.h5 source.spm target.spm vocab.json tokenizer_config.json special_tokens_map.json added_tokens.json
 ```
 
 First create a PyTorch `safetensors` staging directory from each pinned non-PyTorch checkpoint. The source format differs by direction:
