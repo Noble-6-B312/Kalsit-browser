@@ -4,4 +4,3 @@ pub mod permission_store;
 pub mod profile;
 pub mod translation;
 pub mod translation_page;
-pub mod translation_store;
