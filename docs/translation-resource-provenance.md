@@ -1,32 +1,26 @@
 # Kalsit translation architecture
 
-Status: direction agreed; engine selection and runtime integration remain experimental.
+Status: architecture direction agreed; no inference engine or end-to-end translation flow is currently implemented.
 
 ## Goals
 
 - Own the translation user experience and resource lifecycle in Kalsit.
 - Support selected text first, then complete pages, then dynamic page content.
 - Prefer local/offline inference after language resources are installed.
-- Keep page extraction, translation inference, and model management separate.
-- Treat translation engines as replaceable implementations behind a narrow Rust interface.
+- Keep page extraction, inference, and model management separate.
+- Keep the inference engine replaceable behind a narrow Rust interface.
 - Do not reproduce another browser's internal catalog, signature, synchronization, or distribution protocol.
 
-## Reusable components
+## Current code after the legacy bridge removal
 
-- `translation_page.rs` and `assets/translation/page-adapter.js`: bounded DOM text extraction, safe text-node replacement, and restoration of original text.
-- `translation_store.rs`: bounded model-set installation, SHA-256 integrity checks, and atomic activation of immutable model generations. Hashes establish file integrity, not publisher authenticity; a future Kalsit catalog must authenticate metadata independently.
-- `translation.rs`: request validation and bounded batch protocol. Engine-specific payload structures still need to be replaced with a generic engine contract.
-- `translation_router.rs`: per-tab request ownership and stale-response protection. Its event types should be decoupled from the current worker protocol when the runtime is redesigned.
-
-## Components pending redesign
-
-- `translation_host.rs`, `assets/translation/host.js`, and `assets/translation/host.html`: current isolated WebView/Worker bridge. Reassess whether it remains useful if inference runs in a separate native process.
-- `translation_assets.rs`: currently registers a private WebKit URI scheme and serves the legacy worker/runtime assets. Retain only the security and resource-serving behavior that remains necessary after the engine decision.
-- `assets/translation/worker.js`: legacy engine-specific worker; do not extend it as the basis for a new engine until the runtime architecture is chosen.
+- `translation.rs`: engine-independent request types, language tags, bounded batches, and pending-request tracking. It contains no engine runtime or process protocol.
+- `translation_page.rs` and `assets/translation/page-adapter.js`: bounded DOM text extraction, text-node replacement, restoration, and document-session validation. The adapter is currently installed after page loads, but no inference engine or complete user-triggered translation flow is connected. The page coordinator is not yet wired to an engine.
+- `translation_store.rs`: atomic model-generation storage with SHA-256 integrity checks. Important limitation: its accepted file names and required file combinations still reflect the legacy model package layout. Do not treat it as a format-neutral store or feed it a different engine's model package until redesigned.
+- The former `translation_host.rs`, `translation_assets.rs`, `translation_router.rs`, `host.js`, `host.html`, and `worker.js` have been removed. The old hidden WebView/Worker bridge is not part of the current design.
 
 ## Engine evaluation candidate
 
-CTranslate2 with Rust bindings is a candidate for a small, measurable proof of concept, not yet an approved permanent dependency. Evaluate:
+CTranslate2 with Rust bindings is a candidate for a small, measurable proof of concept, not an approved permanent dependency. Evaluate:
 
 - Rust binding maintenance and compatibility with the project's Rust toolchain.
 - Native C++ build and packaging requirements on Debian.
@@ -34,7 +28,7 @@ CTranslate2 with Rust bindings is a candidate for a small, measurable proof of c
 - Availability and quality of the selected language-pair models.
 - Model conversion reproducibility and per-model redistribution terms.
 
-Start with one language pair and a representative local test set. Measure actual model size, peak resident memory, CPU use, latency, and translation quality before choosing thresholds or expanding language coverage.
+Start with one language pair and a representative local test set. Measure actual model size, peak resident memory, CPU use, startup, latency, and translation quality before choosing thresholds or expanding language coverage.
 
 ## Catalog and model distribution
 
@@ -48,6 +42,8 @@ Kalsit should define its own small, versioned catalog. Each model entry should r
 - Publisher/signature metadata authenticated using a Kalsit-controlled trust mechanism.
 
 Downloads must be bounded, verified before activation, installed atomically, and retain the previous working generation until the new one is complete. Never treat HTTPS or a checksum delivered beside an unauthenticated catalog as proof of publisher authenticity.
+
+The current model store is not yet suitable as the final implementation: its package-file allowlist is tied to the previous model layout. Redesign its package description only after the first engine/model format is selected.
 
 ## Security and privacy
 
