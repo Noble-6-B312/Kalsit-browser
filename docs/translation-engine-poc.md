@@ -79,9 +79,10 @@ Before adding a dependency to the browser:
     Spanish-to-English revision includes `tf_model.h5` rather than a Flax
     checkpoint; load it with `from_tf=True`. Transformers documents both
     cross-framework loading paths. Save each result with
-    `safe_serialization=True`, verify the staging directory contains
-    `.safetensors` and no `.bin`, and preserve the helper's
-    `conversion-provenance.json`. See
+    `safe_serialization=True`, request Transformers loading diagnostics, and
+    reject missing, unexpected, or mismatched parameter keys before saving.
+    Verify the staging directory contains `.safetensors` and no `.bin`, and
+    preserve the helper's `conversion-provenance.json`. See
     `experiments/translation-ct2rs/convert_checkpoint.py` and its README.
     These are conversion-time dependencies only. Never set
     `weights_only=False` to bypass a failed conversion.
