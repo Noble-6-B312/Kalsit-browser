@@ -461,6 +461,18 @@ not calculate BLEU, exact-match accuracy, or another automatic quality score:
 those would be misleading for this small corpus without validated references
 and a carefully selected metric.
 
+## Decoding settings
+
+The runner now passes explicit CTranslate2 `TranslationOptions`: beam size 2,
+maximum input length 1,024 tokens, maximum output length 256 tokens, minimum
+output length 1, and no returned EOS token. These settings make the current
+POC repeatable; they are not asserted to match each model revision's original
+Hugging Face `generation_config.json`. The maximum lengths are safety/evaluation
+limits: CTranslate2 truncates inputs above the configured maximum, and outputs
+cannot exceed the decoding limit. Page translation must therefore segment long
+content and must not silently send whole pages through this sentence runner.
+The effective settings are printed in the stats line.
+
 ## Evaluation still required
 
 This scaffold is not a benchmark and has not been compiled or run. The Marian adapter has a unit test for control-token filtering, but the actual SentencePiece/model round trip still requires local model artifacts. Evaluate both
