@@ -14,6 +14,9 @@ pub const PAGE_ADAPTER_SCRIPT: &str = include_str!("../assets/translation/page-a
 /// Name of the page-local API installed by the adapter.
 pub const PAGE_ADAPTER_GLOBAL: &str = "__kalsitPageTranslationV1";
 
+/// Dedicated WebKit content world shared by adapter installation and calls.
+pub const TRANSLATION_WORLD: &str = "kalsit-translation";
+
 pub const MAX_PAGE_NODES: usize = 5_000;
 pub const MAX_PAGE_SNAPSHOT_BYTES: usize = 512 * 1024;
 pub const MAX_PAGE_BATCH_NODES: usize = 100;
