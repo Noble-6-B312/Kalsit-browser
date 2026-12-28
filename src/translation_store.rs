@@ -68,8 +68,7 @@ pub fn resolve_active_file(root:&Path,relative:&str)->Option<PathBuf>{
     let mp=generation.join("manifest.json");if !regular(&mp){return None}
     let mb=fs::read(mp).ok()?;if mb.len()>65536{return None}
     let m:Manifest=serde_json::from_slice(&mb).ok()?;
-    if m.schema!=1||m.set_id!=pointer.set_id||pair_key(&m.source,&m.target)!=pair{return None}
-    language(&m.source).ok()?;language(&m.target).ok()?;
+    if !validate_manifest(&m,pair,&pointer.set_id){return None}
     let r=m.files.iter().find(|r|r.name==name)?;
     if !valid_name(&r.name)||r.size==0||r.size>MAX_FILE{return None}
     let file=generation.join(name);if !regular(&file){return None}
@@ -90,14 +89,38 @@ fn write_generation(dir:&Path,m:&Manifest,files:&[ModelFileInput<'_>])->Result<(
     for f in files{let mut out=new_private_file(&dir.join(f.name))?;out.write_all(f.bytes).map_err(|e|e.to_string())?;out.sync_all().map_err(|e|e.to_string())?;}
     let bytes=serde_json::to_vec(m).map_err(|e|e.to_string())?;let mut out=new_private_file(&dir.join("manifest.json"))?;out.write_all(&bytes).map_err(|e|e.to_string())?;out.sync_all().map_err(|e|e.to_string())?;sync_dir(dir)?;verify_generation(dir,m)
 }
+fn validate_manifest(m:&Manifest,pair:&str,set_id:&str)->bool{
+    if m.schema!=1||m.set_id!=set_id||!valid_id(set_id)
+        ||language(&m.source).is_err()||language(&m.target).is_err()
+        ||m.source==m.target||pair_key(&m.source,&m.target)!=pair
+        ||!(3..=6).contains(&m.files.len()){return false}
+    let mut names=std::collections::BTreeSet::new();
+    let mut total=0u64;
+    let mut previous:Option<&str>=None;
+    for r in &m.files{
+        if !valid_name(&r.name)||!names.insert(r.name.as_str())
+            ||previous.is_some_and(|p|p>=r.name.as_str())
+            ||r.size==0||r.size>MAX_FILE||decode(&r.sha256).is_err(){return false}
+        total=match total.checked_add(r.size){Some(n) if n<=MAX_TOTAL=>n,_=>return false};
+        previous=Some(&r.name);
+    }
+    if !names.contains("model")||!names.contains("lex")
+        ||!(names.contains("vocab")||(names.contains("srcvocab")&&names.contains("trgvocab")))
+        ||(names.contains("vocab")&&(names.contains("srcvocab")||names.contains("trgvocab")))
+        ||(names.contains("srcvocab")!=names.contains("trgvocab")){return false}
+    let Ok(identity)=serde_json::to_vec(&(&m.source,&m.target,&m.files)) else{return false};
+    hex(&Sha256::digest(identity))==set_id
+}
 fn verify_generation(dir:&Path,expected:&Manifest)->Result<(),String>{
+    if !validate_manifest(expected,&pair_key(&expected.source,&expected.target),&expected.set_id){return Err("Manifiesto esperado inválido".into())}
     if !real_dir(dir){return Err("Generación no segura".into())}
     let manifest_path=dir.join("manifest.json");
     if !regular(&manifest_path){return Err("Manifiesto ausente o no seguro".into())}
     let manifest_bytes=fs::read(manifest_path).map_err(|e|e.to_string())?;
     if manifest_bytes.len()>65536{return Err("Manifiesto demasiado grande".into())}
     let m:Manifest=serde_json::from_slice(&manifest_bytes).map_err(|e|e.to_string())?;
-    if serde_json::to_vec(&m).ok()!=serde_json::to_vec(expected).ok(){return Err("La generación existente no coincide".into())}
+    if !validate_manifest(&m,&pair_key(&m.source,&m.target),&m.set_id)
+        ||serde_json::to_vec(&m).ok()!=serde_json::to_vec(expected).ok(){return Err("La generación existente no coincide".into())}
     for r in &m.files{let p=dir.join(&r.name);if !valid_name(&r.name)||!regular(&p){return Err(format!("Archivo ausente/no seguro: {}",r.name))}let md=fs::metadata(&p).map_err(|e|e.to_string())?;if md.len()!=r.size||md.len()>MAX_FILE{return Err("Tamaño de archivo incorrecto".into())}let b=fs::read(p).map_err(|e|e.to_string())?;if Sha256::digest(b).as_slice()!=decode(&r.sha256)?.as_slice(){return Err("Integridad de generación incorrecta".into())}}
     Ok(())
 }
@@ -149,5 +172,6 @@ fn borrowed<'a>(data:&'a [(String,Vec<u8>)],hashes:&'a [String])->Vec<ModelFileI
 #[test]fn installs_and_resolves_verified_generation(){let root=root();let data=inputs();let hashes:Vec<_>=data.iter().map(|(_,b)|hex(&Sha256::digest(b))).collect();let refs=borrowed(&data,&hashes);install_model_set(&root,"es","en",&refs).unwrap();assert_eq!(fs::read(resolve_active_file(&root,"6573-656e/model").unwrap()).unwrap(),b"model-data");assert!(resolve_active_file(&root,"6573-656e/unknown").is_none());fs::remove_dir_all(root).unwrap();}
 #[test]fn regional_language_tags_have_unambiguous_keys(){let root=root();let data=inputs();let hashes:Vec<_>=data.iter().map(|(_,b)|hex(&Sha256::digest(b))).collect();let refs=borrowed(&data,&hashes);install_model_set(&root,"pt-BR","zh-Hans",&refs).unwrap();let key=pair_key("pt-BR","zh-Hans");assert_eq!(key,"70742d4252-7a682d48616e73");assert!(resolve_active_file(&root,&format!("{key}/model")).is_some());fs::remove_dir_all(root).unwrap();}
 #[test]fn failed_install_keeps_previous_active_set(){let root=root();let data=inputs();let hashes:Vec<_>=data.iter().map(|(_,b)|hex(&Sha256::digest(b))).collect();let refs=borrowed(&data,&hashes);let original=install_model_set(&root,"es","en",&refs).unwrap();let bad_hashes=vec!["0".repeat(64);3];let bad=borrowed(&data,&bad_hashes);assert!(install_model_set(&root,"es","en",&bad).is_err());let active=resolve_active_file(&root,"6573-656e/model").unwrap();assert_eq!(fs::read(active).unwrap(),b"model-data");let pointer:Pointer=serde_json::from_slice(&fs::read(root.join("6573-656e/active.json")).unwrap()).unwrap();assert_eq!(pointer.set_id,original);fs::remove_dir_all(root).unwrap();}
+#[test]fn rejects_duplicate_manifest_entries(){let root=root();let data=inputs();let hashes:Vec<_>=data.iter().map(|(_,b)|hex(&Sha256::digest(b))).collect();let refs=borrowed(&data,&hashes);install_model_set(&root,"es","en",&refs).unwrap();let dir=resolve_active_file(&root,"6573-656e/model").unwrap().parent().unwrap().to_path_buf();let path=dir.join("manifest.json");let mut m:Manifest=serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();m.files.push(m.files[0].clone());fs::write(path,serde_json::to_vec(&m).unwrap()).unwrap();assert!(resolve_active_file(&root,"6573-656e/model").is_none());fs::remove_dir_all(root).unwrap();}
 #[test]fn rejects_tampered_file(){let root=root();let data=inputs();let hashes:Vec<_>=data.iter().map(|(_,b)|hex(&Sha256::digest(b))).collect();let refs=borrowed(&data,&hashes);install_model_set(&root,"es","en",&refs).unwrap();let file=resolve_active_file(&root,"6573-656e/model").unwrap();fs::write(file,b"tampered").unwrap();assert!(resolve_active_file(&root,"6573-656e/model").is_none());fs::remove_dir_all(root).unwrap();}
 }
