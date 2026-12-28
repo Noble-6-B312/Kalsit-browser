@@ -40,9 +40,13 @@
       }
     });
     instance.addEventListener("error", function (event) {
+      if (worker === instance) worker = null;
+      instance.terminate();
       fail(event.message || "Translation worker failed.");
     });
     instance.addEventListener("messageerror", function () {
+      if (worker === instance) worker = null;
+      instance.terminate();
       fail("Translation worker sent an unreadable message.");
     });
     worker = instance;
@@ -65,7 +69,12 @@
         }
         return;
       }
-      createWorker().postMessage(command);
+      try {
+        createWorker().postMessage(command);
+      } catch (error) {
+        fail(error instanceof Error ? error.message : error);
+        throw error;
+      }
     }
   });
 
