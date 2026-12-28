@@ -152,6 +152,13 @@ does not calculate an automatic quality score; the references still require
 independent fluent review. Keep the completed review sheets with the raw output
 and environment record.
 
+The isolated runner records explicit decoding settings (beam size 2, maximum
+input 1,024 tokens, maximum output 256 tokens, minimum output 1 token, and
+excludes EOS from returned text). These are controlled POC limits, not verified
+copies of the upstream Hugging Face generation configuration. Inputs exceeding
+the maximum are truncated by CTranslate2; future page translation must segment
+long content rather than rely on this sentence-level runner.
+
 ## Gate 3 — Performance and resource measurements
 
 Record separately for each direction:
