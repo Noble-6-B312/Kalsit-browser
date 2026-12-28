@@ -2,6 +2,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::process;
+use std::time::Instant;
 
 use anyhow::{bail, Context, Result};
 use ct2rs::{Config, Device, Translator};
@@ -40,15 +41,29 @@ fn main() -> Result<()> {
         ..Config::default()
     };
 
+    let load_started = Instant::now();
     let translator = Translator::new(&model_dir, &config)
         .with_context(|| format!("failed to load model from {}", model_dir.display()))?;
+    let model_load = load_started.elapsed();
+
+    let inference_started = Instant::now();
     let translated = translator
         .translate_batch(&sources, &Default::default(), None)
         .context("translation failed")?;
+    let inference = inference_started.elapsed();
 
-    for (text, _score) in translated {
+    for (text, _score) in &translated {
         println!("{text}");
     }
+
+    let count = translated.len();
+    let average_ms = inference.as_secs_f64() * 1_000.0 / count as f64;
+    let throughput = count as f64 / inference.as_secs_f64().max(f64::MIN_POSITIVE);
+    eprintln!(
+        "stats: sentences={count} model_load_ms={:.3} batch_inference_ms={:.3} avg_ms_per_sentence={average_ms:.3} sentences_per_second={throughput:.2}",
+        model_load.as_secs_f64() * 1_000.0,
+        inference.as_secs_f64() * 1_000.0,
+    );
 
     Ok(())
 }
