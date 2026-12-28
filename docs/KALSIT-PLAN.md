@@ -990,3 +990,27 @@ Tareas:
 - [ ] Recuperar los changesets completos mediante un cliente compatible con Remote Settings v2, sin descargar adjuntos.
 - [ ] Medir el tamaño de la respuesta de metadatos y diseñar paginación/caché si el contrato lo requiere.
 - [ ] Diseñar instalación bajo demanda por pareja/variante y reutilización de artefactos compartidos.
+
+
+
+### Auditoría adicional — cliente Remote Settings v2 en Application Services
+
+Se inspeccionó el cliente Rust de Mozilla en `mozilla/application-services` (módulo `components/remote_settings`) y su implementación real del contrato v2. Esto permite cerrar una duda importante del diseño de Kalsit: **consultar una colección no implica descargar sus adjuntos**.
+
+- El cliente construye la URL de colección y solicita `/changeset?_expected=0`; cuando conserva un timestamp local, añade `_since=<timestamp>` para recibir solo cambios posteriores. La respuesta se interpreta como `changes`, `timestamp` y `metadata`, no como una descarga automática de binarios.
+- Cada registro mantiene sus campos JSON y, si existe, un objeto `attachment` con `filename`, `mimetype`, `location`, `hash` y `size`. Por tanto, el catálogo de modelos y WASM puede formarse leyendo los registros y sus metadatos sin solicitar los bytes de los modelos.
+- El contrato del cliente separa explícitamente `fetch_changeset()` de `fetch_attachment(location)`. La descarga del archivo es una operación posterior y explícita. Kalsit debe conservar esa separación: sincronizar metadatos ligeros primero y descargar únicamente los adjuntos seleccionados por el gestor de modelos.
+- El cliente aplica `filter_expression` en el lado cliente mediante JEXL. En la implementación examinada, una expresión presente que no puede evaluarse se trata como no coincidente; los registros sin expresión se incluyen. Kalsit no debe asumir que el campo es decorativo ni seleccionar automáticamente la versión numéricamente más alta ignorando el filtro.
+- El cliente mantiene estado local y timestamp de colección; los cambios incrementales incluyen tombstones con `deleted: true`, que deben retirar registros eliminados del catálogo local. El timestamp solo debe avanzar tras aplicar correctamente el changeset.
+- La respuesta incluye metadata de colección y firmas. La implementación de Mozilla contempla verificación de firmas de contenido además de la verificación de hash/tamaño de cada adjunto. Para Kalsit, comprobar SHA-256 del archivo es necesario, pero no debe confundirse con autenticar por sí solo el origen de los metadatos: la estrategia de confianza/firma del changeset debe resolverse antes de distribuir modelos como oficiales.
+
+**Implicación de arquitectura:** no hace falta descargar la colección de más de 4 GB ni consultar rutas privadas para descubrir idiomas. El cliente mínimo puede seguir el contrato público v2: leer root, leer changesets de las dos colecciones, persistir metadatos/timestamps y aplicar JEXL; después, resolver y descargar bajo demanda los adjuntos elegidos. Debe incluir límites de tamaño de respuesta, backoff, caché y validación de firmas conforme al contrato que Kalsit decida implementar.
+
+Tareas:
+- [x] Confirmar en el cliente Rust de Mozilla que changeset y descarga de adjuntos son operaciones separadas.
+- [x] Confirmar la estructura de los registros y metadatos de adjuntos.
+- [x] Confirmar sincronización incremental mediante `_since` y tratamiento de tombstones.
+- [x] Confirmar que `filter_expression` se evalúa del lado cliente.
+- [ ] Auditar en detalle el evaluador JEXL y el contexto de aplicación/canal que Firefox proporciona.
+- [ ] Definir y documentar la verificación de firmas de los changesets para Kalsit.
+- [ ] Recuperar los registros activos de las colecciones v2 sin descargar adjuntos y contrastarlos con los modelos es↔en.
