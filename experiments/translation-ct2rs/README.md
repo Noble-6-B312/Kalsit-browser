@@ -80,17 +80,28 @@ SHA-256 hashes. Confirm that each converted directory contains
 
 ## Build and run
 
-From this directory, run both smoke fixtures:
+From this directory, build once, then run both smoke fixtures:
 
 ```bash
+cargo build --release
+
 # English -> Spanish
-cargo run --release -- \
+/usr/bin/time -v target/release/kalsit-translation-ct2rs-poc \
   models/opus-mt-en-es-ct2 fixtures/smoke-en.txt
 
 # Spanish -> English
-cargo run --release -- \
+/usr/bin/time -v target/release/kalsit-translation-ct2rs-poc \
   models/opus-mt-es-en-ct2 fixtures/smoke-es.txt
+
+# Record converted model sizes separately
+du -sh models/opus-mt-en-es-ct2 models/opus-mt-es-en-ct2
 ```
+
+The program prints model-load time, total batch-inference time, average time
+per sentence, and throughput to stderr. `/usr/bin/time -v` reports process
+resource usage, including maximum resident set size. Run the already-built
+binary rather than `cargo run` when measuring, so compilation time is not
+included.
 
 Each fixture contains ten short, original sentences covering conversation,
 browser/UI terminology, dates, numbers, punctuation, and accents. They are
