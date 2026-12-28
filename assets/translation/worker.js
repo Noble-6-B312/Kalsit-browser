@@ -9,6 +9,9 @@
  */
 "use strict";
 
+// Packaged beside worker.js; no remote script or page-controlled URL is used.
+importScripts("./bergamot-translator.js");
+
 const MAX_TEXT_BYTES = 64 * 1024;
 const MAX_PENDING = 16;
 const ALIGNMENTS = Object.freeze({
@@ -236,7 +239,7 @@ self.addEventListener("message", async function (event) {
     try {
       await initialize(data);
     } catch (error) {
-      sendError("initialization-error", undefined, error);
+      self.postMessage({\n        type: "initialization-error",\n        error: error instanceof Error ? error.message : String(error),\n      });
     }
     return;
   }
