@@ -112,19 +112,7 @@ After downloading and checking the snapshots, run the checkpoint helper with
 the matching interpreter as shown below.
 
 Run `ct2-transformers-converter` from the CTranslate2 environment, for example
-with `.venv-ct2/bin/ct2-transformers-converter`. Generate one environment
-record per successful environment, after verifying the installed versions:
-
-```bash
-.venv-flax/bin/python -m pip freeze > flax-conversion-requirements.lock.txt
-.venv-tensorflow/bin/python -m pip freeze > tensorflow-conversion-requirements.lock.txt
-.venv-ct2/bin/python -m pip freeze > ct2-conversion-requirements.lock.txt
-```
-
-These lock snapshots are local experiment records, not files to commit before
-the corresponding installation and conversion has been validated. Keep the
-three records with the experiment results; review platform-specific packages
-before attempting to reuse them on another machine.
+with `.venv-ct2/bin/ct2-transformers-converter`.
 
 For the TensorFlow direction, the helper selects the legacy `tf-keras` bridge
 before importing Transformers and requires `TF_USE_LEGACY_KERAS=1`. TensorFlow
@@ -205,6 +193,20 @@ ct2-transformers-converter \
   --quantization int8 \
   --copy_files source.spm target.spm
 ```
+
+After both conversions succeed and the installed package versions have been
+checked, preserve one resolved environment record for each toolchain:
+
+```bash
+.venv-flax/bin/python -m pip freeze > flax-conversion-requirements.lock.txt
+.venv-tensorflow/bin/python -m pip freeze > tensorflow-conversion-requirements.lock.txt
+.venv-ct2/bin/python -m pip freeze > ct2-conversion-requirements.lock.txt
+```
+
+These lock snapshots are local experiment records, not files to commit before
+the corresponding installation and conversion has been validated. Keep the
+three records with the experiment results; review platform-specific packages
+before attempting to reuse them on another machine.
 
 Do not use the original `pytorch_model.bin` as a fallback. If either format-specific conversion
 fails, stop and investigate the dependency/version mismatch; never bypass
