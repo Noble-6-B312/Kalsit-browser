@@ -92,21 +92,32 @@ fn write_generation(dir:&Path,m:&Manifest,files:&[ModelFileInput<'_>])->Result<(
 }
 fn verify_generation(dir:&Path,expected:&Manifest)->Result<(),String>{
     if !real_dir(dir){return Err("Generación no segura".into())}
-    let m:Manifest=serde_json::from_slice(&fs::read(dir.join("manifest.json")).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+    let manifest_path=dir.join("manifest.json");
+    if !regular(&manifest_path){return Err("Manifiesto ausente o no seguro".into())}
+    let manifest_bytes=fs::read(manifest_path).map_err(|e|e.to_string())?;
+    if manifest_bytes.len()>65536{return Err("Manifiesto demasiado grande".into())}
+    let m:Manifest=serde_json::from_slice(&manifest_bytes).map_err(|e|e.to_string())?;
     if serde_json::to_vec(&m).ok()!=serde_json::to_vec(expected).ok(){return Err("La generación existente no coincide".into())}
     for r in &m.files{let p=dir.join(&r.name);if !valid_name(&r.name)||!regular(&p){return Err(format!("Archivo ausente/no seguro: {}",r.name))}let md=fs::metadata(&p).map_err(|e|e.to_string())?;if md.len()!=r.size||md.len()>MAX_FILE{return Err("Tamaño de archivo incorrecto".into())}let b=fs::read(p).map_err(|e|e.to_string())?;if Sha256::digest(b).as_slice()!=decode(&r.sha256)?.as_slice(){return Err("Integridad de generación incorrecta".into())}}
     Ok(())
 }
 fn create_staging(parent:&Path)->Result<PathBuf,String>{for _ in 0..32{let p=parent.join(format!(".stage-{}-{}",std::process::id(),SEQ.fetch_add(1,Ordering::Relaxed)));match fs::create_dir(&p){Ok(())=>{private_dir(&p)?;return Ok(p)},Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,Err(e)=>return Err(e.to_string())}}Err("No se pudo reservar staging".into())}
 fn atomic_replace(parent:&Path,name:&str,bytes:&[u8])->Result<(),String>{
-    for _ in 0..32{let p=parent.join(format!(".pointer-{}-{}.tmp",std::process::id(),SEQ.fetch_add(1,Ordering::Relaxed)));match OpenOptions::new().write(true).create_new(true).open(&p){Ok(mut f)=>{let r=(||{private_file(&f)?;f.write_all(bytes).map_err(|e|e.to_string())?;f.sync_all().map_err(|e|e.to_string())?;drop(f);fs::rename(&p,parent.join(name)).map_err(|e|e.to_string())?;sync_dir(parent)})();if r.is_err(){let _=fs::remove_file(p)}return r},Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,Err(e)=>return Err(e.to_string())}}
+    for _ in 0..32{let p=parent.join(format!(".pointer-{}-{}.tmp",std::process::id(),SEQ.fetch_add(1,Ordering::Relaxed)));match OpenOptions::new().write(true).create_new(true).open(&p){Ok(mut f)=>{let r=(||{private_file(&f)?;f.write_all(bytes).map_err(|e|e.to_string())?;f.sync_all().map_err(|e|e.to_string())?;drop(f);fs::rename(&p,parent.join(name)).map_err(|e|e.to_string())?;sync_dir(parent)})();if r.is_err(){let _=fs::remove_file(p);}return r},Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,Err(e)=>return Err(e.to_string())}}
     Err("No se pudo reservar puntero temporal".into())
 }
 fn ensure_dir(p:&Path)->Result<(),String>{match fs::symlink_metadata(p){Ok(m) if m.is_dir()&&!m.file_type().is_symlink()=>{},Ok(_)=>return Err("Raíz de modelos no segura".into()),Err(e) if e.kind()==std::io::ErrorKind::NotFound=>fs::create_dir_all(p).map_err(|e|e.to_string())?,Err(e)=>return Err(e.to_string())}private_dir(p)}
 fn ensure_child(parent:&Path,p:&Path)->Result<(),String>{match fs::symlink_metadata(p){Ok(m) if m.is_dir()&&!m.file_type().is_symlink()=>Ok(()),Ok(_)=>Err("Directorio hijo no seguro".into()),Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{fs::create_dir(p).map_err(|e|e.to_string())?;private_dir(p)?;sync_dir(parent)},Err(e)=>Err(e.to_string())}}
 fn real_dir(p:&Path)->bool{fs::symlink_metadata(p).is_ok_and(|m|m.is_dir()&&!m.file_type().is_symlink())}
 fn regular(p:&Path)->bool{fs::symlink_metadata(p).is_ok_and(|m|m.is_file()&&!m.file_type().is_symlink())}
-fn language(s:&str)->Result<(),String>{if s.is_empty()||s.len()>35||!s.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-')||s.starts_with('-')||s.ends_with('-')||s.contains("--"){Err("Etiqueta de idioma inválida".into())}else{Ok(())}}
+fn language(s:&str)->Result<(),String>{
+    let mut parts=s.split('-');
+    let first=parts.next().unwrap_or_default();
+    if !(2..=3).contains(&first.len())||!first.bytes().all(|b|b.is_ascii_alphabetic())
+        ||!parts.all(|part|(2..=8).contains(&part.len())&&part.bytes().all(|b|b.is_ascii_alphanumeric())){
+        Err("Etiqueta de idioma inválida".into())
+    }else{Ok(())}
+}
 fn pair_key(source:&str,target:&str)->String{format!("{}-{}",hex(source.as_bytes()),hex(target.as_bytes()))}
 fn valid_pair(s:&str)->bool{
     let Some((a,b))=s.split_once('-') else{return false};
@@ -135,6 +146,6 @@ use super::*;use std::sync::atomic::{AtomicU64,Ordering};static ID:AtomicU64=Ato
 fn root()->PathBuf{let p=std::env::temp_dir().join(format!("kalsit-store-{}-{}",std::process::id(),ID.fetch_add(1,Ordering::Relaxed)));fs::create_dir(&p).unwrap();p}
 fn inputs()->Vec<(String,Vec<u8>)>{vec![("model".into(),b"model-data".to_vec()),("lex".into(),b"lex-data".to_vec()),("vocab".into(),b"vocab-data".to_vec())]}
 fn borrowed<'a>(data:&'a [(String,Vec<u8>)],hashes:&'a [String])->Vec<ModelFileInput<'a>>{data.iter().zip(hashes).map(|((n,b),h)|ModelFileInput{name:n,bytes:b,expected_sha256:h}).collect()}
-#[test]fn installs_and_resolves_verified_generation(){let root=root();let data=inputs();let hashes:Vec<_>=data.iter().map(|(_,b)|hex(&Sha256::digest(b))).collect();let refs=borrowed(&data,&hashes);install_model_set(&root,"es","en",&refs).unwrap();assert_eq!(fs::read(resolve_active_file(&root,"es-en/model").unwrap()).unwrap(),b"model-data");assert!(resolve_active_file(&root,"es-en/unknown").is_none());fs::remove_dir_all(root).unwrap();}
+#[test]fn installs_and_resolves_verified_generation(){let root=root();let data=inputs();let hashes:Vec<_>=data.iter().map(|(_,b)|hex(&Sha256::digest(b))).collect();let refs=borrowed(&data,&hashes);install_model_set(&root,"es","en",&refs).unwrap();assert_eq!(fs::read(resolve_active_file(&root,"6573-656e/model").unwrap()).unwrap(),b"model-data");assert!(resolve_active_file(&root,"6573-656e/unknown").is_none());fs::remove_dir_all(root).unwrap();}
 #[test]fn rejects_tampered_file(){let root=root();let data=inputs();let hashes:Vec<_>=data.iter().map(|(_,b)|hex(&Sha256::digest(b))).collect();let refs=borrowed(&data,&hashes);install_model_set(&root,"es","en",&refs).unwrap();let file=resolve_active_file(&root,"es-en/model").unwrap();fs::write(file,b"tampered").unwrap();assert!(resolve_active_file(&root,"es-en/model").is_none());fs::remove_dir_all(root).unwrap();}
 }
