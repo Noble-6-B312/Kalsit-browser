@@ -8,7 +8,7 @@ use openssl::{
     bn::BigNum,
     ecdsa::EcdsaSig,
     hash::{hash, MessageDigest},
-    pkey::{Id, PKey},
+    pkey::Id,
     sign::Verifier,
     stack::Stack,
     x509::{store::X509StoreBuilder, X509, X509PurposeRef, X509StoreContext},
@@ -31,7 +31,7 @@ const RAW_P384_SIGNATURE_BYTES: usize = 96;
 /// Verify one Gecko Remote Settings content signature.
 ///
 /// `message` must already contain the exact canonical JSON prefixed by
-/// `Content-Signature:\\0`. The signature is the URL-safe Base64 raw
+/// `Content-Signature:\0`. The signature is the URL-safe Base64 raw
 /// ECDSA P-384 `r || s` value used by Mozilla's content-signature protocol.
 ///
 /// The certificate chain is validated only against Kalsit's pinned Mozilla
