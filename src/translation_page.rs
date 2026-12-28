@@ -17,6 +17,14 @@ pub const PAGE_ADAPTER_GLOBAL: &str = "__kalsitPageTranslationV1";
 /// Dedicated WebKit content world shared by adapter installation and calls.
 pub const TRANSLATION_WORLD: &str = "kalsit-translation";
 
+/// Build the adapter payload and return a boolean only after verifying its API.
+pub fn adapter_install_script() -> String {
+    format!(
+        "{}\\n; (() => {{ const api = window.{PAGE_ADAPTER_GLOBAL}; return !!api && Object.isFrozen(api) && typeof api.begin === 'function' && typeof api.getBatch === 'function' && typeof api.apply === 'function' && typeof api.restore === 'function' && typeof api.dispose === 'function'; }})()",
+        PAGE_ADAPTER_SCRIPT
+    )
+}
+
 pub const MAX_PAGE_NODES: usize = 5_000;
 pub const MAX_PAGE_SNAPSHOT_BYTES: usize = 512 * 1024;
 pub const MAX_PAGE_BATCH_NODES: usize = 100;
@@ -140,6 +148,15 @@ pub fn restore_call(token: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn install_script_checks_the_complete_page_adapter_api() {
+        let script = adapter_install_script();
+        assert!(script.contains(PAGE_ADAPTER_SCRIPT));
+        assert!(script.contains("Object.isFrozen(api)"));
+        assert!(script.contains("typeof api.begin === 'function'"));
+        assert!(script.contains("typeof api.dispose === 'function'"));
+    }
+
     use super::*;
 
     fn snapshot() -> PageSnapshot {
