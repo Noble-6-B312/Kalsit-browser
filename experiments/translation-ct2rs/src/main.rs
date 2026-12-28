@@ -7,6 +7,75 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, Context, Result};
 use ct2rs::{set_log_level, ComputeType, Config, Device, LogLevel, Translator};
 
+use sentencepiece::SentencePieceProcessor;
+
+const EOS_TOKEN: &str = "</s>";
+const PAD_TOKEN: &str = "<pad>";
+const UNK_TOKEN: &str = "<unk>";
+
+/// Marian has separate source and target SentencePiece models.
+/// ct2rs's generic decoder does not filter Marian control tokens.
+struct MarianTokenizer {
+    source: SentencePieceProcessor,
+    target: SentencePieceProcessor,
+}
+
+impl MarianTokenizer {
+    fn new(model_dir: &std::path::Path) -> Result<Self> {
+        Ok(Self {
+            source: SentencePieceProcessor::open(model_dir.join("source.spm"))?,
+            target: SentencePieceProcessor::open(model_dir.join("target.spm"))?,
+        })
+    }
+}
+
+fn remove_marian_special_tokens(tokens: Vec<String>) -> Vec<String> {
+    tokens
+        .into_iter()
+        .filter(|token| !matches!(token.as_str(), EOS_TOKEN | PAD_TOKEN | UNK_TOKEN))
+        .collect()
+}
+
+impl ct2rs::Tokenizer for MarianTokenizer {
+    fn encode(&self, input: &str) -> Result<Vec<String>> {
+        let mut tokens = self
+            .source
+            .encode(input)?
+            .iter()
+            .map(|piece| piece.piece.to_string())
+            .collect::<Vec<_>>();
+        tokens.push(EOS_TOKEN.to_string());
+        Ok(tokens)
+    }
+
+    fn decode(&self, tokens: Vec<String>) -> Result<String> {
+        self.target
+            .decode_pieces(&remove_marian_special_tokens(tokens))
+            .context("failed to decode Marian target pieces")
+    }
+}
+
+#[cfg(test)]
+mod tokenizer_tests {
+    use super::remove_marian_special_tokens;
+
+    #[test]
+    fn removes_marian_control_tokens_but_keeps_text_pieces() {
+        let tokens = vec![
+            "▁Hello".to_string(),
+            "</s>".to_string(),
+            "<pad>".to_string(),
+            "<unk>".to_string(),
+            "▁world".to_string(),
+        ];
+        assert_eq!(
+            remove_marian_special_tokens(tokens),
+            vec!["▁Hello".to_string(), "▁world".to_string()]
+        );
+    }
+}
+
+
 const DEFAULT_ITERATIONS: usize = 5;
 const MAX_ITERATIONS: usize = 1_000;
 const DEFAULT_BATCH_SIZE: usize = 8;
@@ -36,7 +105,7 @@ fn parse_compute_type(value: &str) -> Result<ComputeType> {
 }
 
 fn translate_all(
-    translator: &Translator<ct2rs::tokenizers::auto::Tokenizer>,
+    translator: &Translator<MarianTokenizer>,
     sources: &[&str],
     batch_size: usize,
 ) -> Result<(Vec<String>, Vec<Duration>)> {
@@ -120,7 +189,9 @@ fn main() -> Result<()> {
     set_log_level(LogLevel::Info);
 
     let load_started = Instant::now();
-    let translator = Translator::new(&model_dir, &config)
+    let tokenizer = MarianTokenizer::new(&model_dir)
+        .with_context(|| format!("failed to load Marian tokenizers from {}", model_dir.display()))?;
+    let translator = Translator::with_tokenizer(&model_dir, tokenizer, &config)
         .with_context(|| format!("failed to load model from {}", model_dir.display()))?;
     let model_load = load_started.elapsed();
 
