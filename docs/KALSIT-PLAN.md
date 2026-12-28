@@ -237,8 +237,7 @@ Primero se comprobará qué ofrece actualmente Kalsit y qué puede resolver WebK
 ## Perfiles y sesiones
 
 - [?] Auditar los contextos, gestores de datos y mecanismos de almacenamiento de WebKitGTK.
-- [ ] Definir aislamiento de cookies, caché, permisos, historial y descargas.- [ ] Comprobar persistencia y cierre correcto de cada perfil.
-- [ ] Probar que las pestañas nuevas y ventanas mantienen el perfil esperado.
+- [ ] Definir aislamiento de cookies, caché, permisos, historial y descargas.- [ ] Comprobar persistencia y cierre correcto de cada perfil.- [ ] Probar que las pestañas nuevas y ventanas mantienen el perfil esperado.
 
 **Dirección inicial:** utilizar primero los mecanismos nativos de WebKitGTK; no crear un sistema paralelo si el motor ya ofrece el aislamiento requerido.
 
@@ -478,7 +477,6 @@ Esta etapa se realiza antes de cerrar el diseño definitivo de todas las opcione
 - [ ] Revisión de actualizaciones de listas y dependencias.
 - [ ] Documentar qué datos se guardan y dónde.
 ## Etapa E — Funciones aprobadas por auditoría
-
 Solo después de validar la base:
 
 - [ ] Implementar traducción según la decisión técnica de la Etapa A.
@@ -697,8 +695,7 @@ Esta revisión documental identifica una ruta moderna y más concreta que la ref
 | Fuente moderna | `mozilla/translations`, v0.6.0, revisión fijada por Firefox | Mejor punto de partida que la extensión antigua |
 | Integración | Firefox depende de Gecko; Kalsit tendría que crear su puente WebKitGTK | Adaptable, no portable directamente |
 | DOM | Lógica de traducción por lotes, exclusiones, caché, mutaciones y restauración | Reutilizar patrones; reimplementar adaptador para WebKit |
-| Modelos | Direccionales, descargables por par y con pivote inglés | Viable; falta verificar pares y tamaños exactos |
-| Licencia | Código y modelos confirmados MPL-2.0 | Compatible si se cumplen avisos y obligaciones |
+| Modelos | Direccionales, descargables por par y con pivote inglés | Viable; falta verificar pares y tamaños exactos || Licencia | Código y modelos confirmados MPL-2.0 | Compatible si se cumplen avisos y obligaciones |
 | Rendimiento | WASM SIMD, worker y caché de motores | Prometedor; requiere medir RAM/CPU en Kalsit |
 | Compatibilidad | Firefox documenta requisito SSE4.1 para SIMD WASM | Requiere detección y posible fallback |
 | Distribución | Artefactos JS/WASM y modelos por separado | No incluir todos los modelos en el instalador |
@@ -713,3 +710,14 @@ Esta revisión documental identifica una ruta moderna y más concreta que la ref
 - [ ] Medir memoria, CPU y latencia, y comprobar fallback si WASM SIMD no está disponible.
 - [ ] Comparar calidad con ejemplos reproducibles español↔inglés antes de dar por aprobada la función.
 
+
+### Actualización complementaria — puente WebKitGTK 6.0
+
+- `WebKitUserScript` admite inyección al inicio o al final del documento, selección de marcos y listas de inclusión/exclusión de URI. La variante `new_for_world` permite ejecutar el adaptador en un mundo de scripts separado.
+- Los mundos aislados de WebKit tienen acceso al DOM, pero no comparten las variables ni funciones JavaScript creadas por la página. Esto es una frontera útil para no exponer la API interna de Kalsit al JavaScript del sitio.
+- `WebKitUserContentManager.register_script_message_handler(name, world_name)` ofrece un canal de mensajes del script hacia la aplicación. La API con respuesta está disponible desde WebKit 2.40. Hay que conectar las señales antes de registrar el handler para evitar carreras.
+- La documentación de WebKitGTK 6.0 confirma que `WebKitWebProcessExtension` existe, pero la referencia lo trata como extensión de proceso web. No se elige para el primer prototipo: añade una biblioteca nativa y despliegue adicional, y no es necesaria hasta demostrar una limitación de los scripts de usuario.
+- Las APIs de script de usuario y mundos aislados hacen plausible un adaptador DOM independiente del sitio; todavía no prueban que el worker WASM local pueda cargarse sin problemas en todos los orígenes. La CSP, los permisos de `Worker`, la carga de recursos locales y el soporte SIMD deben validarse con un prototipo real.
+- **Criterio de seguridad:** el canal de mensajes no debe aceptar comandos arbitrarios del sitio. El script aislado solo debe enviar solicitudes estructuradas y datos mínimos; Rust debe validar origen, esquema, tamaño, estado de pestaña y operación permitida. No pasar referencias a objetos privilegiados ni evaluar código recibido del sitio.
+
+Fuentes consultadas: documentación de WebKitGTK 6.0 para `UserScript`, `UserContentManager`, mundos aislados y `WebProcessExtension`. Esta ampliación sigue siendo una revisión documental; no se modificó el código fuente de Kalsit.
