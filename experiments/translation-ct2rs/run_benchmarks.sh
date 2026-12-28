@@ -25,6 +25,10 @@ if ! command -v python3 >/dev/null 2>&1; then
   echo "python3 is required to prepare the corpus and review sheets" >&2
   exit 1
 fi
+if [ ! -x /usr/bin/time ]; then
+  echo "/usr/bin/time is required for resource measurements (Debian package: time)" >&2
+  exit 1
+fi
 if [ ! -f "build_review_sheet.py" ]; then
   echo "Missing build_review_sheet.py" >&2
   exit 1
