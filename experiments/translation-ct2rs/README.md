@@ -8,13 +8,24 @@ modify the root `Cargo.toml`, browser UI, page adapter, or translation protocol.
 The Rust wrapper `ct2rs 0.12.0` builds and links CTranslate2 through CMake and
 C++ by default. Its default feature set enables Ruy and all tokenizer
 implementations. This experiment disables those defaults and explicitly selects
-SentencePiece and oneDNN for CPU inference. It does not enable MKL, CUDA, or
-network model downloading.
+SentencePiece, oneDNN, and the GNU OpenMP runtime for Linux CPU inference. It
+does not enable MKL, CUDA, or network model downloading.
 
-The `dnnl` feature uses `onednn-src`; on Linux the wrapper's build script
-selects the GNU OpenMP runtime unless another OpenMP runtime is configured.
-A C++17 compiler, CMake, and the normal native build tools are therefore
-required.
+The `dnnl` feature uses `onednn-src`. The transitive requirement in
+`ct2rs-sys 0.12.0` is a compatible-version range, so this POC pins
+`onednn-src = 0.1.24` directly to prevent a later 0.1.x release from silently
+changing the native build. Keep the generated `Cargo.lock` with this experiment
+when first built, and review it before updating any native dependency.
+
+The binding's build script otherwise infers GNU OpenMP automatically on Linux
+when oneDNN is enabled. This POC selects `openmp-runtime-comp` explicitly:
+CMake receives `OPENMP_RUNTIME=COMP` and the binary links `libgomp`.
+On Debian, the runtime package is normally `libgomp1`; verify the actual
+binary with `ldd` rather than assuming the dependency is satisfied.
+
+A C++17 compiler, CMake, and the normal native build tools are required. The
+binding builds CTranslate2 statically, but this does not make the complete
+executable independent of system runtime libraries.
 
 The native CTranslate2 source is pinned by the `ct2rs 0.12.0` repository's
 submodule to commit
@@ -22,8 +33,8 @@ submodule to commit
 `python/ctranslate2/version.py` reports **4.9.2**. The POC must use converter
 version **4.9.2** too; do not install the newest converter automatically.
 This avoids an unverified model-format mismatch between conversion and
-inference. The pinned CMake configuration explicitly disables MKL in the
-wrapper build and enables oneDNN through the selected Cargo feature.
+inference. The pinned CMake configuration explicitly disables MKL and enables
+oneDNN through the selected Cargo feature.
 
 The actual native build and clean-machine packaging still need to be verified
 locally.
@@ -78,12 +89,17 @@ attribution requirements, conversion command, converter version, and
 SHA-256 hashes. Confirm that each converted directory contains
 `model.bin`, `source.spm`, and `target.spm`.
 
-## Build and run
+## Build, inspect, and run
 
-From this directory, build once, then run both smoke fixtures:
+From this directory, build once, then inspect the executable's runtime
+dependencies before running the fixtures:
 
 ```bash
 cargo build --release
+
+# Inspect dynamic dependencies; investigate every "not found" entry.
+ldd target/release/kalsit-translation-ct2rs-poc
+readelf -d target/release/kalsit-translation-ct2rs-poc | grep NEEDED
 
 # English -> Spanish
 /usr/bin/time -v target/release/kalsit-translation-ct2rs-poc \
@@ -103,6 +119,12 @@ resource usage, including maximum resident set size. Run the already-built
 binary rather than `cargo run` when measuring, so compilation time is not
 included.
 
+After a successful local run, repeat it in a clean Debian 13 environment that
+has only the declared runtime packages (including `libgomp1`, if `ldd`
+shows `libgomp.so.1`) and no custom `LD_LIBRARY_PATH`. Record the exact
+package versions. Do not claim portable packaging from a successful build on
+the development machine alone.
+
 Each fixture contains ten short, original sentences covering conversation,
 browser/UI terminology, dates, numbers, punctuation, and accents. They are
 smoke inputs only, not the 100-sentence quality corpus described in
@@ -118,7 +140,7 @@ prepared.
 This scaffold is not a benchmark and has not been compiled or run. Evaluate both
 directions with the corpus and measurements in
 `docs/translation-engine-poc.md`: quality, model size, cold startup, warm
-latency, p50/p95, memory, CPU use, batch sizes, cancellation/repeated requests,
+latency, p50/p95, memory, CPU, batch sizes, cancellation/repeated requests,
 and packaging on a clean Debian 13 installation.
 
 Do not add this dependency to Kalsit's root manifest unless the proof of
