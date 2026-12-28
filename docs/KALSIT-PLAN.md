@@ -2217,3 +2217,22 @@ El adaptador DOM y la inferencia por lotes ya tienen contratos acotados, pero to
 Los commits `c09f8fc` y `5d4cef8` aclaran el límite de integración y añaden una prueba de orden de nodos. No cambian el estado funcional: la traducción de páginas sigue sin estar disponible.
 
 Esta secuencia evita construir UI que prometa una función sin motor, modelos autenticados y ciclo de vida operativo.
+
+
+### Coordinación de lotes y descarte de respuestas obsoletas (28-12-2026)
+
+Se añadió a `src/translation_page.rs` `PageTranslationCoordinator`, una máquina de estados pequeña por pestaña/documento para preparar la integración con el Worker compartido:
+
+- Cada documento nuevo recibe una generación distinta y un `PageSnapshot` validado.
+- Solo permite un lote pendiente por documento; valida el cursor y el token antes de reservarlo.
+- El llamador entrega un identificador de lote globalmente único, porque varias pestañas comparten el mismo Worker.
+- La respuesta solo se acepta si coincide el ID del lote, la cantidad de elementos y el orden exacto de IDs del lote reservado.
+- Un error puede liberar el lote sin avanzar el cursor para permitir un reintento controlado.
+- Navegación, recarga, cierre o caída del WebProcess deben llamar a `cancel_document()`; cualquier respuesta tardía queda sin lote al que asociarse y se rechaza.
+- La coordinación no ejecuta JavaScript ni envía mensajes por sí misma: mantiene separada la lógica de estado de la futura integración GTK/WebKit.
+
+Se añadieron pruebas unitarias para orden de respuesta, exclusión de un segundo lote simultáneo, reintento y cancelación por navegación.
+
+**Límite actual:** la máquina de estados todavía no está conectada a `TabRecord`, a los eventos `LoadEvent` ni al bombeo de eventos de `TranslationHost`. No se debe presentar como integración funcional.
+
+**Comprobación:** revisión estática del código y de las pruebas añadidas. No se compiló ni se ejecutaron pruebas; no se usó GitHub Actions.
