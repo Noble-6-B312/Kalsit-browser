@@ -1620,3 +1620,55 @@ Tareas:
 - [x] Descartar su integración directa como dependencia pequeña de Kalsit.
 - [ ] Consultar a Mozilla si existe una vía de integración recomendada para un navegador GTK/WebKitGTK independiente.
 - [ ] Confirmar con pruebas contra fixtures reales que cualquier opción elegida aplica fail-closed ante firmas inválidas.
+
+
+### Comparación estática del Worker de Bergamot con Firefox actual (28-12-2026)
+
+Se inspeccionó la implementación actual de Mozilla en el repositorio `mozilla-firefox/firefox`, archivo `toolkit/components/translations/content/translations-engine.worker.js`, y se comparó con `assets/translation/worker.js` de Kalsit.
+
+#### Compatibilidad confirmada por código
+
+- Firefox carga el runtime con `importScripts(".../bergamot-translator.js")` y usa el global `loadBergamot`. Kalsit carga el mismo tipo de runtime de forma diferida desde su Worker clásico y comprueba que `self.loadBergamot` exista.
+- Ambos inicializan el WASM con `INITIAL_MEMORY = 41,943,040` bytes (40 MiB), suministran `wasmBinary` y esperan un microtask en `onRuntimeInitialized` antes de resolver el módulo.
+- Ambos construyen los pesos en `AlignedMemory`, crean una lista `AlignedMemoryList`, instancian `TranslationModel` con el mismo orden de argumentos y crean `BlockingService({ cacheSize: 0 })`.
+- Kalsit libera explícitamente `VectorString`, `VectorResponseOptions` y el vector de respuestas en bloques `finally`, siguiendo el patrón de gestión de memoria de Firefox.
+- La configuración de Kalsit `int8shiftAlphaAll` coincide con los dos modelos españoles `base-memory` actuales, cuyos nombres terminan en `intgemm.alphas.bin`.
+
+Esto confirma compatibilidad estructural de las llamadas con la API pública observada; no confirma ejecución real en JavaScriptCore ni que los binarios de motor estén empaquetados correctamente.
+
+#### Diferencias que deben resolverse antes de ampliar idiomas
+
+1. **Precisión GEMM:** Firefox selecciona `int8shiftAll` o `int8shiftAlphaAll` según el sufijo real del archivo del modelo. Kalsit deja `int8shiftAlphaAll` fijo. Es correcto para los modelos es ↔ en actuales, pero no es una regla general para cualquier modelo. Antes de admitir más arquitecturas, derivar la precisión de metadatos validados del modelo y rechazar sufijos desconocidos.
+2. **Pivote inglés:** Firefox admite uno o dos modelos y llama a `translateViaPivoting()` cuando necesita pasar por inglés. El Worker de Kalsit construye y usa un solo modelo. Por tanto, la implementación actual solo cubre traducción directa; no debe anunciar pares indirectos ni cobertura general hasta implementar y probar el pivote.
+3. **Liberación de buffers JS:** Firefox transfiere los ArrayBuffers del WASM y de los archivos de modelo después de copiarlos a memoria WASM para facilitar que se liberen las copias JS. Kalsit aún no lo hace. Es una optimización relevante para el pico de RAM, pero no copiarla a ciegas: hay que verificar primero si la versión efectiva de JavaScriptCore/WebKitGTK soporta de forma segura `ArrayBuffer.prototype.transfer()` o una alternativa de transferencia compatible.
+4. **Limpieza de texto:** Firefox añade un ajuste específico de puntuación CJK además de conservar espacios y eliminar soft hyphens. Kalsit solo conserva espacios y elimina soft hyphens. No es un bloqueo para es ↔ en, pero se debe contemplar antes de declarar cobertura CJK.
+
+#### Integración WebKitGTK todavía sin validar
+
+- El runtime `bergamot-translator.js` y el binario `.wasm` no están presentes todavía en `assets/translation/`; la ruta de empaquetado debe producir artefactos fijados a una revisión y aplicar el parche GEMM de Mozilla.
+- No se ha ejecutado el Worker dentro de JavaScriptCore/WebKitGTK. La carga de un Worker clásico y los `fetch()` al esquema personalizado `kalsit-translation://` siguen pendientes de una prueba mínima en WebKitGTK.
+- El host usa un WebView dedicado que no está insertado en la jerarquía GTK. No se ha demostrado todavía que su ciclo de vida y ejecución de scripts funcionen sin realizarlo/parentarlo; no asumir que el handshake `host-ready` basta.
+- La documentación de WebKit confirma que las marcas `secure`, `local` y `display-isolated` definen propiedades de seguridad del esquema, pero no prueban por sí solas la compatibilidad de Workers o Fetch con ese esquema personalizado.
+
+#### Decisión técnica
+
+No hace falta reescribir el Worker de Kalsit: la secuencia central de inicialización y construcción de Bergamot está alineada con Firefox. Los siguientes trabajos deben concentrarse en empaquetado reproducible de los artefactos, compatibilidad real del esquema/Worker en WebKitGTK, ciclo de vida del WebView oculto y gestión de memoria. No añadir UI hasta resolver estas incógnitas.
+
+Fuentes:
+- Worker actual de Firefox: https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/translations/content/translations-engine.worker.js
+- Gestión de ciclo de vida del motor Firefox: https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/translations/content/translations-engine.sys.mjs
+- WebKitGTK 6.0, seguridad de esquemas: https://webkitgtk.org/reference/webkitgtk/unstable/method.SecurityManager.register_uri_scheme_as_secure.html
+- WebKitGTK, carga de URI en WebView: https://webkitgtk.org/reference/webkit2gtk/stable/method.WebView.load_uri.html
+
+Tareas:
+- [x] Comparar la inicialización WASM de Kalsit con el Worker actual de Firefox.
+- [x] Confirmar por código la secuencia de 40 MiB y el microtask en `onRuntimeInitialized`.
+- [x] Comparar la construcción de `TranslationModel` y `BlockingService`.
+- [x] Identificar que la precisión GEMM fija de Kalsit solo es válida para los modelos actuales es ↔ en.
+- [x] Identificar que Kalsit todavía no implementa el pivote inglés de Firefox.
+- [x] Identificar la liberación de ArrayBuffers como una optimización pendiente y dependiente de compatibilidad JSCore.
+- [ ] Crear/obtener artefactos Bergamot reproducibles desde la revisión fijada y aplicar el parche GEMM requerido.
+- [ ] Probar Worker clásico, `importScripts`, Fetch y CSP bajo el esquema `kalsit-translation://` en WebKitGTK 2.54.
+- [ ] Verificar y corregir el ciclo de vida del WebView host no parentado/realizado.
+- [ ] Comprobar soporte de transferencia de ArrayBuffer en la versión efectiva de JavaScriptCore.
+- [ ] Implementar precisión GEMM explícita y pivote inglés antes de ampliar el catálogo de idiomas.
