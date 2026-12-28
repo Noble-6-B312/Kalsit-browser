@@ -27,6 +27,7 @@ const MAX_CHAIN_BYTES: usize = 64 * 1024;
 const MAX_CHAIN_CERTIFICATES: usize = 8;
 const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 const RAW_P384_SIGNATURE_BYTES: usize = 96;
+const CONTENT_SIGNATURE_PREFIX: &[u8] = b"Content-Signature:\\0";
 
 /// Verify one Gecko Remote Settings content signature.
 ///
@@ -40,7 +41,7 @@ pub fn verify_remote_settings_signature(
     mode: &str,
     signature_base64: &str,
     certificate_chain_pem: &[u8],
-    message: &[u8],
+    canonical_json: &[u8],
 ) -> Result<(), String> {
     if mode != "p384ecdsa" {
         return Err("Algoritmo de firma Remote Settings no admitido".into());
@@ -51,9 +52,14 @@ pub fn verify_remote_settings_signature(
     if certificate_chain_pem.is_empty() || certificate_chain_pem.len() > MAX_CHAIN_BYTES {
         return Err("Cadena de certificados vacía o demasiado grande".into());
     }
-    if message.is_empty() || message.len() > MAX_MESSAGE_BYTES {
-        return Err("Mensaje canónico vacío o demasiado grande".into());
+    if canonical_json.is_empty()
+        || canonical_json.len() > MAX_MESSAGE_BYTES - CONTENT_SIGNATURE_PREFIX.len()
+    {
+        return Err("JSON canónico vacío o demasiado grande".into());
     }
+    let mut signed_message = Vec::with_capacity(CONTENT_SIGNATURE_PREFIX.len() + canonical_json.len());
+    signed_message.extend_from_slice(CONTENT_SIGNATURE_PREFIX);
+    signed_message.extend_from_slice(canonical_json);
 
     let root = pinned_root()?;
     let certificates = X509::stack_from_pem(certificate_chain_pem)
@@ -142,7 +148,7 @@ pub fn verify_remote_settings_signature(
     let mut verifier = Verifier::new(MessageDigest::sha384(), &public_key)
         .map_err(|e| format!("No se pudo inicializar ECDSA/SHA-384: {e}"))?;
     verifier
-        .update(message)
+        .update(&signed_message)
         .map_err(|e| format!("No se pudo procesar el mensaje firmado: {e}"))?;
     if !verifier
         .verify(&der_signature)
