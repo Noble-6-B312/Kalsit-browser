@@ -1999,12 +1999,9 @@ fn main() -> gtk::glib::ExitCode {
             }
         };
         if let Err(error) = rhovian_browser::translation_assets::register(&web_context) {
-            show_alert(
-                None,
-                "No se pudo preparar el traductor",
-                &error,
-            );
-            return;
+            // Translation is optional: a missing cache or unsupported scheme must not
+            // prevent the browser itself from starting.
+            eprintln!("El traductor quedará deshabilitado en esta sesión: {error}");
         }
         let permission_manager = match profile::permission_store_path()
             .and_then(PermissionManager::open)
