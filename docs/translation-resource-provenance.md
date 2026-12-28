@@ -103,3 +103,12 @@ Before enabling the resource pipeline, finish and validate these interfaces:
 6. A bounded Zstandard decompression interface must return both compressed and decompressed verification results and cannot expand beyond the configured per-file limit.
 
 No model catalogue is trusted merely because it was fetched over HTTPS. No resource should reach the Worker until collection authenticity, attachment integrity, compatibility, and atomic installation have all succeeded.
+
+
+## Canonical serializer candidate in Kalsit
+
+The first isolated implementation is in `src/translation_remote_settings.rs` and is exported from `src/lib.rs`. It builds the Gecko payload with the combined `bucket/collection` identity, string-valued `last_modified`, active records sorted by `id`, and compact JSON bytes. It removes tombstones and rejects duplicate live IDs instead of guessing which duplicate is authoritative. Its input contract is therefore a complete, already-merged collection snapshot, not an incremental changeset.
+
+The implementation relies on serde_json's default lexicographically ordered object map; do not enable its `preserve_order` feature. The module has focused tests for payload shape, record ordering, tombstones, duplicate IDs, and collection identity. These tests have not been run, and the module has not been compiled.
+
+This is a first implementation candidate, not yet proof of byte-for-byte Gecko compatibility. Before wiring it to the verifier or any network catalogue, compare its output against Mozilla's current `RemoteSettingsWorker.canonicalStringify` behavior and upstream fixtures, especially nested object key ordering, duplicate/superseded record handling, and JavaScript-versus-Rust number serialization. Until that comparison and a positive production signature fixture pass, no catalogue is trusted and no translation model download is enabled.
