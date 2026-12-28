@@ -140,10 +140,15 @@ impl TranslationHost {
         overlay.add_overlay(&self.view);
     }
 
-    /// Start loading only after the overlay is attached to a presented window.
+    /// Start loading only after the overlay is attached and its widget is mapped.
     pub fn start(&self) {
-        if self.attached.get() && !self.started.replace(true) {
+        if !self.attached.get() || self.started.replace(true) {
+            return;
+        }
+        if self.view.is_mapped() {
             self.view.load_uri(HOST_URI);
+        } else {
+            self.view.connect_map(|view| view.load_uri(HOST_URI));
         }
     }
 
