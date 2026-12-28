@@ -879,3 +879,33 @@ Tareas revisadas:
 - [ ] Medir pico de RAM durante descarga, descompresión, transferencia al Worker y copia a la memoria WASM.
 
 **Estado corregido:** el candidato sigue siendo Bergamot v0.6.0 como código fuente, pero el contrato de distribución actual de Firefox es WASM major 4 + modelos major 3, mediante Remote Settings v2 y adjuntos zstd. No fijar un artefacto binario ni implementar el descargador hasta obtener los registros v2 y verificar el JS glue que corresponde al WASM major 4.
+
+### Auditoría adicional — selección de registros, compatibilidad y licencia
+
+La revisión directa del código actual de Firefox permitió precisar cómo selecciona los registros y qué implica para Kalsit:
+
+- El cambio a WASM major 4 no es un rediseño del motor: el historial de versiones de `TranslationsParent.sys.mjs` describe el cambio 4.x como el nuevo formato de distribución comprimido con zstd, que se descomprime al cargar el motor. El código también explica que las generaciones de modelos se versionan por separado porque un mismo WASM puede admitir varios formatos de modelo.
+- Firefox fija actualmente el rango de modelos aceptado en major 3–3 y el motor en major 4. No conviene interpretar esos números como una pareja de versiones que deban coincidir: son contratos distintos.
+- Para el WASM, Firefox filtra por `name = "bergamot-translator"` y por el major compatible, y elige la versión compatible más alta. El registro contiene `release`, `revision`, `license`, `version` y metadatos del adjunto.
+- Para modelos, Firefox elige la versión compatible más alta por archivo y por pareja de idiomas/variante. Después agrupa los archivos de cada pareja y conserva únicamente los que comparten exactamente la versión del archivo `fileType = "model"`. Esto evita mezclar, por ejemplo, un vocabulario antiguo con un modelo nuevo tras cambiar el formato de vocabularios.
+- Los modelos pueden necesitar `model`, `lex` y un vocabulario compartido `vocab` o vocabularios separados `srcvocab`/`trgvocab`. `lex` es una shortlist léxica que Firefox puede excluir según su preferencia de configuración; Kalsit debe tratarla como parte del conjunto de archivos requerido por el registro/configuración elegido, no asumir que siempre existe ni que siempre se omite.
+- Firefox verifica cobertura mediante inglés como idioma pivote para los pares indirectos. Si Kalsit comienza solo con español↔inglés, no necesita pivotar; si más adelante ofrece otros idiomas, deberá tener las dos direcciones necesarias a través del pivote y no anunciar una combinación sin cobertura real.
+- La licencia de los pesos de modelos generation 3.x quedó aclarada por un colaborador de Mozilla en la issue [mozilla/translations #1434](https://github.com/mozilla/translations/issues/1434): los pesos tienen MPL-2.0, igual que el código/artefactos indicados allí. La issue fue cerrada como completada tras una actualización documental. Por tanto, la redistribución con Kalsit es viable bajo MPL-2.0, conservando los avisos y cumpliendo sus condiciones; no confundir esto con permiso para eliminar atribución.
+- Los endpoints públicos de las colecciones v2 no devolvieron el JSON de registros durante esta revisión. No se inventan IDs, URLs de adjuntos, hashes ni tamaños comprimidos. Siguen pendientes los registros activos exactos para español↔inglés y el WASM 4.x; hasta obtenerlos, el plan no fija binarios concretos.
+
+**Implicaciones para el gestor de modelos de Kalsit:**
+
+1. Mantener un manifiesto local versionado que relacione motor, JS glue, modelos y archivos auxiliares; validar que el glue corresponde a la misma generación/revisión del WASM.
+2. Seleccionar registros por major compatible y versión semántica, pero agrupar los archivos de cada pareja/variante y validar la versión común del conjunto antes de instalarlo.
+3. Verificar SHA-256 y tamaño tanto del adjunto comprimido como del archivo descomprimido, además de imponer un límite de expansión y escribir mediante archivo temporal + reemplazo atómico.
+4. Registrar origen, revisión, licencia y versión de cada artefacto. No descargar modelos de una pareja que Kalsit no vaya a ofrecer todavía.
+5. Mantener inglés como pivote solo cuando se amplíe el catálogo más allá de español↔inglés; no descargar pares adicionales anticipadamente.
+
+Tareas revisadas:
+- [x] Confirmar en Firefox el algoritmo de selección de versión compatible para WASM y modelos.
+- [x] Confirmar que los archivos de un mismo conjunto de modelo deben compartir la versión del archivo `model`.
+- [x] Confirmar los componentes posibles del conjunto de archivos: modelo, shortlist léxica y vocabulario compartido o dividido.
+- [x] Confirmar la compatibilidad versionada WASM 4.x ↔ modelos 3.x y que sus números no deben coincidir.
+- [x] Obtener aclaración del titular del proyecto sobre MPL-2.0 para los pesos de modelos generation 3.x.
+- [ ] Obtener los registros v2 activos exactos y sus adjuntos para es↔en y WASM 4.x.
+- [ ] Obtener y fijar el JS glue de la misma generación/revisión del WASM seleccionado.
