@@ -72,7 +72,7 @@ python -m pip install "ctranslate2==4.9.2" "transformers[torch]==4.57.6" \
 python -m pip freeze > conversion-requirements.lock.txt
 ```
 
-The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It also requests Transformers loading diagnostics and refuses to save if keys are missing, unexpected, mismatched, or reported as errors. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax and TensorFlow are conversion-time dependencies only; they are not part of Kalsit's runtime.
+The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper checks the source checkpoint against the published SHA-256 before loading it. It does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It also requests Transformers loading diagnostics and refuses to save if keys are missing, unexpected, mismatched, or reported as errors. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax and TensorFlow are conversion-time dependencies only; they are not part of Kalsit's runtime.
 
 Fetch the exact immutable snapshots, including their tokenizer files:
 
@@ -96,13 +96,15 @@ python3 convert_checkpoint.py \
   upstream/opus-mt-en-es staging/opus-mt-en-es-safe \
   --model-id Helsinki-NLP/opus-mt-en-es \
   --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
-  --source-format flax
+  --source-format flax \
+  --expected-source-sha256 14b5e0865da9b6764e18b637e7c7e34b04be927dc41a1ba97bff23962c2f5857
 
 python3 convert_checkpoint.py \
   upstream/opus-mt-es-en staging/opus-mt-es-en-safe \
   --model-id Helsinki-NLP/opus-mt-es-en \
   --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69 \
-  --source-format tensorflow
+  --source-format tensorflow \
+  --expected-source-sha256 9a1bab8c96a2d60c3c88c82b98e61af23e6fbb74d5a0aa3927bcf110132b86ba
 ```
 
 Inspect each `conversion-provenance.json` and confirm that the output contains
