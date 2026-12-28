@@ -2325,4 +2325,5 @@ Commit de esta revisión: `8d1ee93b0470ef9a7a83dd57418229b0a22fdfb6`.
 - Los comandos del helper usan el intérprete correspondiente; CTranslate2 se ejecuta desde su propio entorno. Los snapshots se descargan antes de invocar el helper.
 - Se evita declarar un lock reproducible antes de una instalación real. Tras una instalación y conversión correctas, se generan tres registros `pip freeze` separados; todavía no existen locks validados ni se fijan versiones transitivas por conjetura.
 - Se añadieron exclusiones de Git para los entornos virtuales locales y los archivos de lock generados localmente.
+- `docs/translation-engine-poc.md` también registra la separación de toolchains como requisito de Gate 1.
 - Estado: cambios documentales y de higiene del repositorio únicamente. No se instalaron paquetes, no se ejecutó la conversión, no se compiló CTranslate2 ni se ejecutaron benchmarks.
