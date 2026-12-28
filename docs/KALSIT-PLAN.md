@@ -1072,3 +1072,37 @@ Tareas:
 - [ ] Recuperar los records actuales v2 y confirmar qué filtros y esquema contienen hoy.
 - [ ] Implementar pruebas JEXL con los cuatro ejemplos observados y con expresiones desconocidas/no soportadas.
 - [ ] Definir un contexto propio de Kalsit sin fingir que su canal es Firefox Release.
+
+
+### Reconciliación crítica — versión real de Firefox Translations y Remote Settings
+
+Una nueva lectura directa del código actual de `mozilla/gecko-dev` en la rama `master` obliga a corregir varias conclusiones anteriores. **No debemos diseñar el cliente de Kalsit suponiendo que Firefox ya consume las colecciones Remote Settings v2 para Bergamot.** En el código consultado, Firefox sigue usando las colecciones v1 tradicionales:
+
+- `TranslationsParent.sys.mjs` crea clientes para `translations-models` y `translations-wasm` (no `translations-models-v2` / `translations-wasm-v2`). La selección de modelos usa los campos `fromLang`, `toLang`, `fileType`, `variant` y `version`.
+- El motor WASM de Firefox declara `BERGAMOT_MAJOR_VERSION = 3`; los modelos admitidos están entre major 1 y 2. La explicación del propio código indica que WASM 3.x incorpora ahorro de memoria, mientras que WASM 2.x introdujo cambios de segmentación necesarios para CJK.
+- El `upload-bergamot.py` actual fija `REMOTE_SETTINGS_VERSION = "3.0"`, publica en la colección v1 `translations-wasm` y marca el artefacto con `application/wasm`. En el script consultado el archivo cargado es `bergamot-translator.wasm`, no un adjunto `.wasm.zst`.
+- El filtro que publica ese script es `env.channel == 'nightly' || env.channel == 'default'`; corresponde a Nightly/local, no a Release estable.
+- El `moz.yaml` actual fija la revisión de `mozilla/translations` en `1de4a085d3a7afb625c51a60aabb5ad298e4059f` (release declarada `v0.6.0`, licencia MPL-2.0). Es distinta de la revisión registrada en una auditoría anterior; cualquier artefacto JS/WASM debe asociarse a la revisión exacta que lo generó.
+- El worker de Firefox inicializa WASM con `INITIAL_MEMORY = 234291200` bytes (~223.3 MiB) antes de cargar los pesos. Es una reserva base suficientemente grande como para que Kalsit mida memoria pico y número de motores concurrentes antes de decidir su política de caché.
+- El worker admite `lex` opcional cuando la preferencia de lexical shortlisting está desactivada; exige vocabulario compartido (`vocab`) o el par (`srcvocab`, `trgvocab`). El tipo TypeScript del binding en `mozilla/translations` presenta un contrato más estricto para `lex`, por lo que no se debe usar ese archivo aislado como especificación completa del flujo Firefox: el cargador/worker y el constructor WASM deben revisarse juntos.
+
+Fuentes primarias consultadas (rama y archivos concretos):
+- `mozilla/gecko-dev/master/toolkit/components/translations/actors/TranslationsParent.sys.mjs` (blob `5a2be62a779f8ef26067cd3045a36f9339f48e50`).
+- `mozilla/gecko-dev/master/toolkit/components/translations/translations.d.ts` (blob `52549bb15632b2fca73f59023cdd51249ecd81de`).
+- `mozilla/gecko-dev/master/toolkit/components/translations/content/translations-engine.worker.js` (blob `327ccc4b245067c1ffa23fe5bafe00c9970ef6a8`).
+- `mozilla/gecko-dev/master/toolkit/components/translations/bergamot-translator/upload-bergamot.py` (blob `a22b77b3181968ae2683770402bbbcf58eea73e7`).
+- `mozilla/gecko-dev/master/toolkit/components/translations/bergamot-translator/moz.yaml` (blob `deecb24727befc876d2b2a1b8c1f52fa23eb088c`).
+- `mozilla/translations/main/inference/wasm/bindings/bergamot-translator.d.ts` (blob `5f1a0f71ed28899acf646f52e7d42bc22d54d947`).
+
+**Corrección de alcance:** Remote Settings v2 sigue siendo una API real y su contrato de firmas/changesets puede ser útil si Kalsit decide consumirla directamente; sin embargo, las colecciones v2 y los campos `sourceLanguage`/`targetLanguage`/`architecture` investigados anteriormente no quedan demostrados como el feed que consume Firefox en el código actual consultado. Tampoco queda demostrado que el WASM de producción usado por Firefox en esta revisión se distribuya comprimido con Zstandard. Esas observaciones deben quedar como investigación separada de v2, no como hechos del flujo Firefox actual.
+
+**Decisión provisional para Kalsit:** no implementar todavía un cliente v2 ni fijar versiones/formatos basándose en las conclusiones anteriores. Primero identificar qué feed de producción se quiere consumir (el feed público que realmente usa Firefox o un catálogo v2 independiente), obtener sus registros reales y comprobar el binario asociado. Mantener la política de verificación criptográfica estricta y descarga selectiva; no copiar las debilidades del cliente de referencia.
+
+Tareas:
+- [x] Reconciliar las versiones de WASM/modelos que declara Firefox en el código actual.
+- [x] Confirmar los nombres de las colecciones y el esquema de registros usados por Firefox en la rama consultada.
+- [x] Confirmar el formato/MIME de publicación del WASM y el filtro de canal del script actual.
+- [x] Identificar la reserva inicial de memoria WASM configurada por Firefox.
+- [ ] Determinar si los registros v2 de traducción son un feed alternativo activo o una transición futura, y documentar su relación exacta con el feed v1.
+- [ ] Obtener registros actuales del feed elegido para es↔en, incluidos IDs, versiones, adjuntos, tamaños y hashes.
+- [ ] Medir memoria pico real de WASM + modelos y decidir límite de motores/modelos simultáneos.
