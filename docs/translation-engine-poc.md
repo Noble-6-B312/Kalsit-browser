@@ -1,0 +1,73 @@
+# Translation inference proof of concept
+
+Status: test plan. No inference engine, model, binding, or runtime dependency has been added.
+
+## Decision being tested
+
+Evaluate CTranslate2 through the Rust binding `ct2rs` as one possible local inference backend. This is not a commitment to use it permanently. The proof of concept must be removable without changing the page adapter or the browser UI.
+
+## Initial target
+
+- Desktop: Debian 13, x86-64.
+- CPU baseline: SSE4.1; do not assume newer instruction sets without checking the actual runtime CPU flags.
+- Candidate backend: oneDNN on x86-64, explicitly selected rather than accepting a wrapper's broad default feature set.
+- Initial language pairs: English to Spanish and Spanish to English.
+- Candidate model family: Helsinki-NLP OPUS-MT Marian models, subject to verifying each exact model revision, model card, tokenizer, and redistribution terms.
+- Execution: local CPU inference only; no network provider and no LLM in this experiment.
+
+## Gate 1 — Build and packaging viability
+
+Before adding a dependency to the browser:
+
+1. Pin the exact `ct2rs` version and inspect its Rust API and native dependency graph.
+2. Build a separate throwaway proof-of-concept program with CMake and a C++ compiler available.
+3. Explicitly enable only the intended x86 backend; confirm that MKL is not pulled in accidentally.
+4. Record the CTranslate2 version, oneDNN version, compiler, Rust toolchain, enabled features, and resulting dynamic/shared-library requirements.
+5. Verify that the program can be packaged and launched on a clean Debian 13 installation without developer-only environment variables.
+6. Check model conversion tooling and tokenizer compatibility before choosing the final artifact list.
+
+Failure at this gate means do not add the binding to Kalsit's Cargo dependencies.
+
+## Gate 2 — Functional translation
+
+Use both directions, English↔Spanish. Prepare 100 short and medium-length sentences with legally reusable source text and reviewed reference translations:
+
+- 20 everyday conversational sentences.
+- 20 browser/UI and computing terms.
+- 20 technical instructions.
+- 20 informational or descriptive sentences.
+- 20 punctuation, numbers, dates, names, and mixed-format edge cases.
+
+The set must include accents, inverted punctuation, apostrophes, quotes, line breaks, and terms that should remain unchanged. Record the corpus source and license. Avoid sending private browsing content to any evaluation service.
+
+Evaluate meaning, omissions, additions, terminology, fluency, and preservation of numbers/names. Automated scores may supplement, but not replace, human review. A single average score must not hide failures in one category or direction.
+
+## Gate 3 — Performance and resource measurements
+
+Record separately for each direction:
+
+- Converted model and tokenizer disk size.
+- Cold process startup and first-translation latency.
+- Warm single-sentence latency.
+- Batch latency for 1, 8, and 32 sentences.
+- p50 and p95 latency across repeated runs.
+- Peak resident memory after loading and during translation.
+- CPU utilization and sustained throughput.
+- Behavior under repeated requests and cancellation.
+
+Run on battery and AC if practical, with the same power profile and no competing heavy workload. Report raw measurements and environment details; do not claim universal superiority from one laptop.
+
+## Gate 4 — Integration boundary
+
+Only after the previous gates pass, design the smallest engine adapter needed by Kalsit. Keep these concerns separate:
+
+- Rust request/response validation in `translation.rs`.
+- Page extraction and restoration in `translation_page.rs` plus `page-adapter.js`.
+- Engine-specific model loading and tokenization behind the chosen backend.
+- Signed catalog and verified installation, independent of engine filenames.
+
+Do not introduce a generic asynchronous worker supervisor, multi-process architecture, or catalog downloader solely in anticipation of future engines. The first implementation should solve the measured single-engine use case cleanly.
+
+## Exit criteria
+
+Proceed to integration only when the exact binding and native packaging build reproducibly, both language directions work, model licensing is documented, tokenizer/model compatibility is confirmed, and the measured RAM/latency/quality trade-off is acceptable. Otherwise compare another small NMT backend rather than weakening the criteria.
