@@ -32,7 +32,7 @@ Prioridades generales:
 1. Estabilidad y comportamiento correcto.
 2. Seguridad y privacidad.
 3. Navegación y funciones esenciales completas.
-4. Rendimiento y consumo razonable de recursos.
+4. Rendimiento competitivo y eficiencia de recursos: aspirar a superar a navegadores consolidados en cargas comparables, con resultados medibles.
 5. Interfaz clara, consistente y accesible.
 6. Funciones avanzadas, solo después de revisar su viabilidad y mantenimiento.
 
@@ -721,3 +721,55 @@ Esta revisión documental identifica una ruta moderna y más concreta que la ref
 - **Criterio de seguridad:** el canal de mensajes no debe aceptar comandos arbitrarios del sitio. El script aislado solo debe enviar solicitudes estructuradas y datos mínimos; Rust debe validar origen, esquema, tamaño, estado de pestaña y operación permitida. No pasar referencias a objetos privilegiados ni evaluar código recibido del sitio.
 
 Fuentes consultadas: documentación de WebKitGTK 6.0 para `UserScript`, `UserContentManager`, mundos aislados y `WebProcessExtension`. Esta ampliación sigue siendo una revisión documental; no se modificó el código fuente de Kalsit.
+
+
+# 14. Rendimiento y eficiencia — objetivo competitivo
+
+El rendimiento no es una optimización secundaria: es uno de los objetivos centrales de Kalsit. Queremos que sea un navegador realmente ligero y rápido, y aspiramos a que supere a navegadores populares y consolidados en escenarios comparables. No basta con que consuma menos RAM en una pestaña vacía ni con ganar microbenchmarks artificiales.
+
+**Meta:** conseguir una experiencia más ágil y eficiente que las alternativas de referencia en las cargas de trabajo que Kalsit pueda controlar, sin sacrificar estabilidad, seguridad, privacidad, compatibilidad web ni funciones esenciales. No prometer superioridad universal: el resultado debe demostrarse por escenario y por versión.
+
+## Métricas que se deben medir
+
+- [ ] **Memoria:** RSS y, cuando sea posible, PSS del proceso principal, procesos WebKit y consumo total del navegador; memoria en reposo, por pestaña, con varias pestañas y después de cerrar/restaurar páginas.
+- [ ] **CPU:** uso medio y picos durante reposo, carga, desplazamiento, reproducción multimedia y tareas en segundo plano.
+- [ ] **Arranque:** tiempo desde la ejecución hasta que la ventana está lista y hasta que una página útil termina de cargar; separar arranque frío y caliente.
+- [ ] **Navegación:** tiempo de respuesta, carga y renderizado; distinguir tiempo de red, procesamiento del motor y trabajo propio de Kalsit.
+- [ ] **Interacción:** latencia al abrir/cerrar pestañas, cambiar entre ellas, escribir en la barra, desplazarse y mostrar menús.
+- [ ] **Energía:** consumo o indicadores de energía disponibles en Linux, especialmente durante reproducción multimedia y uso prolongado en portátil.
+- [ ] **Estabilidad:** bloqueos, cierres inesperados, crecimiento de memoria a lo largo del tiempo y recuperación de pestañas.
+- [ ] **Coste de funciones:** medir por separado bloqueo de contenido, traducción, extensiones y otras funciones avanzadas; una función opcional no debe degradar toda la navegación cuando está inactiva.
+
+## Método de comparación
+
+- [ ] Establecer una línea base reproducible antes de optimizar.
+- [ ] Comparar Kalsit con Firefox, Chrome/Chromium, Brave y GNOME Web/Epiphany cuando estén disponibles en el mismo equipo.
+- [ ] Ejecutar las comparaciones en el mismo hardware, sistema, sesión gráfica, red, versión de páginas y condiciones; registrar versiones de navegador, motor y sistema.
+- [ ] Usar perfiles de prueba equivalentes y limpios, mismos sitios y tareas, caché fría/caliente documentada y extensiones equivalentes (desactivadas salvo que la prueba evalúe una función concreta).
+- [ ] Medir escenarios de una pestaña, varias pestañas, páginas pesadas, sitios dinámicos, multimedia, reposo con pestañas en segundo plano y sesiones largas.
+- [ ] Repetir cada prueba varias veces, informar mediana y dispersión, y separar resultados medidos de estimaciones.
+- [ ] Mantener un registro de regresiones y repetir las pruebas relevantes después de cambios en navegación, UI, WebKitGTK o funciones de fondo.
+- [ ] Publicar las condiciones y comandos de medición para que el usuario pueda reproducirlos localmente; no depender de GitHub Actions.
+
+## Principios de optimización
+
+1. **Medir antes de tocar:** localizar el cuello de botella en Kalsit, WebKitGTK, la página, la red o el sistema operativo antes de cambiar código.
+2. **No duplicar trabajo del motor:** preferir capacidades nativas de WebKitGTK y evitar procesar de nuevo contenido, caché o recursos que el motor ya administra.
+3. **Coste bajo en reposo:** timers, observadores, sondeos, animaciones y tareas periódicas deben detenerse o reducirse cuando no sean necesarios.
+4. **Pestañas en segundo plano:** estudiar suspensión, limitación de tareas y restauración segura; no romper audio, descargas, llamadas, formularios ni otras actividades legítimas.
+5. **Memoria con límites claros:** evitar retener referencias, buffers, modelos y datos de páginas innecesariamente; liberar recursos al cerrar pestañas, ventanas o perfiles.
+6. **Concurrencia controlada:** no bloquear el hilo de UI con tareas pesadas; usar workers o procesos auxiliares solo cuando su aislamiento y beneficio superen el coste de memoria y comunicación.
+7. **Dependencias justificadas:** evaluar el coste de arranque, memoria, CPU y tamaño de distribución de cada biblioteca o servicio adicional.
+8. **Funciones opcionales:** carga diferida cuando sea seguro y útil; no descargar ni inicializar motores/modelos (por ejemplo, traducción) hasta que se necesiten.
+9. **Compilación y distribución:** evaluar perfiles de compilación, LTO, optimización de tamaño y opciones del sistema sin asumir que una build más agresiva siempre mejora la experiencia o estabilidad.
+10. **No optimizar a costa de seguridad:** no desactivar aislamiento, sandbox, comprobaciones, protección de memoria ni privacidad para conseguir cifras artificiales.
+
+## Criterios para considerar una mejora válida
+
+- [ ] Cada optimización debe incluir problema observado, hipótesis, cambio, medición antes/después y posibles efectos secundarios.
+- [ ] Una mejora de RAM no se acepta si provoca más CPU, latencia, consumo energético, fallos o pérdida de compatibilidad sin una compensación explícita y justificada.
+- [ ] No declarar que Kalsit es «más rápido que Chrome» o «consume menos que Firefox» sin datos comparables, repetibles y con el escenario especificado.
+- [ ] Mantener objetivos por escenario (por ejemplo, reposo, navegación con varias pestañas y multimedia), no una única cifra publicitaria.
+- [ ] Priorizar mejoras que beneficien el uso real y no solo pruebas sintéticas.
+
+**Estado actual:** objetivo incorporado al plan; todavía no existe una línea base ni evidencia comparativa suficiente para afirmar que Kalsit supera a otro navegador. La siguiente tarea es inventariar el consumo actual y definir un protocolo de medición reproducible en Debian 13.
