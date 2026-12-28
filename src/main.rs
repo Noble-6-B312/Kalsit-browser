@@ -288,8 +288,6 @@ pub(crate) struct TabRecord {
     web_view: webkit6::WebView,
     load_failure: Option<String>,
     process_failure: Option<String>,
-    translation: rhovian_browser::translation_page::PageTranslationCoordinator,
-    translation_adapter_ready: bool,
     _session: webkit6::NetworkSession,
 }
 
@@ -1500,56 +1498,6 @@ pub(crate) fn append_removable_start_shortcut(
     button.add_controller(gesture);
 }
 
-fn install_page_translation_adapter(
-    view: &webkit6::WebView,
-    tabs: Weak<RefCell<HashMap<u32, TabRecord>>>,
-    tab_id: u32,
-    generation: u64,
-) {
-    let Some(uri) = view.uri() else { return };
-    let uri = uri.to_string();
-    let Ok(parsed) = url::Url::parse(&uri) else { return };
-    // Never inject the page adapter into internal or non-web documents.
-    if !matches!(parsed.scheme(), "http" | "https") {
-        return;
-    }
-
-    let expected_uri = uri.clone();
-    let script = rhovian_browser::translation_page::adapter_install_script();
-    view.evaluate_javascript(
-        &script,
-        Some(rhovian_browser::translation_page::TRANSLATION_WORLD),
-        Some(uri.as_str()),
-        None::<&webkit6::gio::Cancellable>,
-        move |result| {
-            let Some(tabs) = tabs.upgrade() else { return };
-            let mut tabs = tabs.borrow_mut();
-            let Some(tab) = tabs.get_mut(&tab_id) else { return };
-            let current_uri = tab.web_view.uri().map(|current| current.to_string());
-            if tab.translation.generation() != generation
-                || current_uri.as_deref() != Some(expected_uri.as_str())
-                || tab.translation_adapter_ready
-            {
-                return;
-            }
-
-            match result {
-                Ok(value) if value.to_boolean() => {
-                    tab.translation_adapter_ready = true;
-                }
-                Ok(_) => {
-                    tab.translation_adapter_ready = false;
-                    eprintln!("El adaptador de traducción no expuso la API esperada.");
-                }
-                Err(error) => {
-                    tab.translation_adapter_ready = false;
-                    eprintln!("No se pudo preparar el adaptador de traducción de la página: {error}");
-                }
-            }
-        },
-    );
-}
-
 fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settings::BrowserSettings>>, session: &webkit6::NetworkSession,
               web_context: &webkit6::WebContext,
               permission_manager: &Rc<RefCell<PermissionManager>>, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
@@ -1697,8 +1645,6 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     tabs.borrow_mut().insert(id, TabRecord {
         page: page.clone(), tab_page: tab_page.clone(), stack: stack.clone(),
         web_view: web_view.clone(), load_failure: None, process_failure: None,
-        translation: rhovian_browser::translation_page::PageTranslationCoordinator::default(),
-        translation_adapter_ready: false,
         _session: session.clone(),
     });
     if defer_presentation {
@@ -1740,29 +1686,12 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
                     if event == LoadEvent::Started {
                         tab.load_failure = None;
                         tab.process_failure = None;
-                        // Invalidate the previous document before any late translation can be applied.
-                        tab.translation.cancel_document();
-                        tab.translation_adapter_ready = false;
                     }
                 }
             }
         }
         if event == LoadEvent::Started {
             if let Some(stack) = stack_for_load.upgrade() { stack.set_visible_child_name("web"); }
-        }
-        if event == LoadEvent::Finished {
-            if let Some(tabs) = weak_tabs.upgrade() {
-                let generation = tabs.borrow().get(&id)
-                    .map(|tab| tab.translation.generation());
-                if let Some(generation) = generation {
-                    install_page_translation_adapter(
-                        view,
-                        Rc::downgrade(&tabs),
-                        id,
-                        generation,
-                    );
-                }
-            }
         }
         if event == LoadEvent::Committed {
             if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
@@ -1788,8 +1717,6 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
                 // Do not echo the failing URI: query strings may contain
                 // one-time codes, session tokens, or other sensitive values.
                 tab.load_failure = Some("No se pudo cargar la página.".to_string());
-                tab.translation.cancel_document();
-                tab.translation_adapter_ready = false;
                 tab.tab_page.set_loading(false);
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_error, &controls_for_error);
