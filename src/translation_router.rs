@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use crate::translation::WorkerEvent;
 
-pub const MAX_ROUTED_TRANSLATION_BATCHES: usize = 16;
+pub const MAX_ROUTED_TRANSLATION_REQUESTS: usize = 16;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoutedWorkerEvent {
@@ -33,11 +33,11 @@ pub struct TranslationEventRouter {
 }
 
 impl TranslationEventRouter {
-    pub fn reserve(&mut self, tab_id: u32, generation: u64) -> Result<u64, &'static str> {
+    pub fn reserve_request(&mut self, tab_id: u32, generation: u64) -> Result<u64, &'static str> {
         if tab_id == 0 || generation == 0 {
             return Err("La pestaña o generación de traducción no es válida");
         }
-        if self.pending.len() >= MAX_ROUTED_TRANSLATION_BATCHES {
+        if self.pending.len() >= MAX_ROUTED_TRANSLATION_REQUESTS {
             return Err("Se alcanzó el límite global de lotes de traducción");
         }
         self.next_batch_id = self.next_batch_id.checked_add(1)
@@ -62,12 +62,14 @@ impl TranslationEventRouter {
     }
 
     pub fn route(&mut self, event: WorkerEvent) -> Option<DispatchEvent> {
-        let batch_id = match &event {
+        let request_id = match &event {
             WorkerEvent::TranslationBatchResponse { batch_id, .. }
             | WorkerEvent::TranslationBatchError { batch_id, .. } => *batch_id,
+            WorkerEvent::TranslationResponse { message_id, .. }
+            | WorkerEvent::TranslationError { message_id, .. } => *message_id,
             _ => return Some(DispatchEvent::Global(event)),
         };
-        let owner = self.pending.remove(&batch_id)?;
+        let owner = self.pending.remove(&request_id)?;
         Some(DispatchEvent::Tab(RoutedWorkerEvent {
             tab_id: owner.tab_id,
             generation: owner.generation,
@@ -84,7 +86,7 @@ mod tests {
     #[test]
     fn routes_shared_worker_batches_to_the_correct_tab_and_generation() {
         let mut router = TranslationEventRouter::default();
-        let first = router.reserve(4, 2).unwrap();
+        let first = router.reserve_request(4, 2).unwrap();
         let second = router.reserve(9, 7).unwrap();
         assert_ne!(first, second);
         let event = WorkerEvent::TranslationBatchResponse {
@@ -119,7 +121,7 @@ mod tests {
     #[test]
     fn enforces_global_pending_limit_and_rejects_unknown_batch_ids() {
         let mut router = TranslationEventRouter::default();
-        for _ in 0..MAX_ROUTED_TRANSLATION_BATCHES { router.reserve(1, 1).unwrap(); }
+        for _ in 0..MAX_ROUTED_TRANSLATION_REQUESTS { router.reserve(1, 1).unwrap(); }
         assert!(router.reserve(1, 1).is_err());
         assert_eq!(router.route(WorkerEvent::TranslationBatchError {
             batch_id: u64::MAX, error: WorkerError { message: "unknown".into() },
