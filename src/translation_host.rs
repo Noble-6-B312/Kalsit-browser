@@ -3,7 +3,10 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use webkit6::{WebContext, UserContentManager, WebView, prelude::*};
+use webkit6::{
+    NavigationPolicyDecision, PolicyDecisionType, WebContext, UserContentManager, WebView,
+    prelude::*,
+};
 
 use crate::translation::{WorkerCommand, WorkerEvent};
 
@@ -97,6 +100,31 @@ impl TranslationHost {
             .web_context(context)
             .user_content_manager(&manager)
             .build();
+
+        // This WebView is a privileged bridge, not a general browser surface.
+        // Only the packaged host document may be a navigation target.
+        view.connect_decide_policy(|_view, decision, decision_type| match decision_type {
+            PolicyDecisionType::NavigationAction => {
+                let allowed = decision
+                    .dynamic_cast_ref::<NavigationPolicyDecision>()
+                    .and_then(|navigation| navigation.navigation_action())
+                    .and_then(|action| action.request())
+                    .and_then(|request| request.uri())
+                    .is_some_and(|uri| is_authorized_host_navigation(uri.as_str()));
+
+                if allowed {
+                    decision.use_();
+                } else {
+                    decision.ignore();
+                }
+                true
+            }
+            PolicyDecisionType::NewWindowAction => {
+                decision.ignore();
+                true
+            }
+            _ => false,
+        });
 
         let state_for_load = Rc::clone(&state);
         view.connect_load_failed(move |_view, _event, failing_uri, error| {
@@ -200,5 +228,24 @@ impl Drop for TranslationHost {
         self.state.ready.set(false);
         self.manager.unregister_script_message_handler(CHANNEL, None);
         self.view.stop_loading();
+    }
+}
+
+
+fn is_authorized_host_navigation(uri: &str) -> bool {
+    uri == HOST_URI
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_exact_host_document_is_navigable() {
+        assert!(is_authorized_host_navigation(HOST_URI));
+        assert!(!is_authorized_host_navigation("https://example.com/"));
+        assert!(!is_authorized_host_navigation("kalsit-translation://assets/translation/worker.js"));
+        assert!(!is_authorized_host_navigation("kalsit-translation://assets/translation/host.html#external"));
+        assert!(!is_authorized_host_navigation("kalsit-translation://other/translation/host.html"));
     }
 }
