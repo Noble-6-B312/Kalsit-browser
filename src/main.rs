@@ -67,6 +67,188 @@ fn choose_alert(
 }
 
 
+
+/// Open an additional browser window sharing the current normal profile.
+fn open_secondary_window(
+    app: &gtk::Application,
+    settings: Rc<RefCell<settings::BrowserSettings>>,
+    session: &webkit6::NetworkSession,
+    web_context: &webkit6::WebContext,
+    permission_manager: Rc<RefCell<PermissionManager>>,
+    history: Rc<RefCell<VisitHistory>>,
+    history_list: &gtk::Box,
+) {
+    let tabs: Tabs = Rc::new(RefCell::new(HashMap::new()));
+    let active_id = Rc::new(Cell::new(0_u32));
+    let next_id = Rc::new(Cell::new(1_u32));
+
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let tab_view = adw::TabView::new();
+    tab_view.set_hexpand(true);
+    tab_view.set_vexpand(true);
+    let tab_bar = adw::TabBar::new();
+    tab_bar.set_view(Some(&tab_view));
+    root.append(&tab_bar);
+
+    let back = icon_button("go-previous-symbolic", "Atrás");
+    let forward = icon_button("go-next-symbolic", "Adelante");
+    let reload = icon_button("view-refresh-symbolic", "Recargar");
+    let stop = icon_button("process-stop-symbolic", "Detener");
+    let home = icon_button("go-home-symbolic", "Inicio");
+    let address = gtk::Entry::new();
+    address.set_hexpand(true);
+    address.set_placeholder_text(Some("Buscar o escribir una dirección"));
+    address.set_input_purpose(gtk::InputPurpose::Url);
+    let toolbar = ui::toolbar::build(&back, &forward, &reload, &home, &address);
+    root.append(&toolbar);
+
+    let status = gtk::Label::new(Some("Nueva ventana"));
+    status.set_xalign(0.0);
+    status.set_margin_start(8);
+    status.set_margin_end(8);
+    status.set_margin_top(3);
+    status.set_margin_bottom(3);
+    root.append(&tab_view);
+    root.append(&status);
+
+    let window = adw::ApplicationWindow::builder()
+        .application(app)
+        .title("Kalsit — Nueva ventana")
+        .default_width(1100)
+        .default_height(760)
+        .content(&root)
+        .build();
+
+    let controls = Controls::new(&address, &status, &back, &forward, &reload, &stop, &home);
+    let tabs_for_address = Rc::clone(&tabs);
+    let active_for_address = Rc::clone(&active_id);
+    let settings_for_address = Rc::clone(&settings);
+    let status_for_address = status.downgrade();
+    address.connect_activate(move |entry| {
+        let input = entry.text().to_string();
+        let provider = settings_for_address.borrow().search_provider.clone();
+        match navigation::resolve_input_with_provider(&input, &provider) {
+            Ok(target) => {
+                let url = match target {
+                    NavigationTarget::Url(url) | NavigationTarget::Search(url) => url,
+                };
+                if let Some(tab) = tabs_for_address.borrow().get(&active_for_address.get()) {
+                    tab.stack.set_visible_child_name("web");
+                    tab.web_view.load_uri(url.as_str());
+                }
+            }
+            Err(error) => {
+                if let Some(status) = status_for_address.upgrade() {
+                    status.set_text(&error.to_string());
+                }
+            }
+        }
+    });
+
+    let tabs_for_back = Rc::clone(&tabs);
+    let active_for_back = Rc::clone(&active_id);
+    back.connect_clicked(move |_| {
+        if let Some(view) = active_view(&tabs_for_back, &active_for_back) {
+            if view.can_go_back() { view.go_back(); }
+        }
+    });
+    let tabs_for_forward = Rc::clone(&tabs);
+    let active_for_forward = Rc::clone(&active_id);
+    forward.connect_clicked(move |_| {
+        if let Some(view) = active_view(&tabs_for_forward, &active_for_forward) {
+            if view.can_go_forward() { view.go_forward(); }
+        }
+    });
+    let tabs_for_reload = Rc::clone(&tabs);
+    let active_for_reload = Rc::clone(&active_id);
+    reload.connect_clicked(move |_| {
+        if let Some(view) = active_view(&tabs_for_reload, &active_for_reload) {
+            view.reload();
+        }
+    });
+    let tabs_for_stop = Rc::clone(&tabs);
+    let active_for_stop = Rc::clone(&active_id);
+    stop.connect_clicked(move |_| {
+        if let Some(view) = active_view(&tabs_for_stop, &active_for_stop) {
+            view.stop_loading();
+        }
+    });
+    let tabs_for_home = Rc::clone(&tabs);
+    let active_for_home = Rc::clone(&active_id);
+    let controls_for_home = controls.clone();
+    home.connect_clicked(move |_| {
+        if let Some(tab) = tabs_for_home.borrow().get(&active_for_home.get()) {
+            tab.web_view.stop_loading();
+            tab.stack.set_visible_child_name("start");
+            refresh_active(
+                active_for_home.get(),
+                &Rc::downgrade(&tabs_for_home),
+                &active_for_home,
+                &controls_for_home,
+            );
+        }
+    });
+
+    let tabs_for_selection = Rc::clone(&tabs);
+    let active_for_selection = Rc::clone(&active_id);
+    let controls_for_selection = controls.clone();
+    tab_view.connect_selected_page_notify(move |view| {
+        let Some(page) = view.selected_page() else { return };
+        let Ok(container) = page.child().downcast::<gtk::Box>() else { return };
+        let selected = tabs_for_selection.borrow().iter()
+            .find_map(|(id, tab)| (tab.page == container).then_some(*id));
+        if let Some(id) = selected {
+            active_for_selection.set(id);
+            refresh_active(
+                id,
+                &Rc::downgrade(&tabs_for_selection),
+                &active_for_selection,
+                &controls_for_selection,
+            );
+        }
+    });
+
+    let tabs_for_close = Rc::clone(&tabs);
+    let permissions_for_close = Rc::clone(&permission_manager);
+    let active_for_close = Rc::clone(&active_id);
+    let controls_for_close = controls.clone();
+    let window_for_close = window.clone();
+    tab_view.connect_close_page(move |view, tab_page| {
+        let page = tab_page.child().downcast::<gtk::Box>().ok();
+        view.close_page_finish(tab_page, true);
+        if let Some(page) = page {
+            let removed_id = tabs_for_close.borrow().iter()
+                .find_map(|(id, tab)| (tab.page == page).then_some(*id));
+            if let Some(id) = removed_id {
+                permissions_for_close.borrow_mut().clear_tab(u64::from(id));
+                if let Some(tab) = tabs_for_close.borrow().get(&id) {
+                    stop_media_capture(&tab.web_view);
+                }
+                tabs_for_close.borrow_mut().remove(&id);
+            }
+        }
+        if view.n_pages() == 0 {
+            window_for_close.close();
+        } else if let Some(page) = view.selected_page() {
+            if let Ok(container) = page.child().downcast::<gtk::Box>() {
+                let selected = tabs_for_close.borrow().iter()
+                    .find_map(|(id, tab)| (tab.page == container).then_some(*id));
+                if let Some(id) = selected {
+                    active_for_close.set(id);
+                    refresh_active(id, &Rc::downgrade(&tabs_for_close), &active_for_close, &controls_for_close);
+                }
+            }
+        }
+        gtk::glib::Propagation::Stop
+    });
+
+    append_tab(
+        &tab_view, &tabs, &settings, session, web_context, &permission_manager,
+        &active_id, &next_id, &controls, Some(&history), history_list, None, false,
+    );
+    window.present();
+}
+
 pub(crate) struct TabRecord {
     page: gtk::Box,
     tab_page: adw::TabPage,
@@ -2179,8 +2361,6 @@ fn main() -> gtk::glib::ExitCode {
         let menu_new_tab = make_menu_tile("tab-new-symbolic", "Nueva pestaña");
         let menu_new_window = make_menu_tile("window-new-symbolic", "Nueva ventana");
         let menu_incognito = make_menu_tile("security-high-symbolic", "Incógnito");
-        menu_new_window.set_sensitive(false);
-        menu_new_window.set_tooltip_text(Some("La gestión de ventanas independientes todavía no está implementada."));
         menu_incognito.set_tooltip_text(Some("Abrir una pestaña con almacenamiento temporal aislado."));
         menu_tiles.append(&menu_new_tab);
         menu_tiles.append(&menu_new_window);
@@ -2635,6 +2815,27 @@ fn main() -> gtk::glib::ExitCode {
                 Some(&history_for_menu), &history_list_for_menu, None, false,
             );
             menu_popover_for_new_tab.popdown();
+        });
+
+        let app_for_new_window = app.clone();
+        let settings_for_new_window = Rc::clone(&settings);
+        let session_for_new_window = session.clone();
+        let context_for_new_window = web_context.clone();
+        let permissions_for_new_window = Rc::clone(&permission_manager);
+        let history_for_new_window = Rc::clone(&history);
+        let history_list_for_new_window = history_list.clone();
+        let menu_for_new_window = main_menu.clone();
+        menu_new_window.connect_clicked(move |_| {
+            open_secondary_window(
+                &app_for_new_window,
+                Rc::clone(&settings_for_new_window),
+                &session_for_new_window,
+                &context_for_new_window,
+                Rc::clone(&permissions_for_new_window),
+                Rc::clone(&history_for_new_window),
+                &history_list_for_new_window,
+            );
+            menu_for_new_window.popdown();
         });
 
         let tab_view_for_private = tab_view.clone();
