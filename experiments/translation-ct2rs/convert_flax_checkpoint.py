@@ -39,6 +39,12 @@ def main() -> int:
     parser.add_argument("output_dir", type=Path, help="New output directory; must not already exist")
     parser.add_argument("--model-id", required=True, help="Upstream model ID for provenance")
     parser.add_argument("--revision", required=True, help="Full immutable upstream commit revision")
+    parser.add_argument(
+        "--source-format",
+        required=True,
+        choices=("flax", "tensorflow"),
+        help="Explicit source checkpoint format; never inferred from the available .bin file",
+    )
     args = parser.parse_args()
 
     snapshot = args.snapshot_dir.resolve()
@@ -49,7 +55,8 @@ def main() -> int:
     if output.exists():
         parser.error(f"output path already exists; refusing to overwrite: {output}")
 
-    required = ("config.json", "flax_model.msgpack", "source.spm", "target.spm", "vocab.json")
+    weight_file = "flax_model.msgpack" if args.source_format == "flax" else "tf_model.h5"
+    required = ("config.json", weight_file, "source.spm", "target.spm", "vocab.json")
     missing = [name for name in required if not (snapshot / name).is_file()]
     if missing:
         parser.error("snapshot is missing required files: " + ", ".join(missing))
@@ -75,13 +82,21 @@ def main() -> int:
     if config.get("model_type") != "marian":
         parser.error(f"expected model_type='marian', got {config.get('model_type')!r}")
 
-    print("Loading Flax checkpoint explicitly; pytorch_model.bin will not be selected.")
+    if args.source_format == "flax" and not package_version("flax"):
+        parser.error("Flax source selected but the 'flax' package is not installed")
+    if args.source_format == "tensorflow" and not package_version("tensorflow"):
+        parser.error("TensorFlow source selected but the 'tensorflow' package is not installed")
+
+    print(
+        f"Loading {args.source_format} checkpoint explicitly; "
+        "pytorch_model.bin will not be selected."
+    )
     print(f"Transformers: {transformers_version}; PyTorch: {torch.__version__}")
     try:
         model = MarianMTModel.from_pretrained(
             str(snapshot),
-            config=None,
-            from_flax=True,
+            from_flax=args.source_format == "flax",
+            from_tf=args.source_format == "tensorflow",
             local_files_only=True,
         )
     except Exception as exc:
@@ -122,7 +137,8 @@ def main() -> int:
         provenance = {
             "model_id": args.model_id,
             "revision": args.revision,
-            "source_weights": "flax_model.msgpack",
+            "source_weights": weight_file,
+            "source_format": args.source_format,
             "source_pytorch_bin_used": False,
             "output_format": "safetensors",
             "transformers_version": transformers_version,
@@ -130,6 +146,7 @@ def main() -> int:
             "safetensors_version": package_version("safetensors"),
             "flax_version": package_version("flax"),
             "jax_version": package_version("jax"),
+            "tensorflow_version": package_version("tensorflow"),
             "safetensors_files": [path.name for path in safe_files],
             "tensor_count": tensor_count,
             "tokenizer_files_copied": [
