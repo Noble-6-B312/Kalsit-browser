@@ -2353,3 +2353,16 @@ Commits de esta revisión: `49881d62acc735bc7c37b1ad2be8ecbb6a0ede67`, `df37397c
 **Estado:** revisión de fuentes y cambios estáticos. No se ejecutó el conversor, no se generaron modelos, no se compiló ni se probó la carga real.
 
 Commits: `a72ba82ec642b843dba78d8f52084eb2a515b98e`, `47e62c697724185e78361866474082061db700b2`, `13ccbfe1f0b3f58c2284c54ca35fa77c32538d23`, `6aa098f4e00ae1e1b7431a843165aede91d44acc`.
+
+
+## 28-12-2026 — Adaptador específico de tokenización Marian
+
+- La revisión directa de `ct2rs 0.12.0` confirmó que su tokenizador SentencePiece codifica con `source.spm` y añade `</s>`, pero su decoder genérico entrega las piezas generadas directamente a `decode_pieces` sin filtrar tokens de control.
+- Los ejemplos de inferencia Marian/CTranslate2 descartan `</s>`, `<pad>` y `<unk>` antes de reconstruir texto. No conviene asumir que el decoder genérico de la binding reproduce esa semántica.
+- La POC ahora implementa `MarianTokenizer`: usa tokenizador fuente y destino por separado, agrega EOS a la entrada y filtra EOS/PAD/UNK al decodificar. Se conecta mediante `Translator::with_tokenizer`; se eliminó la dependencia del auto-tokenizer para este camino.
+- Añadido test unitario puro para comprobar que los tokens de control se eliminan y las piezas de texto se conservan. Este test no sustituye la prueba real con los modelos SentencePiece.
+- Referencias revisadas: implementación fijada de [ct2rs 0.12.0](https://github.com/jkawamoto/ctranslate2-rs/tree/v0.12.0/ct2rs/src/tokenizers) y ejemplo de [inferencia Marian con CTranslate2](https://huggingface.co/Zoowr/opus-mt-tc-big-zle-en-ct2-int8).
+
+**Estado:** cambio estático y revisión de fuentes. No se compiló, no se ejecutó el test ni se cargaron modelos; compatibilidad real de SentencePiece y calidad de salida siguen pendientes de validación local.
+
+Commits: `39cbe4e721e27813cd27dbd1639b3924947b005b`, `0906628d3f4e1257a848da3fa4c91c861916492a`, `235fedea5e0f525e84b4199d9cf5417b6b02dd92`, `ae4818f3d96e6fed7a65fe41675ad969b913106d`.
