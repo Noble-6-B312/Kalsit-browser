@@ -115,11 +115,15 @@ readelf -d target/release/kalsit-translation-ct2rs-poc | grep NEEDED
 du -sh models/opus-mt-en-es-ct2 models/opus-mt-es-en-ct2
 ```
 
-The program prints model-load time, total batch-inference time, average time
-per sentence, and throughput to stderr. `/usr/bin/time -v` reports process
-resource usage, including maximum resident set size. Run the already-built
-binary rather than `cargo run` when measuring, so compilation time is not
-included.
+The program prints the initial batch time, then performs one unmeasured warm-up
+batch and five measured repeated batches by default. It reports model-load time,
+p50/p95 and average warm batch latency, average time per sentence, and
+throughput to stderr. Pass an optional positive iteration count after the input
+file to change the number of measured batches (maximum 1,000). The initial
+translations are printed once; benchmark repetitions do not duplicate stdout.
+`/usr/bin/time -v` reports process resource usage, including maximum resident
+set size. Run the already-built binary rather than `cargo run` when measuring,
+so compilation time is not included.
 
 After a successful local run, repeat it in a clean Debian 13 environment that
 has only the declared runtime packages (including `libgomp1`, if `ldd`
