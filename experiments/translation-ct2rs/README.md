@@ -192,13 +192,13 @@ It refuses to overwrite an existing staging directory.
 Then convert those safe local staging directories with CTranslate2 4.9.2:
 
 ```bash
-ct2-transformers-converter \
+.venv-ct2/bin/ct2-transformers-converter \
   --model staging/opus-mt-en-es-safe \
   --output_dir models/opus-mt-en-es-ct2 \
   --quantization int8 \
   --copy_files source.spm target.spm
 
-ct2-transformers-converter \
+.venv-ct2/bin/ct2-transformers-converter \
   --model staging/opus-mt-es-en-safe \
   --output_dir models/opus-mt-es-en-ct2 \
   --quantization int8 \
