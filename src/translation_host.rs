@@ -21,7 +21,7 @@ struct HostState {
     ready: Cell<bool>,
     error: RefCell<Option<String>>,
     events: RefCell<VecDeque<WorkerEvent>>,
-    event_handler: RefCell<Option<Box<dyn Fn(WorkerEvent)>>>,
+    event_handler: RefCell<Option<Rc<dyn Fn(WorkerEvent)>>>,
 }
 
 /// Owns the private WebView and its bounded native event queue.
@@ -73,10 +73,10 @@ impl TranslationHost {
                     let Some(payload) = message.get("payload") else { return };
                     match serde_json::from_value::<WorkerEvent>(payload.clone()) {
                         Ok(event) => {
-                            let handler = state_for_messages.event_handler.borrow();
-                            if let Some(handler) = handler.as_ref() {
-                                // WebKit delivers this signal on the GTK main context.
-                                // Dispatch directly so responses are not stranded in a queue.
+                            let handler = state_for_messages.event_handler.borrow().clone();
+                            if let Some(handler) = handler {
+                                // Clone the callback before invoking it: dispatch may send
+                                // another command or update host state reentrantly.
                                 handler(event);
                             } else {
                                 let mut events = state_for_messages.events.borrow_mut();
@@ -204,10 +204,10 @@ impl TranslationHost {
     /// Deliver future Worker events directly on the GTK main context.
     /// Events received before a handler is installed remain available through take_events().
     pub fn set_event_handler(&self, handler: impl Fn(WorkerEvent) + 'static) {
-        let mut state_handler = self.state.event_handler.borrow_mut();
-        *state_handler = Some(Box::new(handler));
+        *self.state.event_handler.borrow_mut() = Some(Rc::new(handler));
         let queued = self.take_events();
-        if let Some(callback) = state_handler.as_ref() {
+        let callback = self.state.event_handler.borrow().clone();
+        if let Some(callback) = callback {
             for event in queued {
                 callback(event);
             }
