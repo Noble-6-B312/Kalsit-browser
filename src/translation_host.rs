@@ -1,0 +1,134 @@
+//! Dedicated, non-tab WebView that bridges Rust commands to the isolated worker.
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::rc::Rc;
+
+use webkit6::{WebContext, UserContentManager, WebView, prelude::*};
+
+use crate::translation::{WorkerCommand, WorkerEvent};
+
+const CHANNEL: &str = "kalsitTranslation";
+const HOST_URI: &str = "kalsit-translation://assets/translation/host.html";
+
+#[derive(Debug, Default)]
+struct HostState {
+    ready: Cell<bool>,
+    error: RefCell<Option<String>>,
+    events: RefCell<VecDeque<WorkerEvent>>,
+}
+
+/// Owns the private WebView and its bounded native event queue.
+///
+/// The view is deliberately not inserted into the browser's tab model. It loads
+/// only the packaged internal host document; page content never receives this
+/// message channel.
+pub struct TranslationHost {
+    view: WebView,
+    state: Rc<HostState>,
+}
+
+impl TranslationHost {
+    pub fn new(context: &WebContext) -> Result<Self, String> {
+        let manager = UserContentManager::new();
+        let state = Rc::new(HostState::default());
+        let state_for_messages = Rc::clone(&state);
+
+        // Connect before registering the handler to avoid losing an early message.
+        manager.connect_script_message_received(Some(CHANNEL), move |_manager, value| {
+            let serialized = value.to_string();
+            let message: serde_json::Value = match serde_json::from_str(&serialized) {
+                Ok(message) => message,
+                Err(error) => {
+                    *state_for_messages.error.borrow_mut() =
+                        Some(format!("Mensaje inválido del host de traducción: {error}"));
+                    return;
+                }
+            };
+
+            match message.get("kind").and_then(serde_json::Value::as_str) {
+                Some("host-ready") => state_for_messages.ready.set(true),
+                Some("host-error") | Some("worker-fatal") => {
+                    let detail = message.get("message")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("Error desconocido en el host de traducción");
+                    *state_for_messages.error.borrow_mut() = Some(detail.to_string());
+                }
+                Some("worker-event") => {
+                    let Some(payload) = message.get("payload") else { return };
+                    match serde_json::from_value::<WorkerEvent>(payload.clone()) {
+                        Ok(event) => state_for_messages.events.borrow_mut().push_back(event),
+                        Err(error) => {
+                            *state_for_messages.error.borrow_mut() =
+                                Some(format!("Evento del Worker no válido: {error}"));
+                        }
+                    }
+                }
+                _ => {
+                    *state_for_messages.error.borrow_mut() =
+                        Some("El host envió un tipo de mensaje desconocido".to_string());
+                }
+            }
+        });
+
+        if !manager.register_script_message_handler(CHANNEL, None) {
+            return Err("WebKit no pudo registrar el canal nativo del traductor".into());
+        }
+
+        let view = WebView::builder()
+            .web_context(context)
+            .user_content_manager(&manager)
+            .build();
+        view.set_visible(false);
+        view.load_uri(HOST_URI);
+
+        Ok(Self { view, state })
+    }
+
+    pub fn is_ready(&self) -> bool {
+        self.state.ready.get()
+    }
+
+    pub fn take_error(&self) -> Option<String> {
+        self.state.error.borrow_mut().take()
+    }
+
+    pub fn take_events(&self) -> Vec<WorkerEvent> {
+        self.state.events.borrow_mut().drain(..).collect()
+    }
+
+    /// Send one typed command after the internal host has announced readiness.
+    pub fn send(&self, command: &WorkerCommand) -> Result<(), String> {
+        if !self.is_ready() {
+            return Err("El host interno del traductor todavía no está listo".into());
+        }
+        let json = serde_json::to_string(command)
+            .map_err(|error| format!("No se pudo serializar el comando: {error}"))?;
+        let script = format!("window.KalsitTranslation.send({json});");
+        self.view.evaluate_javascript(
+            &script,
+            None,
+            Some(HOST_URI),
+            None::<&webkit6::gio::Cancellable>,
+            |result| {
+                if let Err(error) = result {
+                    eprintln!("No se pudo enviar un comando al Worker de traducción: {error}");
+                }
+            },
+        );
+        Ok(())
+    }
+
+    pub fn shutdown(&self) {
+        if !self.is_ready() {
+            return;
+        }
+        let _ = self.send(&WorkerCommand::Shutdown);
+        self.state.ready.set(false);
+    }
+}
+
+impl Drop for TranslationHost {
+    fn drop(&mut self) {
+        self.view.stop_loading();
+    }
+}
