@@ -159,6 +159,26 @@ copies of the upstream Hugging Face generation configuration. Inputs exceeding
 the maximum are truncated by CTranslate2; future page translation must segment
 long content rather than rely on this sentence-level runner.
 
+### Upstream Marian generation defaults versus the controlled baseline
+
+The immutable model revisions pinned in the experiment both include a
+`generation_config.json` declaring `num_beams: 4`, `max_length: 512`,
+`forced_eos_token_id: 0`, and a forbidden-token entry for the padding token.
+The POC's current explicit settings (beam size 2, maximum input 1,024 tokens,
+maximum output 256 tokens) are therefore a controlled baseline, not a
+reproduction of the upstream Transformers generation behavior.
+
+Do not equate Transformers' `max_length` directly with CTranslate2's
+`max_decoding_length`: the former counts decoder sequence length including
+special-token positions, and the conversion to generated-token limits must be
+verified. Likewise, the forbidden padding-token sequence and forced-EOS
+behavior need an explicit mapping review against the pinned CTranslate2 API.
+The next comparison may add a separate beam-4 run, but must preserve the
+existing baseline and record any unsupported differences. No parity claim is
+valid until output behavior has been checked against the exact pinned model
+revisions. Keep and hash each snapshot's `generation_config.json` as part of
+the model provenance.
+
 ## Gate 3 — Performance and resource measurements
 
 Record separately for each direction:
