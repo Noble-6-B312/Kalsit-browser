@@ -1,0 +1,12 @@
+[package]
+name = "kalsit-translation-ct2rs-poc"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+anyhow = "1.0"
+# Keep this experiment isolated from Kalsit's root Cargo.toml.
+# Disable defaults: ct2rs defaults to Ruy and all tokenizer implementations.
+# Select SentencePiece + oneDNN explicitly; do not enable MKL or CUDA.
+ct2rs = { version = "=0.12.0", default-features = false, features = ["sentencepiece", "dnnl"] }
