@@ -972,3 +972,21 @@ Tareas:
 - [ ] Obtener registros v2 activos y contrastar variantes/tamaños con el manifiesto de CI.
 - [ ] Medir tiempo, RAM pico y expansión de los adjuntos reales con ambas opciones en Debian 13.
 - [ ] Elegir estrategia de enlace/distribución y registrar licencias antes de añadir dependencias.
+
+
+### Auditoría adicional — tamaño del catálogo y descarga selectiva
+
+Una revisión reciente de Mozilla sobre su sincronización de Remote Settings detectó que la colección de modelos de traducción supera los 4 GB en adjuntos. El problema reportado no era que un solo modelo pesara varios gigabytes: el cliente de sincronización intentaba descargar todos los adjuntos de la colección aunque el flujo de dumps no los necesitara. Esto confirma que Kalsit debe separar estrictamente **consulta de metadatos** y **descarga de archivos**.
+
+- Se consultó el endpoint raíz oficial de Remote Settings v2. Respondió con `capabilities.attachments.base_url`; el valor observado en esta consulta fue `https://firefox-settings-attachments.cdn.mozilla.net/`. Es un dato dinámico del servidor, no una URL que Kalsit deba fijar en código.
+- Los endpoints `changeset` de `translations-models-v2` y `translations-wasm-v2` siguen sin poder recuperarse mediante el visor web, aunque el endpoint raíz sí respondió correctamente. No se deben inventar registros ni interpretar ese fallo del visor como inexistencia de las colecciones.
+- La documentación y el incidente reciente refuerzan que el cliente debe leer los metadatos de los registros, aplicar filtros/compatibilidad y resolver adjuntos solo para el motor y los conjuntos de idioma elegidos. Nunca recorrer y descargar todos los attachments de la colección para construir el catálogo.
+- El catálogo de idiomas puede derivarse de los metadatos de registros compatibles (idioma origen/destino, arquitectura, versión, tipo de archivo y filtro), pero la instalación de un idioma debe descargar solo el conjunto coherente de archivos de esa pareja/variante y la unidad WASM+JS correspondiente.
+- La caché debe ser por artefacto verificado y reutilizable entre idiomas cuando el formato/versión lo permita; eliminar descargas parciales y no duplicar un modelo que ya está instalado. La actualización del catálogo no debe forzar la descarga de modelos.
+
+Tareas:
+- [x] Confirmar que la sincronización indiscriminada de adjuntos de la colección de traducciones puede implicar varios GB y debe evitarse.
+- [x] Confirmar que la raíz v2 publica dinámicamente la base URL CDN de adjuntos.
+- [ ] Recuperar los changesets completos mediante un cliente compatible con Remote Settings v2, sin descargar adjuntos.
+- [ ] Medir el tamaño de la respuesta de metadatos y diseñar paginación/caché si el contrato lo requiere.
+- [ ] Diseñar instalación bajo demanda por pareja/variante y reutilización de artefactos compartidos.
