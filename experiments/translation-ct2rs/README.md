@@ -169,14 +169,14 @@ First create a PyTorch `safetensors` staging directory from each pinned non-PyTo
 - Spanish-to-English: `tf_model.h5` (`--source-format tensorflow`).
 
 ```bash
-.venv-flax/bin/python convert_checkpoint.py \
+/usr/bin/time -v .venv-flax/bin/python convert_checkpoint.py \
   upstream/opus-mt-en-es staging/opus-mt-en-es-safe \
   --model-id Helsinki-NLP/opus-mt-en-es \
   --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
   --source-format flax \
   --expected-source-sha256 14b5e0865da9b6764e18b637e7c7e34b04be927dc41a1ba97bff23962c2f5857
 
-.venv-tensorflow/bin/python convert_checkpoint.py \
+/usr/bin/time -v .venv-tensorflow/bin/python convert_checkpoint.py \
   upstream/opus-mt-es-en staging/opus-mt-es-en-safe \
   --model-id Helsinki-NLP/opus-mt-es-en \
   --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69 \
@@ -253,6 +253,24 @@ The manifest is provenance evidence, not a cryptographic signature and not
 proof that the upstream model is trustworthy. The helper refuses to overwrite
 an existing manifest; remove or archive it deliberately before regenerating.
 Keep the snapshot revision and license review alongside it.
+
+Preserve the checkpoint-conversion provenance beside the final CTranslate2
+artifact after both conversions succeed:
+
+```bash
+cp staging/opus-mt-en-es-safe/conversion-provenance.json \
+  models/opus-mt-en-es-ct2/conversion-provenance.json
+cp staging/opus-mt-es-en-safe/conversion-provenance.json \
+  models/opus-mt-es-en-ct2/conversion-provenance.json
+```
+
+Only after the model manifest exists and both provenance files have been
+checked should you consider removing the large source snapshots and
+Safetensors staging directories to reclaim disk space. Keep the final model
+directories, manifests, provenance files, environment records, and benchmark
+logs. If you remove the source snapshots, a later rebuild must download the
+same immutable revisions again. Do not delete the source snapshot before
+`record_model_manifest.py` has compared the tokenizer files.
 
 CTranslate2 documents MarianMT conversion and the `--copy_files` option.
 The POC's Rust binding uses its SentencePiece tokenizer to encode raw input
