@@ -107,6 +107,14 @@ impl TranslationHost {
             true
         });
 
+        let state_for_process = Rc::clone(&state);
+        view.connect_web_process_terminated(move |_view, reason| {
+            state_for_process.ready.set(false);
+            *state_for_process.error.borrow_mut() = Some(format!(
+                "El proceso WebKit del traductor terminó inesperadamente: {reason:?}"
+            ));
+        });
+
         view.load_uri(HOST_URI);
 
         Ok(Self { view, manager, state })
