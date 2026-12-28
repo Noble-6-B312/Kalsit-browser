@@ -2010,3 +2010,42 @@ Estas ideas quedan en la hoja de ruta como investigación futura. No se implemen
 
 **Regla:** observar Eolie y Brave como referencias, no copiar su arquitectura ni asumir que sus implementaciones son compatibles. Antes de adoptar una solución, aplicar la ficha de evaluación de licencia, dependencias, acoplamiento, seguridad y mantenimiento ya definida en este documento.
 
+### Auditoría del límite de confianza de la caché de modelos (28-12-2026)
+
+Se revisó el código actual de `src/translation_assets.rs`, `src/translation_host.rs`, `src/profile.rs`, `src/translation.rs` y los módulos de integridad/actualización de listas de amenazas.
+
+#### Estado real encontrado
+
+- `profile::translation_models_path()` prepara un directorio privado para modelos descomprimidos, con permisos restrictivos en Unix.
+- `translation_assets` sirve archivos de ese directorio después de comprobar confinamiento de ruta, enlaces simbólicos y tamaño máximo por archivo.
+- `TranslationEnginePayload::validate()` valida el formato de las rutas internas y la pareja de idiomas, pero no acredita la integridad de los bytes.
+- El Worker vuelve a limitar rutas y tamaños durante Fetch, pero tampoco verifica SHA-256.
+- `Cargo.toml` ya incluye `sha2 = 0.10`; no hace falta añadir otra dependencia para SHA-256.
+- No existe todavía un gestor de descarga/instalación de modelos ni un manifiesto local de modelos. Por tanto, no hay una ruta completa que descargue, verifique y active los modelos. No debe describirse la caché actual como una caché ya verificada.
+
+#### Reutilización correcta
+
+`threat_store.rs` y `threat_update.rs` ofrecen patrones útiles: límites de descarga, SHA-256, archivos temporales creados con `create_new`, permisos privados, `sync_all`, reemplazo atómico y conservación del snapshot anterior ante errores. Se reutilizarán esos principios, pero no el formato ni el parser de listas de amenazas: los modelos tienen varios archivos, compresión y metadatos distintos.
+
+#### Diseño requerido antes de activar modelos
+
+1. Obtener un registro de modelos de una fuente de confianza y validar su firma/contrato, esquema cerrado, filtros y cadena de certificados antes de aceptar sus metadatos.
+2. Descargar adjuntos solo desde la base de URL autorizada que anuncie el servicio; imponer límites separados de bytes comprimidos, bytes descomprimidos, relación de expansión, tiempo y memoria.
+3. Verificar el tamaño y SHA-256 del adjunto descargado y, después de descomprimirlo, el tamaño y SHA-256 del contenido final.
+4. Instalar todos los archivos de una pareja de idiomas en un directorio de staging privado. No exponerlo al esquema WebKit mientras la instalación esté incompleta.
+5. Escribir un manifiesto local versionado que identifique pareja, variante, archivos, tamaños, hashes y versión del contrato. Sin firma/validación correcta o con un campo desconocido obligatorio, rechazar la actualización.
+6. Sincronizar archivos y directorio; activar el conjunto completo mediante un puntero/manifiesto activo reemplazado atómicamente. Mantener intacta la versión anterior hasta completar la nueva activación.
+7. Al iniciar o antes de servir un modelo, validar el manifiesto local y volver a comprobar tamaño/hash de cada archivo. Si la caché no coincide, no servirla ni inicializar Bergamot; conservar cualquier conjunto anterior que todavía pase verificación.
+
+La verificación local protege contra corrupción y cambios accidentales; la autenticidad inicial depende además de validar la firma del catálogo y los hashes de adjuntos recibidos. No presentar un hash local autoescrito como sustituto de esa cadena de confianza.
+
+#### Próximo trabajo
+
+- [ ] Definir el contrato versionado del manifiesto y del conjunto de modelos.
+- [ ] Implementar un almacén de modelos separado de `threat_store`, con staging, validación de hashes y activación atómica de conjuntos completos.
+- [ ] Conectar el servidor de recursos internos al conjunto activo verificado; rechazar rutas a staging o archivos no incluidos en el manifiesto.
+- [ ] Implementar después el cliente del catálogo/adjuntos con verificación de firma y límites de descompresión.
+- [ ] Añadir pruebas de corrupción, archivo ausente, symlink, manifiesto inválido, fallo a mitad de instalación y conservación del conjunto anterior.
+
+**Estado de esta revisión:** auditoría estática. No se añadieron módulos incompletos ni se modificó el código de ejecución. No se compiló, no se ejecutaron pruebas y no se usó GitHub Actions.
+
