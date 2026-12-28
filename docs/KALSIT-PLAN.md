@@ -1859,3 +1859,55 @@ Tareas:
 - [x] Añadir pruebas unitarias de la lista permitida de URI.
 - [ ] Confirmar con compilación local que los bindings coinciden con la API documentada.
 - [ ] Probar que el host carga normalmente y que el Worker clásico sigue pudiendo cargar `worker.js` y los artefactos internos.
+
+
+### Cierre de dependencias de la ruta WASM de Bergamot (28-12-2026)
+
+Se revisaron los CMakeLists del commit fijado y de los submódulos en sus revisiones exactas.
+
+#### Dependencias confirmadas
+
+- SentencePiece se construye desde su submódulo y trae sus componentes auxiliares en `third_party/` (Abseil, darts-clone, esaxx y protobuf-lite); no declara submódulos Git adicionales.
+- intgemm compila su biblioteca estática desde su propio árbol; no declara submódulos adicionales. En esta configuración se desactivan sus tests con `INTGEMM_DONT_BUILD_TESTS=ON`.
+- ONNXJS añade `src/wasm-ops`; su ruta SGEMM requiere Eigen, que sí es un submódulo anidado de ONNXJS. La revisión fijada de Eigen es `fff37f4ca0397af9ed7e04f3bd6b893a1ea2b08e`, procedente de `abhi-agg/eigen-git-mirror`.
+- El código de Bergamot en `inference/3rd_party` omite ssplit-cpp para COMPILE_WASM.
+- La configuración de Marian para WASM compatible activa SentencePiece, intgemm y ONNX SGEMM; desactiva FBGEMM, NCCL, Ruy, MKL y los hilos por defecto de esa ruta.
+- SentencePiece activa TCMalloc de forma opcional por defecto. La receta de Kalsit debe pasar `SPM_ENABLE_TCMALLOC=OFF` para evitar una dependencia del sistema que no aporta nada necesario al runtime WASM.
+- La ruta de build usa Emscripten 3.1.8 fijado por el submódulo. El código C++ se compila con el toolchain de Emscripten; no necesita instalar un compilador nativo separado para compilar los objetivos WASM.
+
+#### Estrategia de build controlado
+
+El build oficial hace dos actualizaciones de submódulos demasiado amplias para nuestro paquete:
+1. `build-wasm.py` inicializa todos los submódulos recursivamente desde la raíz.
+2. `inference/marian-fork/CMakeLists.txt` ejecuta otra actualización recursiva con `--no-fetch`, sin comprobar el resultado.
+
+La receta de Kalsit no debe llamar al flujo `main()` de `build-wasm.py`. Debe hacer lo siguiente en un checkout temporal y separado del repositorio Kalsit:
+
+1. Clonar `mozilla/translations` y fijar exactamente `eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d`.
+2. Inicializar solo `inference/3rd_party/emsdk`, `inference/marian-fork/src/3rd_party/sentencepiece`, `inference/marian-fork/src/3rd_party/intgemm` y `inference/marian-fork/src/3rd_party/onnxjs`, con recursividad para que ONNXJS reciba Eigen.
+3. Verificar los HEAD de cada submódulo contra los gitlinks del commit fijado.
+4. Aplicar un parche temporal, exacto y comprobado al checkout de build que quite únicamente el bloque `execute_process(git submodule update ... --no-fetch)` de Marian. El parche debe fallar si el bloque esperado no aparece exactamente una vez.
+5. Configurar con `COMPILE_WASM=ON`, `GIT_SUBMODULE=OFF` y `SPM_ENABLE_TCMALLOC=OFF`, usando el Emscripten activado del submódulo.
+6. Compilar, ejecutar el parche GEMM y generar el wrapper `loadBergamot(Module)` siguiendo el proceso de Firefox.
+7. Guardar los artefactos fuera de `assets/translation`, registrar SHA-256/tamaño y metadatos de todas las revisiones; no activarlos hasta verificar la salida.
+
+El parche GEMM oficial modifica el JS generado mediante una sustitución de texto y añade `import-gemm-module.js`. La receta propia debe comprobar que el punto de inserción aparece exactamente una vez y evitar que una segunda ejecución duplique el código. No se debe editar el repositorio fuente ni mantener un fork de Bergamot para este ajuste.
+
+#### Estado
+
+- [x] Confirmar las dependencias transitivas de SentencePiece, intgemm y ONNXJS.
+- [x] Confirmar que Eigen es el único submódulo anidado de la ruta WASM seleccionada.
+- [x] Identificar el interruptor para desactivar TCMalloc opcional.
+- [x] Definir el alcance exacto del checkout temporal y del parche a Marian.
+- [ ] Implementar y revisar el script de build reproducible.
+- [ ] Probar el script en un entorno de mantenedor; no se ha compilado Bergamot.
+- [ ] Verificar los artefactos y registrar sus hashes antes de incorporarlos a Kalsit.
+
+Fuentes fijadas:
+- https://github.com/mozilla/translations/blob/eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d/inference/CMakeLists.txt
+- https://github.com/mozilla/translations/blob/eea6e5a80aa4ddd86d/inference/marian-fork/CMakeLists.txt
+- https://github.com/mozilla/translations/blob/eea6e5a80aa4ddd86d/inference/marian-fork/src/3rd_party/CMakeLists.txt
+- https://github.com/browsermt/sentencepiece/blob/ae41b7740d7006596bb9257e83340b2620db9d00/CMakeLists.txt
+- https://github.com/kpu/intgemm/blob/f7401513da71758dacce52fed1c7855549abee59/CMakeLists.txt
+- https://github.com/browsermt/onnxjs/blob/924924b08e9596b41aeebada4a172f026be95f5a/CMakeLists.txt
+- https://github.com/abhi-agg/eigen-git-mirror/tree/fff37f4ca0397af9ed7e04f3bd6b893a1ea2b08e
