@@ -8,6 +8,15 @@ use webkit6::{NetworkSession, gtk::glib};
 /// Website data and cache are kept in separate XDG locations. Keeping these
 /// paths explicit makes the profile boundary predictable and leaves room for
 /// a future private context backed by an ephemeral NetworkSession.
+/// Create an isolated, non-persistent session for private browsing.
+/// WebKit keeps cookies and website storage only for the lifetime of this session.
+pub fn create_ephemeral_session() -> NetworkSession {
+    let session = NetworkSession::new_ephemeral();
+    session.set_itp_enabled(true);
+    session.set_persistent_credential_storage_enabled(false);
+    session
+}
+
 pub fn create_persistent_session() -> Result<NetworkSession, String> {
     let data_directory = glib::user_data_dir()
         .join("rhovian-browser")

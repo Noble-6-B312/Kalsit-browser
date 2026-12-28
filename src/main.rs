@@ -15,6 +15,7 @@ mod ui;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::rc::{Rc, Weak};
 
 use history::VisitHistory;
@@ -153,6 +154,18 @@ impl Controls {
             home: weak(home),
         }
     }
+}
+
+fn create_private_permission_manager() -> Result<PermissionManager, String> {
+    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+    let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "kalsit-private-permissions-{}-{sequence}.json",
+        std::process::id(),
+    ));
+    // This file is only a unique, initially absent backing path. Private
+    // permission prompts remain per-tab/in-memory and do not reuse saved policy.
+    PermissionManager::open(path)
 }
 
 fn permission_label(type_name: &str) -> Option<&'static str> {
@@ -1287,6 +1300,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
               related_source: Option<&webkit6::WebView>, defer_presentation: bool)
               -> (webkit6::WebView, gtk::glib::WeakRef<gtk::Box>) {
     let id = allocate_tab_id(tabs, next_id);
+    let is_private = session.is_ephemeral();
 
     let web_view = if let Some(source) = related_source {
         webkit6::WebView::builder().related_view(source).build()
@@ -1422,7 +1436,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     page.set_vexpand(true);
     page.append(&stack);
     let tab_page = tab_view.append(&page);
-    tab_page.set_title(START_TITLE);
+    tab_page.set_title(if is_private { "Incógnito" } else { START_TITLE });
     tabs.borrow_mut().insert(id, TabRecord {
         page: page.clone(), tab_page: tab_page.clone(), stack: stack.clone(),
         web_view: web_view.clone(), load_failure: None, process_failure: None,
@@ -1455,7 +1469,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let active = Rc::clone(active_id);
     let controls_for_load = controls.clone();
     let stack_for_load = stack.downgrade();
-    let history_for_load = history.cloned();
+    let history_for_load = if is_private { None } else { history.cloned() };
     let history_list_ref = history_list.downgrade();
     let tabs_for_history = Rc::downgrade(tabs);
     let active_for_history = Rc::clone(active_id);
@@ -1528,7 +1542,12 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         let value = view.title().map(|value| value.to_string())
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| START_TITLE.to_string());
-        if let Some(tab_page) = tab_page_ref.upgrade() { tab_page.set_title(&value); }
+        let display_title = if is_private {
+            format!("Incógnito · {value}")
+        } else {
+            value
+        };
+        if let Some(tab_page) = tab_page_ref.upgrade() { tab_page.set_title(&display_title); }
         if let Some(tab_view) = weak_tab_view_for_title.upgrade() {
             CUSTOM_TAB_STRIP.with(|stored| {
                 if let Some(strip) = stored.borrow().as_ref().and_then(|weak| weak.upgrade()) {
@@ -1577,10 +1596,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
             return None;
         }
 
-        let (Some(tab_view), Some(tabs), Some(history), Some(history_list)) = (
+        let (Some(tab_view), Some(tabs), Some(history_list)) = (
             weak_tab_view_for_create.upgrade(),
             weak_tabs_for_create.upgrade(),
-            history_for_create.as_ref(),
             history_list_for_create.upgrade(),
         ) else {
             return None;
@@ -1589,7 +1607,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         let popup = append_tab(
             &tab_view, &tabs, &settings_for_create, &session_for_create, &web_context_for_create,
             &permission_manager_for_create, &active_for_create, &next_for_create,
-            &controls_for_create, Some(history), &history_list, Some(source_view), true,
+            &controls_for_create, history_for_create.as_ref(), &history_list, Some(source_view), true,
         );
 
         let weak_page = popup.1;
@@ -2172,8 +2190,7 @@ fn main() -> gtk::glib::ExitCode {
         let menu_incognito = make_menu_tile("security-high-symbolic", "Incógnito");
         menu_new_window.set_sensitive(false);
         menu_new_window.set_tooltip_text(Some("La gestión de ventanas independientes todavía no está implementada."));
-        menu_incognito.set_sensitive(false);
-        menu_incognito.set_tooltip_text(Some("La navegación privada requiere un contexto de almacenamiento aislado."));
+        menu_incognito.set_tooltip_text(Some("Abrir una pestaña con almacenamiento temporal aislado."));
         menu_tiles.append(&menu_new_tab);
         menu_tiles.append(&menu_new_window);
         menu_tiles.append(&menu_incognito);
@@ -2267,10 +2284,18 @@ fn main() -> gtk::glib::ExitCode {
 
         let menu_find = ui::menu::action_button("edit-find-symbolic", "Buscar en la página", "Ctrl+F");
         let menu_print = ui::menu::action_button("document-print-symbolic", "Imprimir", "Ctrl+P");
+        let menu_save_page = ui::menu::action_button("document-save-as-symbolic", "Guardar página como…", "Ctrl+S");
+        let menu_copy_link = ui::menu::action_button("edit-copy-symbolic", "Copiar enlace", "");
+        let menu_translate = ui::menu::action_button("accessories-dictionary-symbolic", "Traducir página", "");
+        menu_translate.set_sensitive(false);
+        menu_translate.set_tooltip_text(Some("La integración de Bergamot está en preparación."));
         let menu_toggle_bookmarks =
             ui::menu::action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra de marcadores", "Ctrl+Shift+B");
         add_menu_row(&menu_find, "Buscar en la página", &menu_tools, &mut searchable_menu_buttons);
         add_menu_row(&menu_print, "Imprimir", &menu_tools, &mut searchable_menu_buttons);
+        add_menu_row(&menu_save_page, "Guardar página como", &menu_tools, &mut searchable_menu_buttons);
+        add_menu_row(&menu_copy_link, "Copiar enlace", &menu_tools, &mut searchable_menu_buttons);
+        add_menu_row(&menu_translate, "Traducir página", &menu_tools, &mut searchable_menu_buttons);
         add_menu_row(&menu_toggle_bookmarks, "Mostrar u ocultar barra de marcadores", &menu_tools, &mut searchable_menu_buttons);
 
         search_menu_button.set_hexpand(true);
@@ -2621,6 +2646,46 @@ fn main() -> gtk::glib::ExitCode {
             menu_popover_for_new_tab.popdown();
         });
 
+        let tab_view_for_private = tab_view.clone();
+        let tabs_for_private = Rc::clone(&tabs);
+        let settings_for_private = Rc::clone(&settings);
+        let context_for_private = web_context.clone();
+        let active_for_private = Rc::clone(&active_id);
+        let next_for_private = Rc::clone(&next_id);
+        let controls_for_private = controls.clone();
+        let history_list_for_private = history_list.clone();
+        let menu_for_private = main_menu.clone();
+        menu_incognito.connect_clicked(move |_| {
+            let session = profile::create_ephemeral_session();
+            let private_permissions = match create_private_permission_manager() {
+                Ok(manager) => Rc::new(RefCell::new(manager)),
+                Err(error) => {
+                    show_alert(
+                        None,
+                        "No se pudo iniciar la navegación privada",
+                        &error,
+                    );
+                    return;
+                }
+            };
+            append_tab(
+                &tab_view_for_private,
+                &tabs_for_private,
+                &settings_for_private,
+                &session,
+                &context_for_private,
+                &private_permissions,
+                &active_for_private,
+                &next_for_private,
+                &controls_for_private,
+                None,
+                &history_list_for_private,
+                None,
+                false,
+            );
+            menu_for_private.popdown();
+        });
+
         let tabs_for_zoom = Rc::clone(&tabs);
         let active_for_zoom = Rc::clone(&active_id);
         let zoom_label_for_out = menu_zoom_label.clone();
@@ -2756,6 +2821,63 @@ fn main() -> gtk::glib::ExitCode {
                 });
                 operation.run_dialog(parent.as_ref());
             }
+        });
+
+        let tabs_for_save_page = Rc::clone(&tabs);
+        let active_for_save_page = Rc::clone(&active_id);
+        let menu_for_save_page = main_menu.clone();
+        menu_save_page.connect_clicked(move |button| {
+            let Some(view) = active_view(&tabs_for_save_page, &active_for_save_page) else {
+                return;
+            };
+            let parent = button.root()
+                .and_then(|root| root.downcast::<gtk::Window>().ok());
+            let chooser = gtk::FileChooserNative::new(
+                Some("Guardar página"),
+                parent.as_ref(),
+                gtk::FileChooserAction::Save,
+                Some("Guardar"),
+                Some("Cancelar"),
+            );
+            chooser.set_current_name("pagina.mhtml");
+            let view_for_save = view.clone();
+            chooser.connect_response(move |dialog, response| {
+                if response != gtk::ResponseType::Accept {
+                    return;
+                }
+                let Some(file) = dialog.file() else {
+                    return;
+                };
+                let parent = dialog.transient_for();
+                view_for_save.save_to_file(
+                    &file,
+                    webkit6::SaveMode::Mhtml,
+                    None::<&gtk::gio::Cancellable>,
+                    move |result| {
+                        if let Err(error) = result {
+                            show_alert(
+                                parent.as_ref(),
+                                "No se pudo guardar la página",
+                                &error.to_string(),
+                            );
+                        }
+                    },
+                );
+            });
+            menu_for_save_page.popdown();
+            chooser.show();
+        });
+
+        let tabs_for_copy_link = Rc::clone(&tabs);
+        let active_for_copy_link = Rc::clone(&active_id);
+        let menu_for_copy_link = main_menu.clone();
+        menu_copy_link.connect_clicked(move |button| {
+            if let Some(view) = active_view(&tabs_for_copy_link, &active_for_copy_link) {
+                if let Some(uri) = view.uri() {
+                    button.clipboard().set_text(uri.as_str());
+                }
+            }
+            menu_for_copy_link.popdown();
         });
 
         let data_manager_for_clear = session.website_data_manager();
