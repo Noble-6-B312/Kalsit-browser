@@ -1500,6 +1500,26 @@ pub(crate) fn append_removable_start_shortcut(
     button.add_controller(gesture);
 }
 
+fn install_page_translation_adapter(view: &webkit6::WebView) {
+    let Some(uri) = view.uri() else { return };
+    let Ok(parsed) = url::Url::parse(uri.as_str()) else { return };
+    // Never inject the page adapter into internal or non-web documents.
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return;
+    }
+    view.evaluate_javascript(
+        rhovian_browser::translation_page::PAGE_ADAPTER_SCRIPT,
+        None,
+        Some(uri.as_str()),
+        None::<&webkit6::gio::Cancellable>,
+        |result| {
+            if let Err(error) = result {
+                eprintln!("No se pudo preparar el adaptador de traducción de la página: {error}");
+            }
+        },
+    );
+}
+
 fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settings::BrowserSettings>>, session: &webkit6::NetworkSession,
               web_context: &webkit6::WebContext,
               permission_manager: &Rc<RefCell<PermissionManager>>, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
@@ -1697,6 +1717,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         }
         if event == LoadEvent::Started {
             if let Some(stack) = stack_for_load.upgrade() { stack.set_visible_child_name("web"); }
+        }
+        if event == LoadEvent::Finished {
+            install_page_translation_adapter(view);
         }
         if event == LoadEvent::Committed {
             if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
