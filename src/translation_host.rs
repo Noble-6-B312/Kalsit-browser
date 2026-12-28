@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use webkit6::{
     NavigationPolicyDecision, PolicyDecisionType, WebContext, UserContentManager, WebView,
+    glib::prelude::Cast,
     prelude::*,
 };
 
