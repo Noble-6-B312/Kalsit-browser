@@ -48,6 +48,12 @@ Before adding a dependency to the browser:
    installation without developer-only environment variables.
 10. Check model conversion output and tokenizer compatibility before choosing
     the final artifact list.
+11. Preserve the resolved `Cargo.lock`, `cargo tree -e features`, verbose CMake
+    build log, Rust/Cargo/CMake/C++ versions, Debian runtime package versions,
+    `ldd` output, model revisions, and raw benchmark results as one test record.
+12. Repeat the runtime test on a clean Debian 13 installation without custom
+    `LD_LIBRARY_PATH`; a successful developer-machine build is not a packaging
+    result.
 
 Failure at this gate means do not add the binding to Kalsit's Cargo dependencies.
 
