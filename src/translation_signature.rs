@@ -98,6 +98,9 @@ pub fn verify_remote_settings_signature(
     let ec_key = public_key
         .ec_key()
         .map_err(|e| format!("Clave EC del firmante inválida: {e}"))?;
+    ec_key
+        .check_key()
+        .map_err(|e| format!("Punto de clave EC inválido: {e}"))?;
     if ec_key.group().curve_name() != Some(openssl::nid::Nid::SECP384R1) {
         return Err("El certificado firmante no usa la curva P-384".into());
     }
