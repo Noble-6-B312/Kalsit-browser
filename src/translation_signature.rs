@@ -27,12 +27,13 @@ const MAX_CHAIN_BYTES: usize = 64 * 1024;
 const MAX_CHAIN_CERTIFICATES: usize = 8;
 const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 const RAW_P384_SIGNATURE_BYTES: usize = 96;
-const CONTENT_SIGNATURE_PREFIX: &[u8] = b"Content-Signature:\\0";
+const CONTENT_SIGNATURE_PREFIX: &[u8] = b"Content-Signature:\0";
 
 /// Verify one Gecko Remote Settings content signature.
 ///
-/// `message` must already contain the exact canonical JSON prefixed by
-/// `Content-Signature:\0`. The signature is the URL-safe Base64 raw
+/// `canonical_json` must contain the exact canonical JSON without a prefix.
+/// This function adds Gecko's `Content-Signature:\0` prefix itself. The
+/// signature is the URL-safe Base64 raw
 /// ECDSA P-384 `r || s` value used by Mozilla's content-signature protocol.
 ///
 /// The certificate chain is validated only against Kalsit's pinned Mozilla
