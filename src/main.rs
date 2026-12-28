@@ -2357,7 +2357,7 @@ fn main() -> gtk::glib::ExitCode {
         menu_content.set_margin_bottom(10);
         menu_content.set_margin_start(10);
         menu_content.set_margin_end(10);
-        menu_content.set_width_request(300);
+        menu_content.set_width_request(320);
         menu_content.add_css_class("kalsit-menu-content");
 
         let menu_search = gtk::Entry::new();
@@ -2392,7 +2392,7 @@ fn main() -> gtk::glib::ExitCode {
         };
         let menu_new_tab = make_menu_tile("tab-new-symbolic", "Nueva pestaña");
         let menu_new_window = make_menu_tile("window-new-symbolic", "Nueva ventana");
-        let menu_incognito = make_menu_tile("security-high-symbolic", "Incógnito");
+        let menu_incognito = make_menu_tile("security-high-symbolic", "Pestaña incógnito");
         menu_incognito.set_tooltip_text(Some("Abrir una pestaña con almacenamiento temporal aislado."));
         menu_tiles.append(&menu_new_tab);
         menu_tiles.append(&menu_new_window);
@@ -2432,21 +2432,15 @@ fn main() -> gtk::glib::ExitCode {
             button.add_css_class("kalsit-menu-item");
             button.set_hexpand(true);
         };
+        let menu_reload = ui::menu::action_button("view-refresh-symbolic", "Recargar", "Ctrl+R");
+        let menu_stop = ui::menu::action_button("process-stop-symbolic", "Detener", "Esc");
         flat_row(&history_button, "document-open-recent-symbolic", "Historial", "Ctrl+H");
         flat_row(&downloads_button, "folder-download-symbolic", "Descargas", "Ctrl+J");
+        add_menu_row(&menu_reload, "Recargar", &menu_rows, &mut searchable_menu_buttons);
+        add_menu_row(&menu_stop, "Detener", &menu_rows, &mut searchable_menu_buttons);
         add_menu_row(&history_button, "Historial", &menu_rows, &mut searchable_menu_buttons);
         add_menu_row(&downloads_button, "Descargas", &menu_rows, &mut searchable_menu_buttons);
         add_menu_row(&bookmarks_button, "Marcadores y listas", &menu_rows, &mut searchable_menu_buttons);
-
-        let menu_tab_groups = ui::menu::action_button("view-grid-symbolic", "Grupos de pestañas", "");
-        menu_tab_groups.set_sensitive(false);
-        menu_tab_groups.set_tooltip_text(Some("La gestión de grupos de pestañas todavía no está implementada."));
-        add_menu_row(&menu_tab_groups, "Grupos de pestañas", &menu_rows, &mut searchable_menu_buttons);
-
-        let menu_extensions = ui::menu::action_button("application-x-addon-symbolic", "Extensiones", "");
-        menu_extensions.set_sensitive(false);
-        menu_extensions.set_tooltip_text(Some("El gestor de extensiones todavía no está disponible para WebKitGTK."));
-        add_menu_row(&menu_extensions, "Extensiones", &menu_rows, &mut searchable_menu_buttons);
 
         let menu_clear_data = ui::menu::action_button("edit-clear-symbolic", "Eliminar datos de navegación", "Ctrl+Shift+Del");
         add_menu_row(&menu_clear_data, "Eliminar datos de navegación", &menu_rows, &mut searchable_menu_buttons);
@@ -2489,16 +2483,12 @@ fn main() -> gtk::glib::ExitCode {
         let menu_print = ui::menu::action_button("document-print-symbolic", "Imprimir", "Ctrl+P");
         let menu_save_page = ui::menu::action_button("document-save-as-symbolic", "Guardar página como…", "Ctrl+S");
         let menu_copy_link = ui::menu::action_button("edit-copy-symbolic", "Copiar enlace", "");
-        let menu_translate = ui::menu::action_button("accessories-dictionary-symbolic", "Traducir página", "");
-        menu_translate.set_sensitive(false);
-        menu_translate.set_tooltip_text(Some("La integración de Bergamot está en preparación."));
         let menu_toggle_bookmarks =
             ui::menu::action_button("user-bookmarks-symbolic", "Mostrar/ocultar barra de marcadores", "Ctrl+Shift+B");
         add_menu_row(&menu_find, "Buscar en la página", &menu_tools, &mut searchable_menu_buttons);
         add_menu_row(&menu_print, "Imprimir", &menu_tools, &mut searchable_menu_buttons);
         add_menu_row(&menu_save_page, "Guardar página como", &menu_tools, &mut searchable_menu_buttons);
         add_menu_row(&menu_copy_link, "Copiar enlace", &menu_tools, &mut searchable_menu_buttons);
-        add_menu_row(&menu_translate, "Traducir página", &menu_tools, &mut searchable_menu_buttons);
         add_menu_row(&menu_toggle_bookmarks, "Mostrar u ocultar barra de marcadores", &menu_tools, &mut searchable_menu_buttons);
 
         search_menu_button.set_hexpand(true);
@@ -2579,6 +2569,25 @@ fn main() -> gtk::glib::ExitCode {
             if let Some(view) = active_view(&tabs_for_find_closed, &active_for_find_closed) {
                 if let Some(controller) = view.find_controller() { controller.search_finish(); }
             }
+        });
+
+        let tabs_for_menu_reload = Rc::clone(&tabs);
+        let active_for_menu_reload = Rc::clone(&active_id);
+        let menu_for_reload = main_menu.clone();
+        menu_reload.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_menu_reload, &active_for_menu_reload) {
+                view.reload();
+            }
+            menu_for_reload.popdown();
+        });
+        let tabs_for_menu_stop = Rc::clone(&tabs);
+        let active_for_menu_stop = Rc::clone(&active_id);
+        let menu_for_stop = main_menu.clone();
+        menu_stop.connect_clicked(move |_| {
+            if let Some(view) = active_view(&tabs_for_menu_stop, &active_for_menu_stop) {
+                view.stop_loading();
+            }
+            menu_for_stop.popdown();
         });
 
         let menu_for_history_row = main_menu.downgrade();
