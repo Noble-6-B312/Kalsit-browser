@@ -88,6 +88,8 @@ fn open_secondary_window(
     tab_view.set_vexpand(true);
     let tab_bar = adw::TabBar::new();
     tab_bar.set_view(Some(&tab_view));
+    let new_tab_button = icon_button("list-add-symbolic", "Nueva pestaña");
+    tab_bar.set_end_action_widget(Some(&new_tab_button));
     root.append(&tab_bar);
 
     let back = icon_button("go-previous-symbolic", "Atrás");
@@ -240,6 +242,35 @@ fn open_secondary_window(
             }
         }
         gtk::glib::Propagation::Stop
+    });
+
+    let tab_view_for_new_tab = tab_view.clone();
+    let tabs_for_new_tab = Rc::clone(&tabs);
+    let settings_for_new_tab = Rc::clone(&settings);
+    let session_for_new_tab = session.clone();
+    let context_for_new_tab = web_context.clone();
+    let permissions_for_new_tab = Rc::clone(&permission_manager);
+    let active_for_new_tab = Rc::clone(&active_id);
+    let next_for_new_tab = Rc::clone(&next_id);
+    let controls_for_new_tab = controls.clone();
+    let history_for_new_tab = Rc::clone(&history);
+    let history_list_for_new_tab = history_list.clone();
+    new_tab_button.connect_clicked(move |_| {
+        append_tab(
+            &tab_view_for_new_tab,
+            &tabs_for_new_tab,
+            &settings_for_new_tab,
+            &session_for_new_tab,
+            &context_for_new_tab,
+            &permissions_for_new_tab,
+            &active_for_new_tab,
+            &next_for_new_tab,
+            &controls_for_new_tab,
+            Some(&history_for_new_tab),
+            &history_list_for_new_tab,
+            None,
+            false,
+        );
     });
 
     append_tab(
