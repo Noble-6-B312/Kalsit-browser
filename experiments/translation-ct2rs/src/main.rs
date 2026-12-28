@@ -5,7 +5,7 @@ use std::process;
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context, Result};
-use ct2rs::{set_log_level, ComputeType, Config, Device, LogLevel, Translator};
+use ct2rs::{set_log_level, ComputeType, Config, Device, LogLevel, TranslationOptions, Translator};
 
 use sentencepiece::SentencePieceProcessor;
 
@@ -81,6 +81,12 @@ const MAX_ITERATIONS: usize = 1_000;
 const DEFAULT_BATCH_SIZE: usize = 8;
 const MAX_BATCH_SIZE: usize = 128;
 
+// Explicit deterministic Marian decoding settings for reproducible POC runs.
+// These are experiment limits, not claims about the upstream HF generation_config.
+const BEAM_SIZE: usize = 2;
+const MAX_INPUT_TOKENS: usize = 1_024;
+const MAX_OUTPUT_TOKENS: usize = 256;
+
 fn usage(program: &str) -> ! {
     eprintln!(
         "Usage: {program} <converted-model-directory> <input.txt> [iterations] [batch-size] [compute-type]"
@@ -111,10 +117,18 @@ fn translate_all(
 ) -> Result<(Vec<String>, Vec<Duration>)> {
     let mut output = Vec::with_capacity(sources.len());
     let mut batch_times = Vec::with_capacity(sources.len().div_ceil(batch_size));
+    let options = TranslationOptions {
+        beam_size: BEAM_SIZE,
+        max_input_length: MAX_INPUT_TOKENS,
+        max_decoding_length: MAX_OUTPUT_TOKENS,
+        min_decoding_length: 1,
+        return_end_token: false,
+        ..TranslationOptions::default()
+    };
     for chunk in sources.chunks(batch_size) {
         let started = Instant::now();
         let translated = translator
-            .translate_batch(chunk, &Default::default(), None)
+            .translate_batch(chunk, &options, None)
             .context("translation batch failed")?;
         batch_times.push(started.elapsed());
         if translated.len() != chunk.len() {
@@ -255,7 +269,7 @@ fn main() -> Result<()> {
     let average_batch_ms = batch_total.as_secs_f64() * 1_000.0 / batch_samples.len() as f64;
 
     eprintln!(
-        "stats: compute_type={compute_type_name} batch_size={batch_size} sentences={count} iterations={iterations} model_load_ms={:.3} first_pass_ms={:.3} warmup_passes=1 p50_batch_ms={:.3} p95_batch_ms={:.3} avg_batch_ms={average_batch_ms:.3} p50_pass_ms={:.3} p95_pass_ms={:.3} avg_pass_ms={average_ms:.3} avg_ms_per_sentence={average_per_sentence_ms:.3} sentences_per_second={throughput:.2}",
+        "stats: compute_type={compute_type_name} beam_size={BEAM_SIZE} max_input_tokens={MAX_INPUT_TOKENS} max_output_tokens={MAX_OUTPUT_TOKENS} batch_size={batch_size} sentences={count} iterations={iterations} model_load_ms={:.3} first_pass_ms={:.3} warmup_passes=1 p50_batch_ms={:.3} p95_batch_ms={:.3} avg_batch_ms={average_batch_ms:.3} p50_pass_ms={:.3} p95_pass_ms={:.3} avg_pass_ms={average_ms:.3} avg_ms_per_sentence={average_per_sentence_ms:.3} sentences_per_second={throughput:.2}",
         model_load.as_secs_f64() * 1_000.0,
         first_inference.as_secs_f64() * 1_000.0,
         percentile(&batch_samples, 50).as_secs_f64() * 1_000.0,
