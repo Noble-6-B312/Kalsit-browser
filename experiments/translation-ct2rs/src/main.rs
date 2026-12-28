@@ -87,9 +87,16 @@ fn main() -> Result<()> {
     }
 
     // Exclude one warm-up batch from the repeated measurements.
-    translator
+    let warmup = translator
         .translate_batch(&sources, &Default::default(), None)
         .context("warm-up translation failed")?;
+    if warmup.len() != sources.len() {
+        bail!(
+            "warm-up returned {} translations for {} input sentences",
+            warmup.len(),
+            sources.len()
+        );
+    }
 
     let mut samples = Vec::with_capacity(iterations);
     for iteration in 0..iterations {
