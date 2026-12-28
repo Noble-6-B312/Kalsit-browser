@@ -25,7 +25,7 @@ CMake receives `OPENMP_RUNTIME=COMP` and the binary links `libgomp`.
 On Debian, the runtime package is normally `libgomp1`; verify the actual
 binary with `ldd` rather than assuming the dependency is satisfied.
 
-A C++17 compiler, CMake, and the normal native build tools are required. The
+A C++17 compiler, CMake 3.24 or newer, and the normal native build tools are required. Debian 13 ships CMake 3.31.6, which meets the upstream CTranslate2 4.9.2 minimum. Limit native build parallelism on machines with constrained RAM; `ct2rs-sys` exposes this as `CMAKE_PARALLEL`. The
 binding builds CTranslate2 statically, but this does not make the complete
 executable independent of system runtime libraries.
 
@@ -96,7 +96,7 @@ checkpoint as input. Those are different formats and different conversion
 directions. The POC uses Safetensors only as a safe intermediate between
 framework conversion and CTranslate2.
 
-The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper checks the source checkpoint against the published SHA-256 before loading it. It does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It also requests Transformers loading diagnostics and refuses to save if keys are missing, unexpected, mismatched, or reported as errors. Transformers 4.57.6 returns `loading_info=None` for Flax loads, so the helper captures that release's Flax loader warnings and rejects its explicit warnings about unused or newly initialized weights; TensorFlow uses the structured loading information returned by the loader. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax, TensorFlow, and tf-keras are conversion-time dependencies only; they are not part of Kalsit's runtime.
+The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper checks the source checkpoint against the published SHA-256 before loading it. It does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It also requests Transformers loading diagnostics and refuses to save if keys are missing, unexpected, mismatched, or reported as errors. Transformers 4.57.6 returns `loading_info=None` for Flax loads, so the helper captures that release's Flax loader warnings, rejects its explicit warnings about unused or newly initialized weights, and requires both positive messages confirming that all source weights were used and all target weights were initialized. TensorFlow uses the structured loading information returned by the loader. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax, TensorFlow, and tf-keras are conversion-time dependencies only; they are not part of Kalsit's runtime.
 
 Fetch the exact immutable snapshots, including their tokenizer files:
 
@@ -206,11 +206,19 @@ From this directory, build once, then inspect the executable's runtime
 dependencies before running the fixtures:
 
 ```bash
-cargo build --release
+# Debian build tools (libgomp1 is also needed at runtime if ldd reports it)
+sudo apt install build-essential cmake git libgomp1
+cmake --version  # must be >= 3.24
+
+# Keep the C++ build modest on a laptop; increase only if RAM allows.
+CMAKE_PARALLEL=2 cargo build --release
 
 # Inspect dynamic dependencies; investigate every "not found" entry.
 ldd target/release/kalsit-translation-ct2rs-poc
 readelf -d target/release/kalsit-translation-ct2rs-poc | grep NEEDED
+
+# Expected shared runtime dependencies must be available on a clean Debian install.
+# Do not bundle glibc; record the actual libstdc++/libgcc/libgomp requirements.
 
 # English -> Spanish
 /usr/bin/time -v target/release/kalsit-translation-ct2rs-poc \
