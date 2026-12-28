@@ -40,7 +40,7 @@ pub fn install_model_set(root:&Path,source:&str,target:&str,files:&[ModelFileInp
     let set_id=hex(&Sha256::digest(identity));
     let manifest=Manifest{schema:1,source:source.into(),target:target.into(),set_id:set_id.clone(),files:records};
     ensure_dir(root)?;
-    let pair=root.join(format!("{source}-{target}"));ensure_child(root,&pair)?;
+    let pair=root.join(pair_key(source,target));ensure_child(root,&pair)?;
     let sets=pair.join("sets");ensure_child(&pair,&sets)?;
     let final_dir=sets.join(&set_id);
     if final_dir.exists(){verify_generation(&final_dir,&manifest)?;}else{
@@ -68,7 +68,7 @@ pub fn resolve_active_file(root:&Path,relative:&str)->Option<PathBuf>{
     let mp=generation.join("manifest.json");if !regular(&mp){return None}
     let mb=fs::read(mp).ok()?;if mb.len()>65536{return None}
     let m:Manifest=serde_json::from_slice(&mb).ok()?;
-    if m.schema!=1||m.set_id!=pointer.set_id||format!("{}-{}",m.source,m.target)!=pair{return None}
+    if m.schema!=1||m.set_id!=pointer.set_id||pair_key(&m.source,&m.target)!=pair{return None}
     language(&m.source).ok()?;language(&m.target).ok()?;
     let r=m.files.iter().find(|r|r.name==name)?;
     if !valid_name(&r.name)||r.size==0||r.size>MAX_FILE{return None}
@@ -107,7 +107,17 @@ fn ensure_child(parent:&Path,p:&Path)->Result<(),String>{match fs::symlink_metad
 fn real_dir(p:&Path)->bool{fs::symlink_metadata(p).is_ok_and(|m|m.is_dir()&&!m.file_type().is_symlink())}
 fn regular(p:&Path)->bool{fs::symlink_metadata(p).is_ok_and(|m|m.is_file()&&!m.file_type().is_symlink())}
 fn language(s:&str)->Result<(),String>{if s.is_empty()||s.len()>35||!s.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-')||s.starts_with('-')||s.ends_with('-')||s.contains("--"){Err("Etiqueta de idioma inválida".into())}else{Ok(())}}
-fn valid_pair(s:&str)->bool{s.len()<=72&&s.split_once('-').is_some_and(|(a,b)|language(a).is_ok()&&language(b).is_ok())}
+fn pair_key(source:&str,target:&str)->String{format!("{}-{}",hex(source.as_bytes()),hex(target.as_bytes()))}
+fn valid_pair(s:&str)->bool{
+    let Some((a,b))=s.split_once('-') else{return false};
+    if a.is_empty()||b.is_empty()||a.len()%2!=0||b.len()%2!=0{return false}
+    let decode_tag=|part:&str|->Option<String>{
+        let mut bytes=Vec::with_capacity(part.len()/2);
+        for chunk in part.as_bytes().chunks_exact(2){bytes.push((nibble(chunk[0])?<<4)|nibble(chunk[1])?)}
+        String::from_utf8(bytes).ok()
+    };
+    decode_tag(a).is_some_and(|tag|language(&tag).is_ok())&&decode_tag(b).is_some_and(|tag|language(&tag).is_ok())
+}
 fn valid_name(s:&str)->bool{matches!(s,"model"|"lex"|"vocab"|"srcvocab"|"trgvocab"|"qualityModel")}
 fn valid_id(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_hexdigit())}
 fn decode(s:&str)->Result<[u8;32],String>{if s.len()!=64||!s.bytes().all(|b|b.is_ascii_hexdigit()){return Err("SHA-256 inválido".into())}let mut a=[0;32];for(i,c)in s.as_bytes().chunks_exact(2).enumerate(){a[i]=(nibble(c[0]).ok_or("SHA inválido")?<<4)|nibble(c[1]).ok_or("SHA inválido")?}Ok(a)}
