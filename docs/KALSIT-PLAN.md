@@ -2292,3 +2292,18 @@ Se continuó la prueba aislada del motor intercambiable. Esta entrada refleja el
 **Estado:** preparación estática del flujo, no validación de ejecución. No se ha ejecutado la conversión, no se ha compilado el crate POC, no se ha probado inferencia ni se han medido recursos. La dependencia `ct2rs` sigue aislada de `Cargo.toml` raíz. No se usó Codespaces, no se modificó `main`, no se creó PR ni se usó Actions.
 
 Commit de esta revisión: `8224b5465a30bf449625f888c8bac93064e54e57`.
+
+
+### Revisión estática de conversión y empaquetado (28-12-2026)
+
+- Se comparó el diagnóstico de Flax del helper con el código real de Transformers 4.57.6. El mensaje de pesos no utilizados incluye literalmente `were not used when initializing the PyTorch model`; el de pesos recién inicializados incluye `were not initialized from the Flax model and are newly initialized`. El filtro anterior no coincidía con el texto real del segundo mensaje y podía dejar pasar un mapeo incompleto.
+- Corregido el filtro y endurecido el criterio: además de rechazar ambos avisos de fallo, el conversor exige las dos confirmaciones positivas del loader: todos los pesos Flax fueron usados y todos los pesos del modelo PyTorch fueron inicializados desde Flax. Si cambia el diagnóstico de Transformers o no se captura, falla cerrado.
+- Revisada la ruta TensorFlow contra `modeling_tf_pytorch_utils.py` de Transformers 4.57.6: crea `TFMarianMTModel`, carga H5 y devuelve `missing_keys`/`unexpected_keys` cuando se solicita `output_loading_info`; el helper rechaza ambas listas si no están vacías.
+- Verificada la fuente oficial etiquetada CTranslate2 v4.9.2: `CMakeLists.txt` requiere CMake 3.24 o superior. Debian 13 publica CMake 3.31.6, por lo que la versión de la distribución satisface el mínimo. El build sigue necesitando compilador C++17 y herramientas nativas.
+- Documentado el build con `CMAKE_PARALLEL=2` como punto inicial prudente para no saturar RAM durante la compilación C++ en un portátil; se puede subir después según memoria disponible.
+- Añadido `time` a prerrequisitos y preflight explícito de `/usr/bin/time` en `run_benchmarks.sh`, para evitar que la matriz falle a mitad por falta de medición de recursos.
+- Dependencias dinámicas siguen siendo una verificación obligatoria con `ldd` y `readelf`; no se afirma que el binario estático sea autosuficiente. Registrar y declarar en el empaquetado Debian las bibliotecas reales observadas, como `libgomp1` si corresponde.
+
+**Estado:** revisión de código fuente y documentación. Sin conversión de modelos, sin build, sin ejecución de benchmarks. No se usó Codespaces, Actions, main ni PR.
+
+Commit de esta revisión: `8d1ee93b0470ef9a7a83dd57418229b0a22fdfb6`.
