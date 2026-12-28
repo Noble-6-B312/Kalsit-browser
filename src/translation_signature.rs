@@ -25,6 +25,7 @@ const ROOT_SHA256: [u8; 32] = [
 const EXPECTED_SIGNER: &str = "remote-settings.content-signature.mozilla.org";
 const MAX_CHAIN_BYTES: usize = 64 * 1024;
 const MAX_CHAIN_CERTIFICATES: usize = 8;
+const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 const RAW_P384_SIGNATURE_BYTES: usize = 96;
 
 /// Verify one Gecko Remote Settings content signature.
@@ -50,32 +51,32 @@ pub fn verify_remote_settings_signature(
     if certificate_chain_pem.is_empty() || certificate_chain_pem.len() > MAX_CHAIN_BYTES {
         return Err("Cadena de certificados vacía o demasiado grande".into());
     }
-    if message.is_empty() {
-        return Err("Mensaje canónico vacío".into());
+    if message.is_empty() || message.len() > MAX_MESSAGE_BYTES {
+        return Err("Mensaje canónico vacío o demasiado grande".into());
     }
 
     let root = pinned_root()?;
-    let mut certificates = X509::stack_from_pem(certificate_chain_pem)
+    let certificates = X509::stack_from_pem(certificate_chain_pem)
         .map_err(|e| format!("Cadena PEM inválida: {e}"))?;
     if certificates.is_empty() || certificates.len() > MAX_CHAIN_CERTIFICATES {
         return Err("Cantidad de certificados fuera de límites".into());
     }
 
     // Gecko expects the end-entity certificate first. Any copy of the pinned
-    // root in the supplied chain is removed; trust comes only from our bundle.
-    let leaf = certificates.remove(0);
+    // root in the supplied chain is ignored; trust comes only from our bundle.
+    let leaf = certificates[0].to_owned();
     let mut intermediates = Stack::new()
         .map_err(|e| format!("No se pudo crear la cadena intermedia: {e}"))?;
-    for certificate in certificates {
+    let root_der = root
+        .to_der()
+        .map_err(|e| format!("Certificado raíz inválido: {e}"))?;
+    for certificate in certificates.iter().skip(1) {
         let der = certificate
             .to_der()
             .map_err(|e| format!("Certificado intermedio inválido: {e}"))?;
-        let root_der = root
-            .to_der()
-            .map_err(|e| format!("Certificado raíz inválido: {e}"))?;
         if der != root_der {
             intermediates
-                .push(certificate)
+                .push(certificate.to_owned())
                 .map_err(|e| format!("No se pudo añadir certificado intermedio: {e}"))?;
         }
     }
@@ -114,15 +115,19 @@ pub fn verify_remote_settings_signature(
 
     let mut context = X509StoreContext::new()
         .map_err(|e| format!("No se pudo crear el verificador X.509: {e}"))?;
-    let chain_valid = context
-        .init(&store, &leaf, &intermediates, |ctx| ctx.verify_cert())
-        .map_err(|e| format!("Error al validar la cadena de certificados: {e}"))?;
-    if !chain_valid {
-        return Err(format!(
-            "Cadena de certificados Mozilla no válida: {}",
-            context.error()
-        ));
-    }
+    let chain_result = context
+        .init(&store, &leaf, &intermediates, |ctx| {
+            let valid = ctx
+                .verify_cert()
+                .map_err(|e| format!("Error interno de validación X.509: {e}"))?;
+            if valid {
+                Ok(())
+            } else {
+                Err(format!("Cadena de certificados Mozilla no válida: {}", ctx.error()))
+            }
+        })
+        .map_err(|e| format!("No se pudo ejecutar la validación X.509: {e}"))?;
+    chain_result?;
 
     let raw_signature = URL_SAFE
         .decode(signature_base64)
@@ -161,7 +166,7 @@ fn pinned_root() -> Result<X509, String> {
         .map_err(|e| format!("No se pudo codificar la raíz Mozilla: {e}"))?;
     let digest = hash(MessageDigest::sha256(), &der)
         .map_err(|e| format!("No se pudo calcular la huella de la raíz: {e}"))?;
-    if digest.as_ref() != ROOT_SHA256 {
+    if digest.as_ref() != ROOT_SHA256.as_slice() {
         return Err("La huella del certificado raíz Mozilla no coincide".into());
     }
     Ok(root)
