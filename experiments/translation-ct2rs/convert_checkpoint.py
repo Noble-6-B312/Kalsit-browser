@@ -123,10 +123,17 @@ def main() -> int:
     if args.source_format == "tensorflow":
         if not package_version("tensorflow"):
             parser.error("TensorFlow source selected but the 'tensorflow' package is not installed")
-        if not package_version("tf-keras"):
+        tf_version = package_version("tensorflow")
+        tf_keras_version = package_version("tf-keras")
+        if not tf_keras_version:
             parser.error(
                 "TensorFlow conversion requires the matching 'tf-keras' package "
                 "with TF_USE_LEGACY_KERAS=1"
+            )
+        if tf_version.split(".")[:2] != tf_keras_version.split(".")[:2]:
+            parser.error(
+                "TensorFlow and tf-keras must use the same major.minor release series; "
+                f"found tensorflow={tf_version}, tf-keras={tf_keras_version}"
             )
 
     print(
