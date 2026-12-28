@@ -833,7 +833,7 @@ Métricas publicadas por Mozilla para el conjunto `flores200-plus` (referencia d
 
 - El paquete Debian 13 `libwebkitgtk-6.0-4` aparece actualmente en la rama estable con versiones 2.54.x (la revisión exacta depende de la actualización de seguridad instalada). La crate declarada por Kalsit es `webkit6 = 0.6.1`; falta contrastar las APIs efectivamente expuestas por esa crate y el WebKitGTK instalado en la laptop.
 - La API Rust documentada de `webkit6` expone `UserContentManager::register_script_message_handler(name, world_name)` y su variante con respuesta. El handler debe conectarse antes de registrarse para evitar carreras.
-- Esto confirma la disponibilidad de un canal de mensajes en un mundo de scripts separado, pero no demuestra que un Worker WASM servido desde recursos locales funcione bajo las CSP de sitios reales. Los permisos de archivos locales no deben ampliarse globalmente para resolverlo.
+- Esto confirma la disponibilidad de un canal de mensajes en un mundo de scripts separado. Además, WebKit tiene una corrección upstream (bug 153622) para que los Web Workers creados desde un mundo aislado no queden sujetos a la CSP del mundo principal. Es una señal favorable para Kalsit, pero falta reproducirla en WebKitGTK 2.54.x con el binding y la configuración reales, incluida la carga del WASM y los orígenes de recursos. Los permisos de archivos locales no deben ampliarse globalmente para resolverlo.
 - [ ] Consultar versión efectiva instalada y features de `webkit6 0.6.1` en el entorno de compilación del usuario.
 - [ ] Crear un prototipo aislado que cargue un Worker desde un origen controlado por Kalsit, instancie WASM local y devuelva una traducción de texto plano.
 - [ ] Probar CSP restrictiva, navegación entre orígenes, pestañas simultáneas y cierre/reinicio del Worker.
@@ -842,3 +842,14 @@ Métricas publicadas por Mozilla para el conjunto `flores200-plus` (referencia d
 ### Decisión provisional actualizada
 
 **Bergamot sigue siendo el candidato principal para la traducción local de páginas y español ↔ inglés ya tiene modelos Release en ambos sentidos.** El siguiente hito no es construir la UI: es validar un prototipo técnico mínimo de Worker + WASM + modelo en WebKitGTK 6.0, con recursos servidos de forma segura y medición de memoria. Todavía no se añadió código ni dependencias a Kalsit.
+
+### Hallazgo adicional — Worker aislado y CSP de las páginas
+
+- WebKit incorporó la corrección upstream del bug 153622: los Web Workers iniciados desde un mundo aislado pueden omitir la CSP del mundo principal, igual que los scripts aislados. La propia corrección incluye pruebas para Worker normal y Worker creado desde Blob, precisamente para evitar que la política del sitio bloquee el worker de una extensión.
+- Esto mejora la viabilidad del diseño: inyectar el adaptador en un mundo aislado de `WebKitUserScript` y crear el Worker desde ese mundo puede evitar que una CSP restrictiva de la página impida la traducción.
+- No significa que debamos desactivar CSP ni relajar seguridad. El worker debe cargar únicamente recursos empaquetados/verificados por Kalsit; la página no debe poder modificar su código ni enviarle órdenes arbitrarias.
+- [ ] Reproducir en WebKitGTK 2.54.x un Worker clásico y uno creado desde Blob desde el mundo aislado, usando páginas de prueba con `worker-src 'none'` y políticas restrictivas.
+- [ ] Comprobar que el Worker puede recibir los buffers WASM/modelo sin duplicaciones excesivas y sin realizar solicitudes a orígenes controlados por la página.
+- [ ] Confirmar comportamiento real de `fetch`, `WebAssembly.instantiate` y mensajes en el worker bajo el proceso web de WebKitGTK.
+
+**Dirección de prototipo refinada:** mundo aislado de WebKit para el adaptador DOM + Worker iniciado desde ese mundo para inferencia + recursos de motor/modelos controlados por Kalsit. La ruta concreta para entregar WASM/modelos al Worker (transferencia de buffers o esquema interno) sigue abierta hasta medir y probar.
