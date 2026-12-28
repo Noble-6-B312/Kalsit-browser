@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import importlib.metadata
 import json
+import logging
 import shutil
 import sys
 from pathlib import Path
@@ -116,6 +117,21 @@ def main() -> int:
         "pytorch_model.bin will not be selected."
     )
     print(f"Transformers: {transformers_version}; PyTorch: {torch.__version__}")
+
+    # Transformers 4.57.6 returns no loading_info for Flax. Capture the
+    # version-pinned loader's warnings so partial Flax mappings are rejected.
+    flax_logger = logging.getLogger("transformers.modeling_flax_pytorch_utils")
+    flax_warning_records: list[str] = []
+
+    class FlaxWarningCapture(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            if record.levelno >= logging.WARNING:
+                flax_warning_records.append(record.getMessage())
+
+    warning_capture = FlaxWarningCapture()
+    if args.source_format == "flax":
+        flax_logger.addHandler(warning_capture)
+
     try:
         model, loading_info = MarianMTModel.from_pretrained(
             str(snapshot),
@@ -131,12 +147,28 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+    finally:
+        if args.source_format == "flax":
+            flax_logger.removeHandler(warning_capture)
 
+    # Flax's private conversion path returns loading_info=None in this
+    # Transformers release; TensorFlow returns the structured dictionary.
+    loading_info = loading_info or {}
     loading_problems = {
         key: loading_info.get(key, [])
         for key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs")
         if loading_info.get(key)
     }
+    if args.source_format == "flax":
+        suspicious_flax_warnings = [
+            message
+            for message in flax_warning_records
+            if "Some weights of the Flax model were not used" in message
+            or "Some weights of the PyTorch model were not initialized" in message
+        ]
+        if suspicious_flax_warnings:
+            loading_problems["flax_mapping_warnings"] = suspicious_flax_warnings
+
     if loading_problems:
         print(
             "The source checkpoint did not map cleanly to MarianMTModel; "
@@ -198,6 +230,7 @@ def main() -> int:
                 "unexpected_keys": loading_info.get("unexpected_keys", []),
                 "mismatched_keys": loading_info.get("mismatched_keys", []),
                 "error_msgs": loading_info.get("error_msgs", []),
+                "flax_warnings": flax_warning_records,
             },
             "tokenizer_files_copied": [
                 filename for filename in TOKENIZER_FILES if (output / filename).is_file()
