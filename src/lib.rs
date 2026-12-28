@@ -4,3 +4,4 @@ pub mod permission_store;
 pub mod profile;
 pub mod translation;
 pub mod translation_assets;
+pub mod translation_host;
