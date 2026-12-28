@@ -105,6 +105,29 @@ conversion command, converter version, and SHA-256 hashes for at least
 Confirm that each converted directory contains `model.bin`, `source.spm`,
 and `target.spm`.
 
+Generate a manifest for each converted direction. The helper verifies that
+the converted SentencePiece files are byte-for-byte identical to the pinned
+snapshot, then records SHA-256 hashes for the snapshot metadata/tokenizers and
+converted model artifacts:
+
+```bash
+python3 record_model_manifest.py \
+  Helsinki-NLP/opus-mt-en-es \
+  5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
+  4.9.2 upstream/opus-mt-en-es models/opus-mt-en-es-ct2 \
+  models/opus-mt-en-es-ct2/manifest.json
+
+python3 record_model_manifest.py \
+  Helsinki-NLP/opus-mt-es-en \
+  c96e2c5399ebfae4fc43d9669556b9afa74bb69d \
+  4.9.2 upstream/opus-mt-es-en models/opus-mt-es-en-ct2 \
+  models/opus-mt-es-en-ct2/manifest.json
+```
+
+The manifest is provenance evidence, not a cryptographic signature and not
+proof that the upstream model is trustworthy. Keep the snapshot revision and
+license review alongside it.
+
 CTranslate2 documents MarianMT conversion and the `--copy_files` option.
 The POC's Rust binding uses its SentencePiece tokenizer to encode raw input
 text and decode generated tokens; the smoke runner therefore supplies plain
