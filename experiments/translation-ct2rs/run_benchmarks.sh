@@ -45,6 +45,10 @@ for model in models/opus-mt-en-es-ct2 models/opus-mt-es-en-ct2; do
 done
 
 RESULT_DIR="${RESULT_DIR:-results/$(date +%Y%m%d-%H%M%S)}"
+if [ -e "$RESULT_DIR" ]; then
+  echo "Result directory already exists; refusing to overwrite: $RESULT_DIR" >&2
+  exit 1
+fi
 mkdir -p "$RESULT_DIR"
 
 for direction in en-es es-en; do
