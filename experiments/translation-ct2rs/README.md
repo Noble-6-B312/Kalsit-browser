@@ -14,8 +14,19 @@ network model downloading.
 The `dnnl` feature uses `onednn-src`; on Linux the wrapper's build script
 selects the GNU OpenMP runtime unless another OpenMP runtime is configured.
 A C++17 compiler, CMake, and the normal native build tools are therefore
-required. The actual native build and clean-machine packaging still need to be
-verified locally.
+required.
+
+The native CTranslate2 source is pinned by the `ct2rs 0.12.0` repository's
+submodule to commit
+`46c1365bd48e06c60343c763fbe7d53ef33bd67d`, whose
+`python/ctranslate2/version.py` reports **4.9.2**. The POC must use converter
+version **4.9.2** too; do not install the newest converter automatically.
+This avoids an unverified model-format mismatch between conversion and
+inference. The pinned CMake configuration explicitly disables MKL in the
+wrapper build and enables oneDNN through the selected Cargo feature.
+
+The actual native build and clean-machine packaging still need to be verified
+locally.
 
 ## Prepare a converted Marian model
 
@@ -36,7 +47,7 @@ tracking the mutable `main` branch:
 Convert each direction separately:
 
 ```bash
-python -m pip install --upgrade ctranslate2 transformers sentencepiece
+python -m pip install "ctranslate2==4.9.2" transformers sentencepiece
 
 ct2-transformers-converter \
   --model Helsinki-NLP/opus-mt-en-es \
