@@ -57,7 +57,7 @@
     send: function (command) {
       if (closed) throw new Error("Translation host is closed.");
       if (!command || typeof command !== "object" || Array.isArray(command) ||
-          !["initialize", "translation-request", "shutdown"].includes(command.type)) {
+          !["initialize", "translation-request", "translation-batch-request", "shutdown"].includes(command.type)) {
         throw new TypeError("Invalid native translation command.");
       }
       if (command.type === "shutdown") {
