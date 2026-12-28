@@ -943,3 +943,32 @@ Tareas revisadas:
 - [ ] Confirmar los filtros JEXL efectivos de esos registros para canal estable.
 - [ ] Fijar hashes, tamaños, URLs/locations, revisiones y licencia de cada artefacto seleccionado.
 - [ ] Contrastar la versión/revisión del JS glue con el WASM descargado.
+
+
+### Auditoría adicional — empaquetado Bergamot y opciones Zstandard
+
+Se inspeccionaron directamente los scripts actuales de Firefox y su manifiesto de artefactos Taskcluster:
+
+- `build-bergamot.py` obtiene la revisión fijada en `moz.yaml`, construye los artefactos desde `mozilla/translations`, conserva el JavaScript generado como `bergamot-translator.js` y comprime el WASM como `.wasm.zst`. La generación del JS y WASM pertenece al mismo proceso y revisión; Kalsit debe tratarlos como una unidad de versión, no descargar o actualizar uno por separado.
+- El script oficial comprime el WASM con Zstandard nivel 19. El script de publicación actual registra el adjunto con MIME `application/zstd`, y almacena por separado hash/tamaño descomprimidos. Esto confirma que el formato comprimido no es una inferencia basada en la extensión del archivo.
+- El manifiesto `taskcluster/kinds/fetch/translations-fetch.yml` contiene artefactos estáticos de CI para pruebas/paquetes de Firefox (incluye motor 4.0 y modelos tiny/base/base-memory de algunas parejas). No es el catálogo de Remote Settings v2 ni una lista completa de idiomas disponibles para usuarios. No usar sus URLs estáticas como sustituto del catálogo dinámico de producción.
+- Ese manifiesto sí demuestra que Mozilla mantiene variantes de tamaño distintas (por ejemplo tiny y base-memory) y que las descargas comprimidas de modelos pueden tener tamaños sensiblemente diferentes. Kalsit deberá evaluar variantes por RAM, almacenamiento y calidad, no seleccionar una arquitectura solo por su nombre.
+
+#### Comparación preliminar de crates
+
+| Opción | Ventajas observadas | Costes / riesgos |
+|---|---|---|
+| `zstd` 0.14.x | Binding Rust de la implementación de referencia C; API de streaming `Read`; puede enlazar libzstd del sistema con `pkg-config` o compilar fuente incluida (`vendored`). Es la opción con mejor expectativa de velocidad. | Añade código C/FFI y una decisión de empaquetado: biblioteca del sistema o compilación vendorizada. La licencia del binding y la del código Zstandard deben conservarse en el inventario de licencias. |
+| `ruzstd` 0.9.x | Descompresor Zstandard puro Rust, streaming, MIT y sin dependencia de libzstd C. | Su documentación reconoce menor velocidad que libzstd; publica mediciones de entre ~1.4x y ~3.5x más lento según el tipo de datos. Es un coste que debe medirse con los modelos reales de Kalsit. |
+
+La crate `zstd` también expone una opción `rust-backend`, pero su documentación la describe como experimental y más lenta en la mayoría de benchmarks; no debe tratarse automáticamente como una solución Rust pura madura. La decisión queda abierta hasta medir los adjuntos reales en el entorno objetivo y revisar el coste de distribución.
+
+**Dirección provisional:** mantener `zstd` como candidato preferente por rendimiento y compatibilidad con la implementación de referencia, evaluando primero el enlace con libzstd del sistema y después la alternativa vendorizada. Mantener `ruzstd` como alternativa si evitar la dependencia C aporta una ventaja concreta de distribución. No añadir ninguna crate todavía.
+
+Tareas:
+- [x] Inspeccionar el flujo real de generación JS/WASM y compresión zstd en los scripts de Firefox.
+- [x] Distinguir los artefactos estáticos de Taskcluster del catálogo Remote Settings v2.
+- [x] Comparar preliminarmente las opciones `zstd` y `ruzstd` con sus costes documentados.
+- [ ] Obtener registros v2 activos y contrastar variantes/tamaños con el manifiesto de CI.
+- [ ] Medir tiempo, RAM pico y expansión de los adjuntos reales con ambas opciones en Debian 13.
+- [ ] Elegir estrategia de enlace/distribución y registrar licencias antes de añadir dependencias.
