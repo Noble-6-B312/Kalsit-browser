@@ -1248,3 +1248,19 @@ Tareas:
 - [ ] Probar WASM SIMD y Worker en la versión WebKitGTK/JSC real de Debian 13.
 - [ ] Medir memoria pico, tiempos de carga y traducción en el equipo objetivo.
 - [ ] Decidir si merece la pena compilar y mantener una variante WASM sin SIMD.
+
+
+#### Verificación específica de Debian 13 (Trixie)
+
+Se comprobó el paquete oficial de Debian estable para la API GTK 4 de WebKit:
+- Paquete: `libwebkitgtk-6.0-4`.
+- Fuente Debian Trixie: `webkit2gtk`.
+- Versión publicada actualmente en la página de paquetes consultada: `2.54.5-1~deb13u1` (actualización de seguridad).
+
+Esto acerca la versión distribuida por Debian 13 a la serie WebKitGTK 2.54 estudiada. No obstante, el equipo puede tener una versión distinta según arquitectura, repositorios y actualizaciones instaladas. La prueba del traductor debe registrar la versión real de WebKitGTK/JavaScriptCore y comprobar WASM SIMD y Worker en ejecución; no basta con el número de la versión de Debian.
+
+Fuente: Debian Packages, paquete `libwebkitgtk-6.0-4` en Trixie y fuente `webkit2gtk`.
+
+Tarea:
+- [x] Comprobar que Debian 13 publica la API WebKitGTK GTK4 6.0 en la serie 2.54.
+- [ ] Registrar la versión exacta instalada en el entorno del usuario y verificar SIMD/Worker en tiempo de ejecución.
