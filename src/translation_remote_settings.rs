@@ -108,7 +108,13 @@ fn write_canonical_value(value: &Value, output: &mut String) -> Result<(), Strin
     match value {
         Value::Null => output.push_str("null"),
         Value::Bool(value) => output.push_str(if *value { "true" } else { "false" }),
-        Value::Number(value) => output.push_str(&value.to_string()),
+        Value::Number(value) => {
+            if let Some(number) = value.as_f64().filter(|number| *number == 0.0) {
+                output.push_str(if number.is_sign_negative() { "-0" } else { "0" });
+            } else {
+                output.push_str(&value.to_string());
+            }
+        },
         Value::String(value) => write_canonical_string(value, output),
         Value::Array(values) => {
             output.push('[');
