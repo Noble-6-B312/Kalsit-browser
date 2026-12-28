@@ -126,8 +126,9 @@ Record separately for each direction:
 
 - Converted model and tokenizer disk size.
 - Cold process startup and first-translation latency.
-- Warm single-sentence latency.
-- Batch latency for 1, 8, and 32 sentences.
+- Individual batch latency for batch sizes 1, 8, and 32. At batch size 1,
+  each recorded batch is a single-sentence measurement.
+- Full-corpus pass latency and throughput for each batch size.
 - For each batch size, compare the same converted INT8 artifact loaded as
   `int8` and `float32`. The runner also exposes `int8_float32` for an explicit
   INT8-weight/FP32-compute comparison.
@@ -135,7 +136,9 @@ Record separately for each direction:
   stderr logs. Do not infer the effective backend from the converted file
   format alone; verify the CMake configuration and runtime logs as part of
   the build record.
-- p50 and p95 latency across repeated runs.
+- p50/p95 individual batch latency and full-corpus pass latency across repeated
+  runs. Treat five pass samples as descriptive only; collect more iterations
+  before drawing conclusions from pass p95.
 - Peak resident memory after loading and during translation.
 - CPU utilization and sustained throughput.
 - Behavior under repeated requests and cancellation.
