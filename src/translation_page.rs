@@ -332,7 +332,7 @@ impl PageTranslationCoordinator {
         let mut bytes = 0usize;
         for (translation, expected_id) in translations.iter().zip(&pending.ids) {
             if translation.id != *expected_id || !ids.insert(translation.id)
-                || translation.text.trim().is_empty() || translation.text.contains('\\0') {
+                || translation.text.trim().is_empty() || translation.text.contains('\0') {
                 return Err("La respuesta contiene identificadores o texto no válidos");
             }
             bytes = bytes.checked_add(translation.text.len())
