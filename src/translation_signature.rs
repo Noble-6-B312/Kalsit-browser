@@ -115,19 +115,15 @@ pub fn verify_remote_settings_signature(
 
     let mut context = X509StoreContext::new()
         .map_err(|e| format!("No se pudo crear el verificador X.509: {e}"))?;
-    let chain_result = context
+    let (chain_valid, chain_error) = context
         .init(&store, &leaf, &intermediates, |ctx| {
-            let valid = ctx
-                .verify_cert()
-                .map_err(|e| format!("Error interno de validación X.509: {e}"))?;
-            if valid {
-                Ok(())
-            } else {
-                Err(format!("Cadena de certificados Mozilla no válida: {}", ctx.error()))
-            }
+            let valid = ctx.verify_cert()?;
+            Ok((valid, ctx.error()))
         })
         .map_err(|e| format!("No se pudo ejecutar la validación X.509: {e}"))?;
-    chain_result?;
+    if !chain_valid {
+        return Err(format!("Cadena de certificados Mozilla no válida: {chain_error}"));
+    }
 
     let raw_signature = URL_SAFE
         .decode(signature_base64)
