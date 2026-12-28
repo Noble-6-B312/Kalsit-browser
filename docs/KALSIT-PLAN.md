@@ -1312,3 +1312,52 @@ Tareas:
 - [ ] Verificar en esos registros concretos `attachment.hash/size`, `decompressedHash/Size`, tipos, versiones, filtros y rutas de los tres archivos.
 - [ ] Evaluar reutilización del cliente Rust Mozilla Remote Settings y el tamaño/dependencias que introduciría en Kalsit.
 - [ ] Diseñar sincronización y caché transaccionales: validar todo antes de activar o reemplazar datos.
+
+
+### Cliente Rust Remote Settings de Mozilla: evaluación de reutilización
+
+Se revisó el código actual de `mozilla/application-services/components/remote_settings` (rama `main`) y su documentación Rust. La conclusión es más matizada que «reutilizar el cliente oficial»:
+
+#### Capacidades que sí podemos aprovechar como referencia
+
+- El crate `remote_settings` está bajo MPL-2.0 y ya implementa cambiosets v2, almacenamiento SQLite, filtros JEXL, descargas de adjuntos y SHA-256/tamaño de adjuntos.
+- La característica Cargo `signatures` activa la verificación de firma de colección. El verificador comprueba la cadena de certificados contra hashes raíz fijados, el nombre esperado del certificado final y las firmas ECDSA P-384; permite rotación si alguna firma de la lista es válida.
+- `get_attachment()` verifica el tamaño y SHA-256 del adjunto descargado antes de guardarlo en su almacenamiento. La documentación advierte que no impone un límite máximo de tamaño, por lo que Kalsit necesitaría límites propios antes de asignar memoria o descomprimir.
+- La API de alto nivel usa UniFFI y expone `RemoteSettingsService`, clientes por colección, registros y adjuntos.
+
+#### Bloqueo de seguridad: el flujo de sincronización actual es fail-open
+
+El código actual documenta explícitamente que la verificación de firma todavía es «fail-safe»/no bloqueante:
+- `perform_sync_operation()` inserta los cambios recibidos en SQLite antes de comprobar la firma.
+- `sync()` registra el error de verificación, pero conserva los datos sincronizados y devuelve un resultado no fatal.
+- La API pública UniFFI `RemoteSettingsClient::sync()` descarta el error de verificación; el servicio lo reporta como telemetría, pero el cliente no revierte la colección.
+- El propio código contiene TODO para restaurar los datos empaquetados y devolver error en vez de conservar cambios no verificados.
+
+Por tanto, **no debemos integrar el crate tal cual como raíz de confianza para Kalsit**. Habilitar `signatures` no cambia por sí solo esta política de aceptación de datos. Tampoco debemos asumir que el método público `sync()` significa «colección verificada».
+
+#### Coste de integración
+
+El `Cargo.toml` del crate depende de varios componentes internos de `application-services` por rutas relativas (`viaduct`, `sql-support`, `error-support`, `metrics-support`, `firefox-versioning`, `rc_crypto`), además de UniFFI y SQLite bundled. No es un crate independiente listo para añadir desde crates.io. Incorporar todo el workspace añadiría superficie, dependencias y mantenimiento desproporcionados a Kalsit.
+
+#### Decisión recomendada
+
+1. No añadir ahora el workspace completo de application-services.
+2. Usar su código como referencia primaria para el contrato de Remote Settings, JEXL, Canonical JSON, cadena de certificados y validación de adjuntos.
+3. Evaluar por separado si puede extraerse/reutilizarse una unidad pequeña y mantenible de criptografía/verificación, sin copiar una implementación incompleta ni cambiar licencias.
+4. Para Kalsit, diseñar el flujo transaccional estricto: descargar cambios a staging; validar esquema, filtros, firma y certificados; descargar solo los adjuntos requeridos con límites de tamaño; verificar hash/tamaño comprimidos y descomprimidos; y solo entonces confirmar timestamp, registros y archivos en caché. Cualquier error conserva íntegramente el último estado válido.
+5. No reutilizar la política fail-open de sincronización actual de Mozilla. La compatibilidad con rotación de certificados debe conservarse, pero nunca debe permitir que una colección sin firma válida se active.
+
+Fuentes:
+- `mozilla/application-services/components/remote_settings/Cargo.toml`: dependencias, licencia y feature opcional `signatures`.
+- `src/client.rs`: orden de escritura/verificación, comportamiento fail-open, anclas de certificados y validación SHA-256/tamaño de adjuntos.
+- `src/signatures.rs`: serialización Canonical JSON y verificación criptográfica.
+- Documentación Rust oficial de `RemoteSettingsClient` y especificación de Remote Settings.
+
+Tareas:
+- [x] Identificar cliente Rust oficial y licencia MPL-2.0.
+- [x] Confirmar soporte de cambiosets, SQLite, filtros JEXL y validación SHA-256/tamaño de adjuntos.
+- [x] Detectar que la verificación de firmas de la sincronización actual es no bloqueante y que los datos no verificados se conservan.
+- [x] Confirmar que el crate depende de varios componentes internos y no es una dependencia autónoma trivial.
+- [ ] Evaluar una extracción mínima de primitivas criptográficas compatibles con Kalsit, o implementar un cliente reducido siguiendo la especificación tras revisión.
+- [ ] Definir límites de tamaño, descompresión segura, validación de campos y commit atómico de catálogo/adjuntos.
+- [ ] Verificar registros v2 reales de es↔en y todos sus adjuntos antes de empezar el descargador.
