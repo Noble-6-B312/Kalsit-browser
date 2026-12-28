@@ -288,6 +288,7 @@ pub(crate) struct TabRecord {
     web_view: webkit6::WebView,
     load_failure: Option<String>,
     process_failure: Option<String>,
+    translation: rhovian_browser::translation_page::PageTranslationCoordinator,
     _session: webkit6::NetworkSession,
 }
 
@@ -1646,6 +1647,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     tabs.borrow_mut().insert(id, TabRecord {
         page: page.clone(), tab_page: tab_page.clone(), stack: stack.clone(),
         web_view: web_view.clone(), load_failure: None, process_failure: None,
+        translation: rhovian_browser::translation_page::PageTranslationCoordinator::default(),
         _session: session.clone(),
     });
     if defer_presentation {
@@ -1687,6 +1689,8 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
                     if event == LoadEvent::Started {
                         tab.load_failure = None;
                         tab.process_failure = None;
+                        // Invalidate the previous document before any late translation can be applied.
+                        tab.translation.cancel_document();
                     }
                 }
             }
@@ -1718,6 +1722,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
                 // Do not echo the failing URI: query strings may contain
                 // one-time codes, session tokens, or other sensitive values.
                 tab.load_failure = Some("No se pudo cargar la página.".to_string());
+                tab.translation.cancel_document();
                 tab.tab_page.set_loading(false);
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_error, &controls_for_error);
@@ -1733,6 +1738,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
             if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
                 // Keep engine-specific termination details out of the UI.
                 tab.process_failure = Some("interrumpido".to_string());
+                tab.translation.cancel_document();
                 tab.tab_page.set_loading(false);
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_process, &controls_for_process);
