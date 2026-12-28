@@ -5,7 +5,7 @@ use std::process;
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context, Result};
-use ct2rs::{ComputeType, Config, Device, Translator};
+use ct2rs::{set_log_level, ComputeType, Config, Device, LogLevel, Translator};
 
 const DEFAULT_ITERATIONS: usize = 5;
 const MAX_ITERATIONS: usize = 1_000;
@@ -115,6 +115,9 @@ fn main() -> Result<()> {
         compute_type,
         ..Config::default()
     };
+
+    // CTranslate2 logs the effective compute type when the model is loaded.
+    set_log_level(LogLevel::Info);
 
     let load_started = Instant::now();
     let translator = Translator::new(&model_dir, &config)
