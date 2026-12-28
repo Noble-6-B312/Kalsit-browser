@@ -57,39 +57,67 @@ tracking the mutable `main` branch:
   `c96e2c5399ebfae4fc43d9669556b9afa74bb69d`
   ([model card](https://huggingface.co/Helsinki-NLP/opus-mt-es-en)).
 
-Convert each direction separately:
+Download each complete model snapshot to a local directory first. This is
+important for reproducibility: in CTranslate2 4.9.2 the converter's
+`revision` argument is used for model loading, but the tokenizer-loading and
+`copy_files` paths do not consistently receive that revision. Passing a
+repository ID plus `--revision` alone can therefore mix model weights and
+SentencePiece files from different revisions.
+
+Install the converter and Hugging Face tooling:
 
 ```bash
-python -m pip install "ctranslate2==4.9.2" transformers sentencepiece
+python -m pip install "ctranslate2==4.9.2" transformers sentencepiece huggingface_hub
+```
 
-ct2-transformers-converter \
-  --model Helsinki-NLP/opus-mt-en-es \
+Fetch the exact immutable snapshots, including their tokenizer files:
+
+```bash
+hf download Helsinki-NLP/opus-mt-en-es \
   --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
+  --local-dir upstream/opus-mt-en-es
+
+hf download Helsinki-NLP/opus-mt-es-en \
+  --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69d \
+  --local-dir upstream/opus-mt-es-en
+```
+
+Convert from those local snapshots, not from mutable Hub repository IDs:
+
+```bash
+ct2-transformers-converter \
+  --model upstream/opus-mt-en-es \
   --output_dir models/opus-mt-en-es-ct2 \
   --quantization int8 \
   --copy_files source.spm target.spm
 
 ct2-transformers-converter \
-  --model Helsinki-NLP/opus-mt-es-en \
-  --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69d \
+  --model upstream/opus-mt-es-en \
   --output_dir models/opus-mt-es-en-ct2 \
   --quantization int8 \
   --copy_files source.spm target.spm
 ```
 
-CTranslate2 documents MarianMT conversion and the `--revision` option; INT8
-on x86-64 requires the oneDNN or MKL backend. This POC selects oneDNN. The
-converter's CTranslate2 version must still be recorded and checked against
-the version embedded by `ct2rs` before treating the resulting artifacts as
-compatible.
+The model snapshots should remain read-only after download. Record the exact
+revision, model card, tokenizer files, license text, attribution requirements,
+conversion command, converter version, and SHA-256 hashes for at least
+`config.json`, `source.spm`, `target.spm`, and the converted `model.bin`.
+Confirm that each converted directory contains `model.bin`, `source.spm`,
+and `target.spm`.
+
+CTranslate2 documents MarianMT conversion and the `--copy_files` option.
+The POC's Rust binding uses its SentencePiece tokenizer to encode raw input
+text and decode generated tokens; the smoke runner therefore supplies plain
+sentences rather than pre-tokenized pieces. The binding's auto-tokenizer
+selects the SentencePiece implementation when the `sentencepiece` feature
+is enabled and the two expected files are present.
 
 The repository sizes shown by Hugging Face include multiple framework
 checkpoints and are not the size of the converted INT8 package. Measure the
 actual output directories. Before redistributing either artifact, preserve
-the exact upstream revision, model card, tokenizer files, license text,
+the exact upstream snapshot, model card, tokenizer files, license text,
 attribution requirements, conversion command, converter version, and
-SHA-256 hashes. Confirm that each converted directory contains
-`model.bin`, `source.spm`, and `target.spm`.
+SHA-256 hashes.
 
 ## Build, inspect, and run
 
