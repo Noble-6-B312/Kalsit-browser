@@ -21,6 +21,8 @@
   }
 
   function isExcluded(node) {
+    if (document.body.matches(SKIP_SELECTOR) || document.body.isContentEditable ||
+        document.body.hasAttribute("hidden")) return true;
     let element = node.parentElement;
     while (element && element !== document.body) {
       if (element.matches(SKIP_SELECTOR) || element.isContentEditable ||
@@ -40,6 +42,7 @@
 
   function begin() {
     if (!document.body) return { ok: false, error: "document-body-unavailable" };
+    if (session) restore(session.token);
 
     const entries = [];
     let totalBytes = 0;
@@ -78,7 +81,13 @@
       totalBytes += size;
     }
 
-    const token = String(Date.now()) + "-" + String(nextSession++);
+    let token;
+    try {
+      token = crypto.randomUUID();
+    } catch (_) {
+      token = String(performance.timeOrigin) + "-" + String(performance.now()) +
+        "-" + String(nextSession++);
+    }
     session = { token, entries, totalBytes };
     return {
       ok: true,
