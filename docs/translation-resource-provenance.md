@@ -80,11 +80,26 @@ For every attachment, validate the metadata and enforce strict bounds before all
 
 The Remote Settings specification explicitly requires attachment size/hash verification. Firefox's translation implementation additionally handles the Zstandard-compressed resource generation.
 
+## Verifier implementation candidate: system OpenSSL
+
+The current candidate is the system OpenSSL library rather than NSS FFI or the full Application Services workspace. The reasons are practical and explicit:
+
+- Mozilla's Rust verifier is an excellent behavioral reference, but its NSS wrapper is not packaged as a normal crates.io dependency and its build script expects a Mozilla-style NSS distribution plus `mozpkix`.
+- OpenSSL provides mature certificate path validation, hostname SAN checking, and ECDSA verification through a commonly maintained Rust binding.
+- OpenSSL's built-in `codesign` purpose is available starting with OpenSSL 3.2. Kalsit's intended Debian 13 environment is newer, but unsupported older systems must fail closed rather than quietly using TLS-server or unrestricted certificate purpose.
+- OpenSSL is not byte-for-byte Gecko's verifier. Compatibility must be demonstrated with Mozilla certificate-chain fixtures and adversarial tests before enabling downloads. In particular, verify the root pin, code-signing EKU/key usage, DNS SAN, validity interval, intermediate chain, and raw P-384 signature conversion independently.
+
+The verifier should expose a narrow API that accepts already parsed, bounded signature metadata and the exact canonical message, and returns a typed verification result. It must not perform network access or write to the model store. Certificate-chain download, canonical collection assembly, signature validation, attachment download, decompression, and atomic installation remain separate stages.
+
 ## Implementation decision still required
 
 Before writing the verifier/downloader, settle these two interfaces:
 
-1. A small, independently auditable signature-verification component compatible with Firefox's **current Gecko collection-signature payload and production trust root**. Evaluate reusing Mozilla's NSS-backed `rc_crypto` verifier or a narrowly scoped equivalent; do not assume the root fingerprint or certificate-chain rules from an old sample are still current.
-2. A bounded Zstandard decompression interface that returns both compressed and decompressed verification results and cannot expand beyond the configured per-file limit.
+1. **Do not depend on the full Mozilla Application Services workspace.** Its `rc_crypto` implementation is the closest behavioral reference, but `nss-as` and `nss_sys` are workspace/path crates; `nss_sys` expects Mozilla's built NSS layout and links Mozilla's `mozpkix`. A system `libnss3` installation alone is not a drop-in replacement for that build.
+2. **Use the system OpenSSL library as the current implementation candidate**, through the maintained Rust `openssl` crate, with a strict minimum of OpenSSL 3.2 if relying on its built-in `codesign` certificate purpose. OpenSSL exposes a dedicated code-signing purpose and chain verification; Debian 13's OpenSSL generation satisfies this floor. Do not silently fall back to `ANY` purpose on older systems. If supporting older OpenSSL becomes a requirement, implement and test an explicit code-signing EKU/key-usage policy rather than weakening verification.
+3. Pin the Mozilla production root certificate in Kalsit's own trusted-root bundle and verify its DER SHA-256 at startup/test time. Build the chain using only that pinned root plus the intermediates supplied in `x5u`; do not add the operating system's general CA store. Validate the chain at the current time for code signing, then independently require the leaf DNS SAN to match `remote-settings.content-signature.mozilla.org`. Do not accept a matching Common Name as a substitute for SAN. Match Gecko's no-OCSP/no-CRL content-signature behavior unless Mozilla changes it.
+4. Decode the `p384ecdsa` signature as URL-safe base64 raw `r || s` (96 bytes), convert it to ASN.1 DER for OpenSSL EVP verification, and verify SHA-384 over the exact `Content-Signature:\\0`-prefixed canonical message. Reject other curves, algorithms, signature lengths, duplicate signature directives, malformed PEM, and empty signature metadata. Try each candidate signature independently during key rotation; accept only if one fully verifies.
+5. Keep canonical serialization and signature verification separate and test them against Mozilla's own published source fixtures, including the known-good certificate chain/signature vector in `rc_crypto/src/contentsignature.rs` (adapted only for the pinned production root) and Firefox's canonical-serialization tests. No live catalogue data is trusted until those tests pass.
+6. A bounded Zstandard decompression interface must return both compressed and decompressed verification results and cannot expand beyond the configured per-file limit.
 
 No model catalogue is trusted merely because it was fetched over HTTPS. No resource should reach the Worker until collection authenticity, attachment integrity, compatibility, and atomic installation have all succeeded.
