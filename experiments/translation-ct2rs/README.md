@@ -207,7 +207,7 @@ dependencies before running the fixtures:
 
 ```bash
 # Debian build tools (libgomp1 is also needed at runtime if ldd reports it)
-sudo apt install build-essential cmake git libgomp1
+sudo apt install build-essential cmake git libgomp1 time
 cmake --version  # must be >= 3.24
 
 # Keep the C++ build modest on a laptop; increase only if RAM allows.
@@ -245,7 +245,7 @@ For a controlled CPU comparison, use the same converted INT8 model directory
 for every run. This isolates the runtime compute type from differences in
 model conversion. Example with the 100-sentence corpus:
 
-The complete matrix can be run after both model packages are prepared:
+The complete matrix can be run after both model packages are prepared. The runner checks for `/usr/bin/time` before starting:
 
 ```bash
 bash run_benchmarks.sh 30
