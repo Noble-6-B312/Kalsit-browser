@@ -111,8 +111,6 @@ async function fetchAsset(path) {
 
 async function loadEnginePayload(payload) {
   const modelDescriptors = payload.translationModelPayloads;
-  const totalFiles = [payload.wasmUrl];
-  for (const model of modelDescriptors) totalFiles.push(...Object.values(model.languageModelFiles));
   let estimatedTotal = 0;
   const wasmBuffer = await fetchAsset(payload.wasmUrl);
   estimatedTotal += wasmBuffer.byteLength;
@@ -121,12 +119,12 @@ async function loadEnginePayload(payload) {
   for (const descriptor of modelDescriptors) {
     const languageModelFiles = {};
     const entries = Object.entries(descriptor.languageModelFiles);
-    const buffers = await Promise.all(entries.map(([, path]) => fetchAsset(path)));
-    entries.forEach(([kind], index) => {
-      estimatedTotal += buffers[index].byteLength;
+    for (const [kind, path] of entries) {
+      const buffer = await fetchAsset(path);
+      estimatedTotal += buffer.byteLength;
       if (estimatedTotal > MAX_ENGINE_BYTES) throw new Error("Translation engine exceeds the total memory limit.");
-      languageModelFiles[kind] = { buffer: buffers[index] };
-    });
+      languageModelFiles[kind] = { buffer };
+    }
     translationModelPayloads.push({
       sourceLanguage: descriptor.sourceLanguage,
       targetLanguage: descriptor.targetLanguage,
