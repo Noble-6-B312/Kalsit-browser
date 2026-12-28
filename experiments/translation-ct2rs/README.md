@@ -72,6 +72,22 @@ python -m pip install "ctranslate2==4.9.2" "transformers[torch]==4.57.6" \
 python -m pip freeze > conversion-requirements.lock.txt
 ```
 
+The handoff into CTranslate2 is compatible with this staging format in the
+pinned versions: CTranslate2 4.9.2's Transformers converter selects the
+`MarianMTModel` loader and calls the model class's `from_pretrained()`
+method. Transformers 4.57.6 prefers a local `model.safetensors` checkpoint
+when one is present and `use_safetensors` has not been disabled. The staging
+directory intentionally contains no PyTorch `.bin` weights, so that loader
+cannot fall back to the unsafe legacy checkpoint. CTranslate2 then writes its
+own optimized `model.bin` format; that file is not a PyTorch pickle and is
+expected by the Rust runtime.
+
+Do not confuse the open CTranslate2 issue about emitting a Safetensors file
+instead of CTranslate2's own binary model format with reading a Safetensors
+checkpoint as input. Those are different formats and different conversion
+directions. The POC uses Safetensors only as a safe intermediate between
+framework conversion and CTranslate2.
+
 The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper checks the source checkpoint against the published SHA-256 before loading it. It does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It also requests Transformers loading diagnostics and refuses to save if keys are missing, unexpected, mismatched, or reported as errors. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax and TensorFlow are conversion-time dependencies only; they are not part of Kalsit's runtime.
 
 Fetch the exact immutable snapshots, including their tokenizer files:
