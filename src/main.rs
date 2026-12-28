@@ -1998,6 +1998,14 @@ fn main() -> gtk::glib::ExitCode {
                 return;
             }
         };
+        if let Err(error) = rhovian_browser::translation_assets::register(&web_context) {
+            show_alert(
+                None,
+                "No se pudo preparar el traductor",
+                &error,
+            );
+            return;
+        }
         let permission_manager = match profile::permission_store_path()
             .and_then(PermissionManager::open)
         {
