@@ -23,8 +23,15 @@ fn main() -> Result<()> {
         usage(&program);
     }
 
-    if !model_dir.join("model.bin").is_file() {
-        bail!("{} does not contain model.bin; convert a Marian model first", model_dir.display());
+    for required in ["model.bin", "source.spm", "target.spm"] {
+        let path = model_dir.join(required);
+        if !path.is_file() {
+            bail!(
+                "{} is missing required model file {}; convert the Marian model and copy both SentencePiece files",
+                model_dir.display(),
+                required
+            );
+        }
     }
 
     let input = fs::read_to_string(&input_file)
