@@ -106,25 +106,10 @@ Install only the dependencies required by each step:
   safetensors sentencepiece
 ```
 
-Use the Flax environment's `hf` command to download both immutable snapshots,
-or use another environment that has `huggingface_hub` installed. Run the
-checkpoint helper with the matching interpreter:
-
-```bash
-.venv-flax/bin/python convert_checkpoint.py \
-  upstream/opus-mt-en-es staging/opus-mt-en-es-safe \
-  --model-id Helsinki-NLP/opus-mt-en-es \
-  --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
-  --source-format flax \
-  --expected-source-sha256 14b5e0865da9b6764e18b637e7c7e34b04be927dc41a1ba97bff23962c2f5857
-
-.venv-tensorflow/bin/python convert_checkpoint.py \
-  upstream/opus-mt-es-en staging/opus-mt-es-en-safe \
-  --model-id Helsinki-NLP/opus-mt-es-en \
-  --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69 \
-  --source-format tensorflow \
-  --expected-source-sha256 9a1bab8c96a2d60c3c88c82b98e61af23e6fbb74d5a0aa3927bcf110132b86ba
-```
+Use the Flax environment's `hf` command to download both immutable
+snapshots, or use another environment that has `huggingface_hub` installed.
+After downloading and checking the snapshots, run the checkpoint helper with
+the matching interpreter as shown below.
 
 Run `ct2-transformers-converter` from the CTranslate2 environment, for example
 with `.venv-ct2/bin/ct2-transformers-converter`. Generate one environment
@@ -185,14 +170,14 @@ First create a PyTorch `safetensors` staging directory from each pinned non-PyTo
 - Spanish-to-English: `tf_model.h5` (`--source-format tensorflow`).
 
 ```bash
-python3 convert_checkpoint.py \
+.venv-flax/bin/python convert_checkpoint.py \
   upstream/opus-mt-en-es staging/opus-mt-en-es-safe \
   --model-id Helsinki-NLP/opus-mt-en-es \
   --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
   --source-format flax \
   --expected-source-sha256 14b5e0865da9b6764e18b637e7c7e34b04be927dc41a1ba97bff23962c2f5857
 
-python3 convert_checkpoint.py \
+.venv-tensorflow/bin/python convert_checkpoint.py \
   upstream/opus-mt-es-en staging/opus-mt-es-en-safe \
   --model-id Helsinki-NLP/opus-mt-es-en \
   --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69 \
