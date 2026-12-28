@@ -179,6 +179,19 @@ For a controlled CPU comparison, use the same converted INT8 model directory
 for every run. This isolates the runtime compute type from differences in
 model conversion. Example with the 100-sentence corpus:
 
+The complete matrix can be run after both model packages are prepared:
+
+```bash
+bash run_benchmarks.sh 30
+```
+
+This runs both directions, compute types `int8` and `float32`, and batch
+sizes 1, 8, and 32, with 30 measured corpus passes per configuration. It
+stores each translation output and complete stderr/`time -v` log under a
+timestamped `results/` directory. Generated models, snapshots, build output,
+and benchmark results are excluded by this directory's `.gitignore`; the
+resolved `Cargo.lock` is intentionally not ignored.
+
 ```bash
 python3 prepare_corpus.py corpus/en-es.tsv /tmp/en-es-source.txt /tmp/en-es-reference.txt
 
