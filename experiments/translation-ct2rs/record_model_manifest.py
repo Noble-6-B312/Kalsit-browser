@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 TOKENIZER_FILES = ("source.spm", "target.spm")
-SOURCE_METADATA_FILES = ("config.json", "source.spm", "target.spm")
+SOURCE_METADATA_FILES = ("config.json", "generation_config.json", "source.spm", "target.spm")
 
 
 def sha256(path: Path) -> str:
