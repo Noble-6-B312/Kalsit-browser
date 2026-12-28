@@ -8,6 +8,7 @@ import hashlib
 import importlib.metadata
 import json
 import logging
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -86,6 +87,16 @@ def main() -> int:
             f"expected {expected_hash}, got {actual_hash}"
         )
 
+    if args.source_format == "tensorflow":
+        # Transformers 4.57.6's TF model bridge expects the legacy tf-keras
+        # package when running with TensorFlow releases that bundle Keras 3.
+        os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
+        if os.environ.get("TF_USE_LEGACY_KERAS") not in ("1", "true", "True"):
+            parser.error(
+                "TensorFlow conversion requires TF_USE_LEGACY_KERAS=1; "
+                "set it before starting this script"
+            )
+
     try:
         import torch
         from safetensors import safe_open
@@ -109,8 +120,14 @@ def main() -> int:
 
     if args.source_format == "flax" and not package_version("flax"):
         parser.error("Flax source selected but the 'flax' package is not installed")
-    if args.source_format == "tensorflow" and not package_version("tensorflow"):
-        parser.error("TensorFlow source selected but the 'tensorflow' package is not installed")
+    if args.source_format == "tensorflow":
+        if not package_version("tensorflow"):
+            parser.error("TensorFlow source selected but the 'tensorflow' package is not installed")
+        if not package_version("tf-keras"):
+            parser.error(
+                "TensorFlow conversion requires the matching 'tf-keras' package "
+                "with TF_USE_LEGACY_KERAS=1"
+            )
 
     print(
         f"Loading {args.source_format} checkpoint explicitly; "
@@ -223,6 +240,8 @@ def main() -> int:
             "flax_version": package_version("flax"),
             "jax_version": package_version("jax"),
             "tensorflow_version": package_version("tensorflow"),
+            "tf_keras_version": package_version("tf-keras"),
+            "tf_use_legacy_keras": os.environ.get("TF_USE_LEGACY_KERAS"),
             "safetensors_files": [path.name for path in safe_files],
             "tensor_count": tensor_count,
             "loading_info": {
