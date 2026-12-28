@@ -49,6 +49,11 @@ def main() -> int:
     parser.add_argument("--model-id", required=True, help="Upstream model ID for provenance")
     parser.add_argument("--revision", required=True, help="Full immutable upstream commit revision")
     parser.add_argument(
+        "--expected-source-sha256",
+        required=True,
+        help="Expected SHA-256 of the selected source checkpoint file",
+    )
+    parser.add_argument(
         "--source-format",
         required=True,
         choices=("flax", "tensorflow"),
@@ -69,6 +74,16 @@ def main() -> int:
     missing = [name for name in required if not (snapshot / name).is_file()]
     if missing:
         parser.error("snapshot is missing required files: " + ", ".join(missing))
+
+    expected_hash = args.expected_source_sha256.lower()
+    if len(expected_hash) != 64 or any(char not in "0123456789abcdef" for char in expected_hash):
+        parser.error("--expected-source-sha256 must be a 64-character hexadecimal SHA-256")
+    actual_hash = sha256(snapshot / weight_file)
+    if actual_hash != expected_hash:
+        parser.error(
+            f"source checkpoint SHA-256 mismatch for {weight_file}: "
+            f"expected {expected_hash}, got {actual_hash}"
+        )
 
     try:
         import torch
