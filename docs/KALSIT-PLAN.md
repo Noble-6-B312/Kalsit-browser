@@ -1415,3 +1415,56 @@ Tareas:
 - [ ] Consultar al equipo de Remote Settings antes de adoptar un cliente derivado.
 - [ ] Completar la evaluación de límites de tamaño, adjuntos y commit transaccional antes del descargador.
 - [ ] No implementar todavía el descargador ni aceptar modelos basándose solo en el registro GCS.
+
+
+### Reconciliación del estado actual de Firefox y las colecciones v2
+
+Se volvió a comprobar el código actual de `mozilla/gecko-dev` en la rama `master`, en lugar de depender de notas históricas sobre la migración a colecciones v2.
+
+#### Estado observado en el código actual
+
+- Archivo: `toolkit/components/translations/actors/TranslationsParent.sys.mjs`.
+- Revisión consultada: `5a2be62a779f8ef26067cd3045a36f9339f48e50`.
+- `#getTranslationModelsRemoteClient()` instancia `lazy.RemoteSettings("translations-models")`.
+- `#getTranslationsWasmRemoteClient()` instancia `lazy.RemoteSettings("translations-wasm")`.
+- En este archivo no aparecen los nombres `translations-models-v2` ni `translations-wasm-v2`.
+- El archivo declara `VERIFY_SIGNATURES_FROM_FS = false` y explica que Firefox no comprueba firmas al cargar archivos ya guardados en disco porque hacerlo requiere red y la traducción debe funcionar offline. Esto se refiere a la verificación local al cargar desde FS; no debe interpretarse como prueba de que Firefox no verifique la colección durante la sincronización remota.
+
+Una incidencia de octubre de 2025 documentó que Firefox 145 pasó a consultar `translations-wasm-v2` y tuvo un problema temporal de filtros. La diferencia con el código actual consultado debe tratarse como una discrepancia entre revisiones/etapas históricas, no como prueba de que el runtime actual consuma v2. La conclusión válida para esta auditoría es la que se puede reproducir en la revisión de código consultada: los clientes creados por este archivo usan los nombres v1.
+
+#### No confundir versión de colección y versión de API
+
+La existencia de una colección llamada `translations-models-v2` no demuestra por sí sola que el consumidor use el endpoint HTTP `/v2`. La documentación oficial de Remote Settings describe `/v2` como una API cuyo despliegue empezó a finales de 2025 y recomienda el endpoint `/changeset?_expected=...`; también documenta el uso extendido de `/v1`. Son dimensiones distintas:
+- nombre/esquema de la colección;
+- versión del endpoint HTTP;
+- versión del cliente y del contrato de firma.
+
+No se debe construir una URL deduciendo la versión HTTP a partir del sufijo de la colección. El endpoint de producción de la colección de traducciones sigue pendiente de lectura directa y validación.
+
+#### Consecuencias para Kalsit
+
+1. Mantener separadas las implementaciones de API v1 y v2 hasta saber cuál es el contrato vigente de la colección objetivo.
+2. No usar el estado `Release` de GCS como prueba de autenticidad.
+3. Verificar la firma de la colección y los hashes/tamaños de cada adjunto durante la descarga.
+4. Guardar un manifiesto local verificable (identidad del registro, versión, hash del adjunto, hash del contenido descomprimido, motor compatible y fecha de validación).
+5. En sesiones offline, volver a comprobar la integridad local contra ese manifiesto, sin requerir una consulta de red. Si el manifiesto o archivo no coincide, aislar el archivo y no cargarlo.
+6. No interpretar la política de Firefox de omitir la comprobación de firmas en cada lectura desde disco como una recomendación de omitir la verificación inicial o la integridad local.
+
+#### Evidencia de los registros v2
+
+Se encontró una implementación independiente que documenta el esquema observado para `translations-models-v2`: `sourceLanguage`, `targetLanguage`, `fileType`, `architecture`, `version`, `decompressedHash`, `decompressedSize`, adjuntos zstd y hash/tamaño comprimidos. Es una pista técnica útil para preparar el parser, pero no se considera evidencia primaria suficiente para aceptar modelos. Los registros reales de producción, filtros y firmas siguen sin estar recuperados ni verificados.
+
+Fuentes:
+- Código actual de Mozilla: https://github.com/mozilla/gecko-dev/blob/master/toolkit/components/translations/actors/TranslationsParent.sys.mjs (revisión `5a2be62a779f8ef26067cd3045a36f9339f48e50`).
+- Tipos de Firefox: https://github.com/mozilla/gecko-dev/blob/master/toolkit/components/translations/translations.d.ts (revisión `52549bb15632b2fca73f59023cdd51249ecd81de`).
+- Bugzilla 1994209, nota histórica sobre la transición a `translations-wasm-v2`: https://bugzilla.mozilla.org/show_bug.cgi?id=1994209
+- Remote Settings Client Specifications: https://remote-settings.readthedocs.io/en/main/client-specifications.html
+- Documentación independiente del esquema de `translations-models-v2` (solo referencia secundaria, no fuente de confianza): https://tangled.org/burrito.space/peek/blob/main/apps/desktop/features/translate/DESIGN.md
+
+Tareas:
+- [x] Volver a inspeccionar los nombres de colección usados por el código Firefox actual.
+- [x] Confirmar que la comprobación de firmas desde FS está desactivada en el archivo actual consultado y delimitar qué significa.
+- [x] Separar nombre de colección de versión de endpoint HTTP.
+- [ ] Obtener los registros reales de producción y el contrato de API utilizado por la colección de modelos v2.
+- [ ] Validar firmas y adjuntos reales para español ↔ inglés.
+- [ ] Diseñar y documentar el manifiesto local y la verificación offline de archivos previamente aceptados.
