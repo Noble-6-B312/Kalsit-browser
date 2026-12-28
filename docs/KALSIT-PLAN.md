@@ -1576,3 +1576,47 @@ La especificación oficial de Remote Settings desaconseja expresamente crear cli
 - [ ] Consultar al equipo de Remote Settings de Mozilla y evaluar primero el cliente oficial reutilizable.
 - [ ] Obtener y verificar los metadatos reales de adjuntos comprimidos (hash, tamaño, MIME y ubicación) para es ↔ en.
 - [ ] Completar pruebas negativas de firma, esquema, filtros, adjuntos y descompresión antes de diseñar el descargador.
+
+
+### Evaluación del cliente Rust oficial de Remote Settings (28-12-2026)
+
+Se inspeccionó el cliente Rust de Mozilla en `mozilla/application-services`, revisión `a6b1d205afbf7cf118051ce97705ceb1c69288c2`, para comprobar si Kalsit puede reutilizarlo en lugar de crear un cliente independiente.
+
+#### Lo que sí ofrece
+
+- El crate `remote_settings` está publicado bajo MPL-2.0.
+- Tiene un servicio y clientes por colección, caché SQLite, sincronización por changesets, descarga de adjuntos, filtros JEXL y manejo de backoff.
+- La configuración actual del cliente Rust construye URLs de producción bajo `/v2`; no debe confundirse con el runtime Gecko de escritorio inspeccionado antes, que en la revisión consultada instanciaba las colecciones legacy `translations-models` y `translations-wasm`.
+- La API permite crear un cliente por nombre de colección; la lista de colecciones empaquetadas por defecto incluye `translations-models` y `translations-wasm`, pero no `translations-models-v2`.
+
+#### Por qué no es una dependencia directa adecuada todavía
+
+- No es un crate independiente ligero: depende de componentes internos de Application Services, incluyendo `viaduct`, `error-support`, `metrics-support`, `sql-support` y `firefox-versioning`.
+- Incluye SQLite mediante `rusqlite` con `bundled`, además de JEXL, UniFFI y otras dependencias.
+- La verificación de firmas es una feature opcional (`signatures`) y no está activada por defecto. El changelog de la revisión consultada dice que esa feature no está habilitada en los builds distribuidos; además, el comportamiento actual conserva los datos sincronizados y registra el error de firma como no fatal mientras se prepara el endurecimiento.
+- La feature de firmas depende de `rc_crypto`, que a su vez usa `nss-as` y código interno del workspace Mozilla. No es la alternativa pequeña y autónoma `rustls-webpki + ring` que se había considerado para un prototipo.
+- La lista de datos empaquetados de la revisión consultada todavía no incluye `translations-models-v2`; aunque la API de cliente admite un nombre dinámico, no demuestra por sí sola compatibilidad validada con el esquema, filtros y adjuntos actuales de esa colección.
+
+#### Decisión provisional
+
+No integrar el workspace de Application Services completo ni depender del crate tal cual. Tampoco copiar solo su capa de firma sin validar el contrato de certificados, serialización y política de errores. Mantenerlo como referencia oficial de comportamiento y candidato a reutilización selectiva.
+
+Antes de implementar un cliente propio o derivado, consultar al equipo de Remote Settings de Mozilla, tal como exige su recomendación para nuevos clientes. La decisión debe priorizar una integración oficialmente aceptada, verificación estricta de firmas y compatibilidad demostrada con `translations-models-v2`.
+
+Fuentes primarias:
+- Cargo.toml del cliente Rust: https://github.com/mozilla/application-services/blob/a6b1d205afbf7cf118051ce97705ceb1c69288c2/components/remote_settings/Cargo.toml
+- API pública del cliente: https://github.com/mozilla/application-services/blob/a6b1d205afbf7cf118051ce97705ceb1c69288c2/components/remote_settings/src/lib.rs
+- Configuración de endpoint /v2: https://github.com/mozilla/application-services/blob/a6b1d205afbf7cf118051ce97705ceb1c69288c2/components/remote_settings/src/config.rs
+- Implementación de sincronización y colecciones empaquetadas: https://github.com/mozilla/application-services/blob/a6b1d205afbf7cf118051ce97705ceb1c69288c2/components/remote_settings/src/client.rs
+- Verificación de firma: https://github.com/mozilla/application-services/blob/a6b1d205afbf7cf118051ce97705ceb1c69288c2/components/remote_settings/src/signatures.rs
+- Dependencias NSS de `rc_crypto`: https://github.com/mozilla/application-services/blob/a6b1d205afbf7cf118051ce97705ceb1c69288c2/components/support/rc_crypto/Cargo.toml
+- Changelog de Application Services: https://github.com/mozilla/application-services/blob/a6b1d205afbf7cf118051ce97705ceb1c69288c2/CHANGELOG.md
+
+Tareas:
+- [x] Comprobar que existe un cliente Rust oficial de Remote Settings.
+- [x] Revisar licencia, dependencias, endpoint, caché, JEXL, adjuntos y API por colección.
+- [x] Confirmar que su verificación de firmas es opcional y no está activada por defecto.
+- [x] Confirmar el acoplamiento de `rc_crypto` a NSS y Application Services.
+- [x] Descartar su integración directa como dependencia pequeña de Kalsit.
+- [ ] Consultar a Mozilla si existe una vía de integración recomendada para un navegador GTK/WebKitGTK independiente.
+- [ ] Confirmar con pruebas contra fixtures reales que cualquier opción elegida aplica fail-closed ante firmas inválidas.
