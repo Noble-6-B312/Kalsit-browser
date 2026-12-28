@@ -36,7 +36,23 @@ Prioridades generales:
 5. Interfaz clara, consistente y accesible.
 6. Funciones avanzadas, solo después de revisar su viabilidad y mantenimiento.
 
-**Principio rector: primero terminar bien lo esencial; después ampliar.**
+**Principio rector: primero conocer qué capacidades podemos construir y con qué tecnología; después diseñar e implementar la función y su interfaz.** No se debe descartar una función solo porque todavía no tenga backend en Kalsit. Se investiga su viabilidad, se decide una implementación y entonces se planifica su botón, ajustes y experiencia de usuario.
+
+## Lenguajes y tecnologías
+
+Kalsit no tiene que limitarse a un único lenguaje. Los navegadores reales combinan lenguajes y tecnologías según la responsabilidad de cada capa.
+
+- **Rust:** lenguaje principal para la lógica propia de Kalsit, coordinación de funciones, estado y componentes nuevos cuando haya bibliotecas adecuadas.
+- **C / GObject:** base de GTK, GLib, libadwaita y gran parte de las APIs de WebKitGTK. Se consume mediante bindings; no es necesario reescribir esas bibliotecas en Rust.
+- **C++:** lenguaje de partes internas de WebKit y de proyectos como Orion Linux. Puede ser candidato para un componente aislado si la integración y el coste de mantenimiento lo justifican.
+- **JavaScript:** lenguaje de páginas web y posible tecnología para extensiones, integración con DOM o componentes ejecutados dentro del entorno web. Nunca debe recibir privilegios nativos innecesarios.
+- **CSS:** estilos de la interfaz y de páginas; mantener separados los estilos GTK y los estilos web.
+- **Python:** posible herramienta o proceso auxiliar para tareas especializadas, prototipos o motores que no tengan bindings prácticos. Evitar exigir un entorno Python completo al usuario si existe una alternativa nativa más ligera.
+- **Blueprint / XML / JSON / TOML y otros formatos:** definición de interfaces, recursos y configuración; no son sustitutos de la lógica del programa.
+
+No añadir un lenguaje por moda ni convertir Kalsit en una colección de procesos. Cada tecnología debe tener una frontera clara, una función concreta, comunicación documentada y un coste de instalación/mantenimiento aceptable. Preferir una biblioteca integrada directamente cuando sea viable; usar procesos auxiliares solo cuando el aislamiento, la licencia o la arquitectura lo justifiquen.
+
+La combinación exacta se decidirá por componente. Que un navegador use varios lenguajes no significa que debamos copiar toda su arquitectura.
 
 # 2. Reglas permanentes: las 4 D
 
@@ -227,12 +243,30 @@ Primero se comprobará qué ofrece actualmente Kalsit y qué puede resolver WebK
 
 **Dirección inicial:** utilizar primero los mecanismos nativos de WebKitGTK; no crear un sistema paralelo si el motor ya ofrece el aislamiento requerido.
 
-## Traducción
+## Traducción de páginas — auditoría prioritaria
 
-- [?] Investigar motores y bibliotecas abiertos que puedan ejecutarse localmente o integrarse sin servicio propietario obligatorio.
-- [ ] Comparar calidad, tamaño, idiomas, consumo, privacidad y licencias.
-- [ ] Definir claramente si la traducción es local o depende de un servicio externo.
-- [ ] No enviar contenido de páginas a terceros sin consentimiento explícito.
+La traducción es una capacidad deseada del navegador y debe investigarse desde el principio, no descartarse por no tener todavía un botón o backend.
+
+Candidatos iniciales:
+
+- **Bergamot / Firefox Translations:** motor de traducción neuronal local utilizado por Firefox. Bergamot adapta Marian NMT y expone una API WASM; requiere estudiar integración, tamaño de modelos, idiomas disponibles, licencias de código y modelos, memoria y compatibilidad fuera de Gecko.
+- **Argos Translate:** motor abierto escrito en Python, con paquetes de modelos instalables y traducción local. Investigar si conviene integrarlo como biblioteca/proceso auxiliar o si su runtime y dependencias son demasiado pesados para Kalsit.
+- **LibreTranslate:** API autoalojable basada en Argos Translate. Puede servir como backend opcional, pero no equivale a traducción integrada/offline por defecto; revisar AGPL-3.0, operación del servidor, privacidad y disponibilidad.
+- **Otros motores locales:** investigar alternativas mantenidas y sus modelos, runtimes y licencias antes de elegir.
+
+Tareas:
+
+- [ ] Comparar calidad real para pares de idiomas útiles, incluido español ↔ inglés.
+- [ ] Comprobar cobertura de idiomas y disponibilidad de modelos.
+- [ ] Medir tamaño de descarga, almacenamiento, RAM, CPU y tiempo de traducción.
+- [ ] Revisar si la traducción conserva HTML, enlaces, estructura, atributos y contenido dinámico sin romper la página.
+- [ ] Estudiar detección de idioma, selección manual, exclusiones por sitio y restauración del texto original.
+- [ ] Revisar licencias por separado: motor, código adaptador, modelos y datasets.
+- [ ] Decidir si el modo local es la opción predeterminada y si se permite un servidor externo opcional.
+- [ ] No enviar el contenido de páginas a terceros sin consentimiento explícito.
+- [ ] Diseñar la UI de traducción después de seleccionar y validar un backend real.
+
+**Dirección inicial:** priorizar traducción local y privacidad. No asumir que Bergamot puede integrarse directamente sin adaptar su capa de integración de Firefox; tampoco asumir que Argos será ligero solo por ser abierto.
 
 ## Importación y exportación de marcadores
 
@@ -415,16 +449,6 @@ No intentar implementar todas las funciones en paralelo. Seguir este orden y rev
 - [ ] Revisar errores de GTK/WebKit, ownership, callbacks y cierre de ventanas.
 - [ ] Registrar resultados por separado; no marcar como estable sin prueba funcional.
 
-## Etapa C — Auditoría de código reutilizable
-
-- [ ] Auditar Epiphany y WebKitGTK para permisos, descargas, privacidad y perfiles.
-- [ ] Auditar Orion por componentes y licencias, sin asumir que su código es modular.
-- [ ] Auditar bibliotecas Rust de bloqueo de contenido.
-- [ ] Evaluar integración de contraseñas con gestores externos.
-- [ ] Revisar límites y opciones reales de extensiones.
-- [ ] Elaborar matriz comparativa y decidir qué reutilizar, adaptar o descartar.
-- [ ] No incorporar dependencias hasta cerrar la revisión de licencia, seguridad y mantenimiento.
-
 ## Etapa D — Privacidad y seguridad
 
 - [ ] Auditoría de permisos por sitio.
@@ -436,15 +460,16 @@ No intentar implementar todas las funciones en paralelo. Seguir este orden y rev
 - [ ] Revisión de actualizaciones de listas y dependencias.
 - [ ] Documentar qué datos se guardan y dónde.
 
-## Etapa E — Funciones avanzadas
+## Etapa E — Funciones aprobadas por auditoría
 
 Solo después de validar la base:
 
+- [ ] Implementar traducción según la decisión técnica de la Etapa A.
+- [ ] Implementar bloqueo de contenido según la decisión técnica de la Etapa A.
 - [ ] Grupos de pestañas.
 - [ ] Perfiles y sesiones con aislamiento.
 - [ ] Importar/exportar marcadores.
 - [ ] Autocompletado.
-- [ ] Traducción.
 - [ ] Extensiones, si la viabilidad técnica y de seguridad queda demostrada.
 - [ ] Funciones adicionales que aporten valor y no dupliquen WebKitGTK.
 
@@ -505,7 +530,10 @@ Ejecutar los tres cuando el conjunto de cambios lo amerite; si una tanda requier
 - No usar GitHub Actions.
 - El usuario compila y prueba localmente en Debian.
 - Reutilizar primero WebKitGTK y bibliotecas independientes.
+- Kalsit puede combinar Rust con C, C++, JavaScript, CSS y otros lenguajes si cada uno tiene una responsabilidad clara y una integración mantenible.
+- La auditoría técnica precede al diseño definitivo de las opciones avanzadas de UI.
 - Estudiar Epiphany, Orion, Firefox, Brave y Chromium con criterios de compatibilidad, licencia, seguridad y mantenimiento.
+- La traducción de páginas es una capacidad deseada; investigar motores locales antes de decidir su implementación y UI.
 - Mantener los tres accesos superiores del menú inspirados en Chrome.
 - Quitar Recargar y Detener del menú porque ya están en la barra superior.
 - No crear UI para funciones sin backend real.
@@ -543,14 +571,29 @@ Los identificadores anteriores son referencias del historial compartido; confirm
 
 # 13. Próximo paso inmediato
 
-**Cerrar la tanda actual de interfaz y menú**, sin abrir todavía una implementación grande de funciones avanzadas:
+**Iniciar la auditoría técnica antes de cerrar el diseño definitivo del menú y las funciones avanzadas:**
 
-1. Inspeccionar el estado actual de la rama.
-2. Corregir el dragón/halo y el recorte del menú.
-3. Mantener los tres accesos grandes superiores.
-4. Quitar Recargar y Detener del menú.
-5. Confirmar los callbacks y evitar opciones ficticias.
-6. Entregar el cambio para que el usuario lo compile y pruebe.
-7. Después iniciar la auditoría comparativa de código abierto por función, empezando por WebKitGTK/Epiphany y Orion.
+1. Auditar dependencias, módulos y lenguajes reales de Kalsit.
+2. Revisar primero las capacidades nativas de WebKitGTK y Epiphany.
+3. Estudiar Orion por componentes, sin copiar su arquitectura completa.
+4. Investigar primero la traducción local (Bergamot y Argos) y después el resto de capacidades.
+5. Comparar licencias, dependencias, consumo, integración y mantenimiento.
+6. Decidir qué funciones son viables y qué tecnología utilizar.
+7. Actualizar el menú y los ajustes conforme a las capacidades aprobadas.
+8. Después cerrar la tanda visual pendiente y validar localmente.
 
 **El plan es vivo:** iremos marcando, revisando y tachando tareas conforme exista evidencia. No se considera una promesa de que todas las funciones se implementarán; cada una debe superar la evaluación técnica antes de entrar en Kalsit.
+
+
+## Actualización — 2026-12-27: auditoría técnica como prioridad
+
+- El usuario decidió adelantar la auditoría técnica de componentes antes de cerrar la tanda visual del menú.
+- Motivo: Kalsit debe investigar e incorporar capacidades deseadas (por ejemplo, traducción de páginas) en lugar de omitirlas simplemente porque todavía no existe un backend.
+- Se reconoce que los navegadores son proyectos multilenguaje. Rust seguirá siendo el lenguaje principal de la lógica propia, pero C/C++, JavaScript, CSS, Python y formatos de interfaz/configuración pueden formar parte de la solución cuando exista una razón técnica y límites claros.
+- Se revisó el `Cargo.toml` de la rama `ui/pestanas-propias`: actualmente declara `gtk4`, `libadwaita`, `webkit6`, `url`, `serde`, `serde_json`, `sha2` y `reqwest`. El código usa bindings Rust para GTK/WebKitGTK y módulos propios de la aplicación. Esta es una inspección parcial; falta revisar el árbol completo y dependencias transitivas/nativas.
+- Candidatos iniciales de traducción:
+  - Bergamot / Firefox Translations: traducción neuronal local, API WASM y modelos separados; investigar el acoplamiento de la integración Firefox, compatibilidad, tamaño y licencias de modelos.
+  - Argos Translate: biblioteca Python local con modelos instalables; evaluar peso del runtime y si conviene proceso auxiliar.
+  - LibreTranslate: API autoalojable basada en Argos; considerar solo como backend opcional, revisando AGPL-3.0 y privacidad.
+- No se ha seleccionado ni integrado ningún motor de traducción. Esta actualización registra líneas de investigación, no una implementación.
+- Próximo paso: completar matriz comparativa empezando por traducción, WebKitGTK/Epiphany y Orion; después adblock y gestores externos de contraseñas.
