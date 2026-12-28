@@ -162,6 +162,7 @@ pub(crate) fn build(
     add_icon.set_pixel_size(32);
     add_icon.set_halign(gtk::Align::Center);
     add_icon.set_valign(gtk::Align::Center);
+    add_icon.set_margin_start(4);
     add_tile.append(&add_icon);
     add_content.append(&add_tile);
     let add_label = gtk::Label::new(Some("Agregar"));

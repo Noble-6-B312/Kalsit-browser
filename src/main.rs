@@ -1187,6 +1187,7 @@ pub(crate) fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_i
     };
     icon.set_halign(gtk::Align::Center);
     icon.set_valign(gtk::Align::Center);
+    icon.set_margin_start(4);
     tile.append(&icon);
     let title = gtk::Label::new(Some(label));
     title.add_css_class("kalsit-shortcut-label");
@@ -2227,9 +2228,7 @@ fn main() -> gtk::glib::ExitCode {
         menu_extensions.set_tooltip_text(Some("El gestor de extensiones todavía no está disponible para WebKitGTK."));
         add_menu_row(&menu_extensions, "Extensiones", &menu_rows, &mut searchable_menu_buttons);
 
-        let menu_clear_data = ui::menu::action_button("edit-clear-symbolic", "Eliminar datos de navegación", "");
-        menu_clear_data.set_sensitive(false);
-        menu_clear_data.set_tooltip_text(Some("La gestión de borrado de datos aún no está conectada."));
+        let menu_clear_data = ui::menu::action_button("edit-clear-symbolic", "Eliminar datos de navegación", "Ctrl+Shift+Del");
         add_menu_row(&menu_clear_data, "Eliminar datos de navegación", &menu_rows, &mut searchable_menu_buttons);
 
         menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -2757,6 +2756,53 @@ fn main() -> gtk::glib::ExitCode {
                 });
                 operation.run_dialog(parent.as_ref());
             }
+        });
+
+        let data_manager_for_clear = session.website_data_manager();
+        let history_for_clear = Rc::clone(&history);
+        let history_list_for_clear = history_list.downgrade();
+        let menu_for_clear = main_menu.clone();
+        menu_clear_data.connect_clicked(move |button| {
+            let parent = button.root()
+                .and_then(|root| root.downcast::<gtk::Window>().ok());
+            let data_manager = data_manager_for_clear.clone();
+            let history = Rc::clone(&history_for_clear);
+            let history_list = history_list_for_clear.clone();
+            let menu = menu_for_clear.clone();
+            choose_alert(
+                parent.as_ref(),
+                "Eliminar datos de navegación",
+                "Se eliminarán cookies, caché y datos almacenados por los sitios web, además del historial de navegación de Kalsit. Esta acción puede cerrar tus sesiones en páginas web.",
+                &["Cancelar", "Eliminar datos"],
+                0,
+                move |response| {
+                    if !matches!(response, Ok(1)) {
+                        return;
+                    }
+                    if let Some(manager) = data_manager {
+                        manager.clear(
+                            webkit6::WebsiteDataTypes::ALL,
+                            0,
+                            None,
+                            move |result| {
+                                match result {
+                                    Ok(()) => eprintln!("Kalsit: datos de sitios web eliminados."),
+                                    Err(error) => eprintln!("Kalsit: no se pudieron eliminar los datos de sitios web: {error}"),
+                                }
+                            },
+                        );
+                    }
+                    if let Err(error) = history.borrow_mut().clear() {
+                        eprintln!("Kalsit: no se pudo limpiar el historial: {error}");
+                    }
+                    if let Some(list) = history_list.upgrade() {
+                        while let Some(child) = list.first_child() {
+                            list.remove(&child);
+                        }
+                    }
+                    menu.popdown();
+                },
+            );
         });
 
         let app_for_quit = app.clone();
