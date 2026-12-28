@@ -55,6 +55,7 @@ pub fn install_model_set(root:&Path,source:&str,target:&str,files:&[ModelFileInp
 }
 
 pub fn resolve_active_file(root:&Path,relative:&str)->Option<PathBuf>{
+    if !real_dir(root){return None}
     let mut p=Path::new(relative).components();
     let pair=p.next()?.as_os_str().to_str()?;let name=p.next()?.as_os_str().to_str()?;
     if p.next().is_some()||!valid_pair(pair)||!valid_name(name){return None}
@@ -138,7 +139,7 @@ fn file_hash_matches(path:&Path,expected:&str)->Result<bool,String>{
     }
     Ok(hasher.finalize().as_slice()==expected.as_slice())
 }
-fn create_staging(parent:&Path)->Result<PathBuf,String>{for _ in 0..32{let p=parent.join(format!(".stage-{}-{}",std::process::id(),SEQ.fetch_add(1,Ordering::Relaxed)));match fs::create_dir(&p){Ok(())=>{private_dir(&p)?;return Ok(p)},Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,Err(e)=>return Err(e.to_string())}}Err("No se pudo reservar staging".into())}
+fn create_staging(parent:&Path)->Result<PathBuf,String>{for _ in 0..32{let p=parent.join(format!(".stage-{}-{}",std::process::id(),SEQ.fetch_add(1,Ordering::Relaxed)));match fs::create_dir(&p){Ok(())=>{if let Err(error)=private_dir(&p){let _=fs::remove_dir(&p);return Err(error)}return Ok(p)},Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,Err(e)=>return Err(e.to_string())}}Err("No se pudo reservar staging".into())}
 fn atomic_replace(parent:&Path,name:&str,bytes:&[u8])->Result<(),String>{
     for _ in 0..32{let p=parent.join(format!(".pointer-{}-{}.tmp",std::process::id(),SEQ.fetch_add(1,Ordering::Relaxed)));match OpenOptions::new().write(true).create_new(true).open(&p){Ok(mut f)=>{let r=(||{private_file(&f)?;f.write_all(bytes).map_err(|e|e.to_string())?;f.sync_all().map_err(|e|e.to_string())?;drop(f);fs::rename(&p,parent.join(name)).map_err(|e|e.to_string())?;sync_dir(parent)})();if r.is_err(){let _=fs::remove_file(p);}return r},Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,Err(e)=>return Err(e.to_string())}}
     Err("No se pudo reservar puntero temporal".into())
