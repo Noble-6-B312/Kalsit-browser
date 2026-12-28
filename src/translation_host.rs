@@ -26,6 +26,7 @@ struct HostState {
 /// message channel.
 pub struct TranslationHost {
     view: WebView,
+    attached: Cell<bool>,
     started: Cell<bool>,
     // Keep the manager alive for exactly as long as its WebView/channel.
     manager: UserContentManager,
@@ -116,13 +117,18 @@ impl TranslationHost {
             ));
         });
 
-        Ok(Self { view, started: Cell::new(false), manager, state })
+        Ok(Self {
+            view,
+            attached: Cell::new(false),
+            started: Cell::new(false),
+            manager,
+            state,
+        })
     }
 
-    /// Attach the worker host to a mapped GTK hierarchy without taking visible space.
-    /// WebKit needs a rooted widget for reliable page/Worker execution.
+    /// Attach the worker host to the browser window without taking visible space.
     pub fn attach_to_overlay(&self, overlay: &webkit6::gtk::Overlay) {
-        if self.started.replace(true) {
+        if self.attached.replace(true) {
             return;
         }
         self.view.set_size_request(1, 1);
@@ -132,7 +138,13 @@ impl TranslationHost {
         self.view.set_can_target(false);
         self.view.set_focusable(false);
         overlay.add_overlay(&self.view);
-        self.view.load_uri(HOST_URI);
+    }
+
+    /// Start loading only after the overlay is attached to a presented window.
+    pub fn start(&self) {
+        if self.attached.get() && !self.started.replace(true) {
+            self.view.load_uri(HOST_URI);
+        }
     }
 
     pub fn is_ready(&self) -> bool {
