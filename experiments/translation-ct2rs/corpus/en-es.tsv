@@ -92,7 +92,7 @@ E09	edge-cases	Send the file to support@example.org before 17:30 UTC.	Envía el 
 E10	edge-cases	The label contains an em dash — and an ellipsis…	La etiqueta contiene una raya — y puntos suspensivos…
 E11	edge-cases	Do not translate the product name "Silver Pine".	No traduzcas el nombre del producto "Silver Pine".
 E12	edge-cases	The value x < 5 is valid, but x >= 5 is not.	El valor x < 5 es válido, pero x >= 5 no lo es.
-E13	edge-cases	The first line\ncontinues on a second line.	La primera línea\ncontinúa en una segunda línea.
+E13	edge-cases	The first line ends here; the next line begins below.	La primera línea\ncontinúa en una segunda línea.
 E14	edge-cases	She said, "I'll check again," but didn't give a date.	Ella dijo: «Volveré a comprobarlo», pero no indicó una fecha.
 E15	edge-cases	Use 5 GB of storage, not 5 GiB, in this example.	Usa 5 GB de almacenamiento, no 5 GiB, en este ejemplo.
 E16	edge-cases	The file name ends with .tar.gz, not .tar.gzip.	El nombre del archivo termina en .tar.gz, no en .tar.gzip.
