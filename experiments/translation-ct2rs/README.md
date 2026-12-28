@@ -54,7 +54,7 @@ do not rely on the converter's `--revision` option to pin copied tokenizer files
   ([model card](https://huggingface.co/Helsinki-NLP/opus-mt-en-es)).
 - Spanish to English:
   `Helsinki-NLP/opus-mt-es-en` at
-  `c96e2c5399ebfae4fc43d9669556b9afa74bb69d`
+  `c96e2c5399ebfae4fc43d9669556b9afa74bb69`
   ([model card](https://huggingface.co/Helsinki-NLP/opus-mt-es-en)).
 
 Download each complete model snapshot to a local directory first. This is
@@ -64,15 +64,15 @@ important for reproducibility: in CTranslate2 4.9.2 the converter's
 repository ID plus `--revision` alone can therefore mix model weights and
 SentencePiece files from different revisions.
 
-Install the pinned converter plus the Transformers/Flax conversion stack in a dedicated Python virtual environment. The Transformers version below is the known baseline from the earlier investigation; record the complete resolved versions after the local conversion succeeds:
+Install the pinned converter plus the Transformers and alternate-checkpoint conversion stack in a dedicated Python virtual environment. The Transformers version below is the known baseline from the earlier investigation; record the complete resolved versions after the local conversion succeeds:
 
 ```bash
 python -m pip install "ctranslate2==4.9.2" "transformers[torch]==4.57.6" \
-  "jax[cpu]" flax safetensors sentencepiece huggingface_hub
+  "jax[cpu]" flax tensorflow safetensors sentencepiece huggingface_hub
 python -m pip freeze > conversion-requirements.lock.txt
 ```
 
-The Flax route is deliberate: the source snapshot includes `flax_model.msgpack`. The helper loads that file explicitly with `from_flax=True`, then saves a PyTorch checkpoint using `safe_serialization=True`. It does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint. JAX/Flax are conversion-time dependencies only; they are not part of Kalsit's runtime.
+The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint. JAX/Flax and TensorFlow are conversion-time dependencies only; they are not part of Kalsit's runtime.
 
 Fetch the exact immutable snapshots, including their tokenizer files:
 
@@ -82,22 +82,27 @@ hf download Helsinki-NLP/opus-mt-en-es \
   --local-dir upstream/opus-mt-en-es
 
 hf download Helsinki-NLP/opus-mt-es-en \
-  --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69d \
+  --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69 \
   --local-dir upstream/opus-mt-es-en
 ```
 
-First create a PyTorch `safetensors` staging directory from each pinned Flax checkpoint:
+First create a PyTorch `safetensors` staging directory from each pinned non-PyTorch checkpoint. The source format differs by direction:
+
+- English-to-Spanish: `flax_model.msgpack` (`--source-format flax`).
+- Spanish-to-English: `tf_model.h5` (`--source-format tensorflow`).
 
 ```bash
-python3 convert_flax_checkpoint.py \
+python3 convert_checkpoint.py \
   upstream/opus-mt-en-es staging/opus-mt-en-es-safe \
   --model-id Helsinki-NLP/opus-mt-en-es \
-  --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab
+  --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
+  --source-format flax
 
-python3 convert_flax_checkpoint.py \
+python3 convert_checkpoint.py \
   upstream/opus-mt-es-en staging/opus-mt-es-en-safe \
   --model-id Helsinki-NLP/opus-mt-es-en \
-  --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69
+  --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69 \
+  --source-format tensorflow
 ```
 
 Inspect each `conversion-provenance.json` and confirm that the output contains
@@ -146,7 +151,7 @@ python3 record_model_manifest.py \
 
 python3 record_model_manifest.py \
   Helsinki-NLP/opus-mt-es-en \
-  c96e2c5399ebfae4fc43d9669556b9afa74bb69d \
+  c96e2c5399ebfae4fc43d9669556b9afa74bb69 \
   4.9.2 upstream/opus-mt-es-en models/opus-mt-es-en-ct2 \
   models/opus-mt-es-en-ct2/manifest.json
 ```
