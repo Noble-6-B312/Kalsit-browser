@@ -1728,3 +1728,16 @@ Tareas:
 - [ ] Actualizar la referencia de fuente fijada en la futura receta de artefactos de Kalsit.
 - [ ] Crear un wrapper de build reproducible y mínimo, sin incorporar Taskcluster ni el workspace de Firefox.
 - [ ] Generar artefactos desde el nuevo pin en un entorno de mantenedor y verificar sus hashes.
+
+
+#### Ejecución del build upstream sin Taskcluster ni Docker
+
+Se inspeccionó inference/scripts/detect_docker.py y Taskfile.yml en el pin eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d.
+
+- detect_docker.py permite ejecución en host si ALLOW_RUN_ON_HOST=1; sin esa variable exige ejecutarse dentro de Docker.
+- El build-bergamot.py de Firefox invoca Task y usa Docker por defecto, por lo que no conviene copiar ese wrapper a Kalsit.
+- El script upstream inference/scripts/build-wasm.py se puede ejecutar directamente con ALLOW_RUN_ON_HOST=1. Él mismo actualiza submódulos, instala/activa Emscripten 3.1.8, configura CMake, ejecuta make, aplica el parche GEMM y genera el JS con loadBergamot(Module).
+- Este camino evita depender de Taskcluster, del wrapper de Firefox y de Docker; sí exige un entorno de mantenedor con git, Python 3, CMake, Make y las herramientas nativas necesarias para compilar. No se ha ejecutado el build.
+
+La receta de Kalsit puede clonar el commit exacto, ejecutar el script upstream en modo host y copiar los dos artefactos resultantes al directorio de recursos del navegador. Antes de escribirla, falta revisar las dependencias nativas declaradas por el CMake del pin y decidir cómo fijar/verificar hashes de salida.
+
