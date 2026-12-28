@@ -171,8 +171,9 @@ arguments, in that order. Defaults are 5 measured passes, batch size 8, and
 the model's saved compute type. Supported compute types are `default`,
 `auto`, `int8`, `int8_float32`, and `float32`. Each pass translates the
 entire input file in chunks of the selected batch size. It prints the first
-pass's translations once and sends model-load time, first-pass time, p50/p95,
-average pass latency, average time per sentence, and throughput to stderr.
+pass's translations once and reports model-load time, first-pass time, p50/p95
+individual batch latency, p50/p95 full-corpus pass latency, average batch
+latency, average time per sentence, and throughput to stderr.
 
 For a controlled CPU comparison, use the same converted INT8 model directory
 for every run. This isolates the runtime compute type from differences in
@@ -199,14 +200,16 @@ all differences to runtime compute type: conversion can change both storage
 and precision. The same INT8 artifact loaded as `int8` and `float32` is the
 cleaner runtime comparison. Record both stdout and stderr for every run.
 
-The benchmark measures complete corpus passes, not individual sentence
-latencies. Batch sizes 1, 8, and 32 are required comparison points. Repeat
-each configuration several times after warm-up, and compare throughput,
-p50/p95 pass latency, model-load time, and maximum RSS from `/usr/bin/time -v`.
-The helper reports a simple p95 nearest-rank statistic over the measured
-whole-corpus passes; with only five repetitions it is descriptive, not a
-stable latency percentile. Use more iterations for a more meaningful
-distribution, while keeping the same iteration count across configurations.
+The benchmark records both complete corpus-pass times and individual batch
+times. With batch size 1, each batch sample represents one sentence; with
+batch sizes 8 and 32, it represents that many sentences (except the final
+partial batch). Repeat each configuration several times after warm-up, and
+compare batch p50/p95, full-corpus pass p50/p95, throughput, model-load time,
+and maximum RSS from `/usr/bin/time -v`. The p95 uses nearest-rank over the
+collected batches and passes. Five corpus repetitions give only five pass
+samples, so pass p95 is descriptive rather than a stable percentile. Increase
+iterations for a more meaningful pass-time distribution, using the same
+iteration count across configurations.
 Run the already-built binary rather than `cargo run` when measuring, so
 compilation time is not included.
 
