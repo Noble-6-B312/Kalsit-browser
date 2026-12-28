@@ -3268,6 +3268,11 @@ fn main() -> gtk::glib::ExitCode {
         });
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let window_root = gtk::Overlay::new();
+        window_root.set_child(Some(&root));
+        if let Some(host) = translation_host.as_ref() {
+            host.attach_to_overlay(&window_root);
+        }
 
         // Custom client-side chrome. TabView remains the source of truth for tabs.
         let chrome_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -3326,7 +3331,7 @@ fn main() -> gtk::glib::ExitCode {
 
         let window = adw::ApplicationWindow::builder()
             .application(app).title("Kalsit").default_width(1100)
-            .default_height(760).content(&root).build();
+            .default_height(760).content(&window_root).build();
 
 
         // AdwBreakpoint reacts to the real window allocation and restores
