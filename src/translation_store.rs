@@ -1,7 +1,7 @@
 //! Atomic, immutable storage for verified translation model generations.
 //! The caller must authenticate upstream metadata before installation. Local
 //! hashes detect corruption; they do not establish publisher authenticity.
-use std::{fs::{self,File,OpenOptions},io::Write,path::{Path,PathBuf},sync::atomic::{AtomicU64,Ordering}};
+use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::{Path,PathBuf},sync::atomic::{AtomicU64,Ordering}};
 use serde::{Deserialize,Serialize};
 use sha2::{Digest,Sha256};
 
@@ -73,7 +73,7 @@ pub fn resolve_active_file(root:&Path,relative:&str)->Option<PathBuf>{
     if !valid_name(&r.name)||r.size==0||r.size>MAX_FILE{return None}
     let file=generation.join(name);if !regular(&file){return None}
     if fs::metadata(&file).ok()?.len()!=r.size{return None}
-    let bytes=fs::read(&file).ok()?;if Sha256::digest(bytes).as_slice()!=decode(&r.sha256).ok()?.as_slice(){return None}
+    if !file_hash_matches(&file,&r.sha256).ok()?{return None}
     Some(file)
 }
 
@@ -121,8 +121,22 @@ fn verify_generation(dir:&Path,expected:&Manifest)->Result<(),String>{
     let m:Manifest=serde_json::from_slice(&manifest_bytes).map_err(|e|e.to_string())?;
     if !validate_manifest(&m,&pair_key(&m.source,&m.target),&m.set_id)
         ||serde_json::to_vec(&m).ok()!=serde_json::to_vec(expected).ok(){return Err("La generación existente no coincide".into())}
-    for r in &m.files{let p=dir.join(&r.name);if !valid_name(&r.name)||!regular(&p){return Err(format!("Archivo ausente/no seguro: {}",r.name))}let md=fs::metadata(&p).map_err(|e|e.to_string())?;if md.len()!=r.size||md.len()>MAX_FILE{return Err("Tamaño de archivo incorrecto".into())}let b=fs::read(p).map_err(|e|e.to_string())?;if Sha256::digest(b).as_slice()!=decode(&r.sha256)?.as_slice(){return Err("Integridad de generación incorrecta".into())}}
+    for r in &m.files{let p=dir.join(&r.name);if !valid_name(&r.name)||!regular(&p){return Err(format!("Archivo ausente/no seguro: {}",r.name))}let md=fs::metadata(&p).map_err(|e|e.to_string())?;if md.len()!=r.size||md.len()>MAX_FILE{return Err("Tamaño de archivo incorrecto".into())}if !file_hash_matches(&p,&r.sha256)?{return Err("Integridad de generación incorrecta".into())}}
     Ok(())
+}
+fn file_hash_matches(path:&Path,expected:&str)->Result<bool,String>{
+    let expected=decode(expected)?;
+    let mut file=File::open(path).map_err(|e|e.to_string())?;
+    let metadata=file.metadata().map_err(|e|e.to_string())?;
+    if !metadata.is_file()||metadata.len()==0||metadata.len()>MAX_FILE{return Ok(false)}
+    let mut hasher=Sha256::new();
+    let mut buffer=[0u8;64*1024];
+    loop{
+        let read=file.read(&mut buffer).map_err(|e|e.to_string())?;
+        if read==0{break}
+        hasher.update(&buffer[..read]);
+    }
+    Ok(hasher.finalize().as_slice()==expected.as_slice())
 }
 fn create_staging(parent:&Path)->Result<PathBuf,String>{for _ in 0..32{let p=parent.join(format!(".stage-{}-{}",std::process::id(),SEQ.fetch_add(1,Ordering::Relaxed)));match fs::create_dir(&p){Ok(())=>{private_dir(&p)?;return Ok(p)},Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,Err(e)=>return Err(e.to_string())}}Err("No se pudo reservar staging".into())}
 fn atomic_replace(parent:&Path,name:&str,bytes:&[u8])->Result<(),String>{
