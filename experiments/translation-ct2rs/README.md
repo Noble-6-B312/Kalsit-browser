@@ -14,8 +14,10 @@ does not enable MKL, CUDA, or network model downloading.
 The `dnnl` feature uses `onednn-src`. The transitive requirement in
 `ct2rs-sys 0.12.0` is a compatible-version range, so this POC pins
 `onednn-src = 0.1.24` directly to prevent a later 0.1.x release from silently
-changing the native build. Keep the generated `Cargo.lock` with this experiment
-when first built, and review it before updating any native dependency.
+changing the native build. The direct dependency enables the crate's `inference`
+feature; its build script selects `ONEDNN_ENABLE_WORKLOAD=INFERENCE` when that
+feature is active. Keep the generated `Cargo.lock` with this experiment when
+first built, and review it before updating any native dependency.
 
 The binding's build script otherwise infers GNU OpenMP automatically on Linux
 when oneDNN is enabled. This POC selects `openmp-runtime-comp` explicitly:
