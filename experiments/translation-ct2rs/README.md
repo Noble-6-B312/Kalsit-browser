@@ -125,7 +125,11 @@ After a successful local run, repeat it in a clean Debian 13 environment that
 has only the declared runtime packages (including `libgomp1`, if `ldd`
 shows `libgomp.so.1`) and no custom `LD_LIBRARY_PATH`. Record the exact
 package versions. Do not claim portable packaging from a successful build on
-the development machine alone.
+the development machine alone. Preserve `Cargo.lock`, `dependency-features.txt`,
+`build-release.log`, `ldd` output, model revision metadata, and the benchmark
+results together. If the build log does not show the expected oneDNN and
+OpenMP CMake options, treat the run as invalid until the configuration is
+understood.
 
 Each fixture contains ten short, original sentences covering conversation,
 browser/UI terminology, dates, numbers, punctuation, and accents. They are
