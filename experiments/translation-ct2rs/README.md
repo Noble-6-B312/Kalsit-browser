@@ -45,8 +45,8 @@ locally.
 
 Model conversion is a separate preparation step and requires Python tooling.
 The following upstream revisions were checked on 2026-12-28. Both model cards
-declare Apache-2.0. Pin the full revision in the conversion command instead of
-tracking the mutable `main` branch:
+declare Apache-2.0. Pin the full revision when downloading each snapshot;
+do not rely on the converter's `--revision` option to pin copied tokenizer files:
 
 - English to Spanish:
   `Helsinki-NLP/opus-mt-en-es` at
