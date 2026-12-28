@@ -1741,3 +1741,84 @@ Se inspeccionó inference/scripts/detect_docker.py y Taskfile.yml en el pin eea6
 
 La receta de Kalsit puede clonar el commit exacto, ejecutar el script upstream en modo host y copiar los dos artefactos resultantes al directorio de recursos del navegador. Antes de escribirla, falta revisar las dependencias nativas declaradas por el CMake del pin y decidir cómo fijar/verificar hashes de salida.
 
+
+### Build de Bergamot: submódulos realmente necesarios y problema del build upstream (28-12-2026)
+
+La revisión del árbol y CMake del pin eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d permitió concretar mejor el proceso de build.
+
+#### Submódulos utilizados por la ruta WASM
+
+La configuración WASM activa SentencePiece, intgemm y ONNX SGEMM. Los submódulos directamente relevantes son:
+
+| Ruta | Revisión fijada |
+|---|---|
+| inference/3rd_party/emsdk | 2346baa7bb44a4a0571cc75f1986ab9aaa35aa03 (Emscripten 3.1.8) |
+| inference/marian-fork/src/3rd_party/sentencepiece | ae41b7740d7006596bb9257e83340b2620db9d00 |
+| inference/marian-fork/src/3rd_party/intgemm | f7401513da71758dacce52fed1c7855549abee59 |
+| inference/marian-fork/src/3rd_party/onnxjs | 924924b08e9596b41aeebada4a172f026be95f5a |
+
+La ruta WASM excluye explícitamente ssplit-cpp en inference/3rd_party/CMakeLists.txt. NCCL, FBGEMM y Ruy no son dependencias de la configuración WASM x86 actual. Los demás submódulos del repositorio incluyen componentes de entrenamiento y no deben descargarse sin necesidad.
+
+#### Problema del script upstream de build
+
+No conviene ejecutar directamente inference/scripts/build-wasm.py como receta final de Kalsit:
+
+- ensure_git_submodules() ejecuta git submodule update --init --checkout --recursive desde la raíz sin limitar rutas. Eso puede descargar submódulos ajenos al build WASM.
+- Además, inference/marian-fork/CMakeLists.txt contiene otro git submodule update --init --recursive --no-fetch sin comprobar el resultado. Aunque no descargue por red con --no-fetch, puede intentar recorrer submódulos que Kalsit no necesita.
+- El build script upstream es válido para el flujo de desarrollo de Mozilla, pero no está optimizado para el paquete reducido que queremos mantener.
+
+#### Receta de mantenedor que debe prepararse
+
+La receta propia debe:
+1. Clonar y fijar el repositorio exactamente en eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d.
+2. Inicializar recursivamente solo los submódulos requeridos por la ruta WASM.
+3. Usar el Emscripten SDK fijado por el submódulo, versión 3.1.8.
+4. Evitar las dos actualizaciones globales de submódulos durante CMake; usar una modificación temporal y explícita del checkout de build, nunca alterar el código fuente del repositorio Kalsit ni actualizar dependencias arbitrariamente.
+5. Configurar CMake con COMPILE_WASM=on, WORMHOLE=off y GIT_SUBMODULE=OFF; compilar con emmake.
+6. Aplicar el parche GEMM upstream.
+7. Generar el wrapper loadBergamot(Module) de forma reproducible, siguiendo la transformación documentada por Firefox.
+8. Verificar que ambos artefactos esperados existan, registrar SHA-256/tamaño, commit fuente, commits de submódulos y versión Emscripten.
+9. No copiar artefactos a assets/translation ni activarlos hasta que la verificación final termine correctamente.
+
+No se ha creado todavía el script de build: falta revisar las dependencias transitivas de los tres submódulos y definir una forma limpia de omitir la actualización no acotada de submódulos en CMake sin mantener un fork del motor.
+
+Fuentes:
+- Build WASM del pin: https://github.com/mozilla/translations/blob/eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d/inference/scripts/build-wasm.py
+- CMake principal de inferencia: https://github.com/mozilla/translations/blob/eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d/inference/CMakeLists.txt
+- CMake de dependencias: https://github.com/mozilla/translations/blob/eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d/inference/marian-fork/src/3rd_party/CMakeLists.txt
+- Submódulos fijados: https://github.com/mozilla/translations/blob/eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d/.gitmodules
+
+### Corrección del ciclo de vida del WebView interno de traducción (28-12-2026)
+
+La inspección del flujo real de creación de ventana mostró que TranslationHost construía el WebView y llamaba load_uri antes de insertarlo en cualquier jerarquía GTK. El widget quedaba retenido en Rust, pero sin padre GTK ni garantía de estar mapeado. Eso dejaba sin resolver la ejecución del documento host y su Worker.
+
+Se corrigió el ciclo de vida en dos commits:
+- TranslationHost ahora crea el WebView y registra sus callbacks, pero no carga el documento durante el constructor.
+- Se añadió attach_to_overlay(), que inserta el WebView en un GtkOverlay de la ventana con tamaño 1×1, opacidad cero, sin eventos de puntero y sin foco. Los widgets overlay no afectan al tamaño mínimo/natural del hijo principal.
+- Se añadió start(), que carga el host únicamente después de window.present().
+- La ventana ahora usa GtkOverlay como raíz visual y mantiene la caja principal existente como hijo. No se ha añadido UI visible.
+
+Esto elimina el estado de WebView completamente huérfano y hace que el documento host tenga un lugar en el árbol GTK de la ventana. No demuestra todavía que JavaScriptCore ejecute el Worker correctamente en todos los entornos; esa verificación sigue pendiente de una prueba local en WebKitGTK 2.54.
+
+Fuentes:
+- GtkOverlay no incorpora el tamaño de los overlays al medir el hijo principal: https://gtk-rs.org/gtk4-rs/stable/latest/docs/gtk4/struct.Overlay.html
+- GtkOverlay::add_overlay: https://gtk-rs.org/gtk4-rs/stable/latest/docs/gtk4/struct.Overlay.html
+- GtkWidget::set_can_target: https://docs.gtk.org/gtk4/method.Widget.set_can_target.html
+- GtkWidget::set_focusable: https://docs.gtk.org/gtk4/method.Widget.set_focusable.html
+
+Commits de Kalsit:
+- 0797d8591bdc188296d8edfdfccad2b32f96f62e — primera inserción del WebView en overlay.
+- 5b7b0c7017503e69fe8aea932f6b9dc589364718 — GtkOverlay como raíz de ventana.
+- a8cb2f8f04cb9e6e949578bc09b88812ab021775 — separar attach de start.
+- a659cb3a1e1bc229e5e7effd031d4a3254da5e31 — cargar host después de presentar la ventana.
+
+Tareas:
+- [x] Identificar submódulos que la ruta WASM realmente referencia.
+- [x] Detectar la actualización global innecesaria de submódulos en el script upstream.
+- [x] Detectar la segunda actualización no acotada en CMake de Marian.
+- [x] Insertar el WebView de traducción en la jerarquía GTK sin alterar el diseño visible.
+- [x] Diferir load_uri hasta después de presentar la ventana.
+- [ ] Revisar dependencias transitivas de SentencePiece, intgemm y ONNXJS.
+- [ ] Diseñar y revisar el parche temporal que evita las actualizaciones globales de submódulos.
+- [ ] Crear la receta propia de build sin copiar Taskcluster ni el wrapper completo de Firefox.
+- [ ] Probar en WebKitGTK real el handshake host-ready, Worker clásico, importScripts y Fetch sobre kalsit-translation://.
