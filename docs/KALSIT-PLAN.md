@@ -1182,3 +1182,69 @@ Tareas:
 - [ ] Determinar autenticidad/firma del JSON de catálogo y estrategia segura de actualización/revocación.
 - [ ] Comparar el consumo de memoria real de un modelo `base-memory` frente a `tiny` en el runtime que use Kalsit.
 - [ ] Diseñar descarga selectiva: descargar solo el sentido requerido; evitar descargar ambos sentidos hasta que el usuario solicite traducir en ambas direcciones.
+
+
+### Compatibilidad del runtime, CPU y confianza del catálogo — revisión adicional
+
+#### SSE4.1: requisito del artefacto de Firefox, no una regla universal de Bergamot
+
+Firefox Source Docs indica que su función de traducción se ofrece en dispositivos que soportan SSE4.1, porque el WASM distribuido requiere SIMD. El seguimiento de Mozilla en Bugzilla aclara que la restricción se aplica al habilitar WASM SIMD en Firefox para determinadas CPU x86; el equipo decidió no dar soporte a equipos x86 sin SSE4.1 para ese artefacto. No se debe generalizar esto a todo Bergamot ni a cualquier WASM compilado: es una decisión/limitación del binario SIMD y de su política de compatibilidad.
+
+El equipo principal del usuario, Intel Core i5-8365U, sí declara SSE4.1, SSE4.2 y AVX2 en las especificaciones oficiales de Intel. Por tanto, el requisito de CPU no bloquea el desarrollo ni la primera prueba en ese equipo. Aun así, Kalsit debe detectar las capacidades del runtime y no deducirlas únicamente del nombre de CPU.
+
+**Política propuesta para Kalsit:**
+- Primera variante: WASM SIMD, si el runtime la valida.
+- No compilar ni prometer todavía una variante scalar de Bergamot: hay que confirmar que el código actual y la toolchain admiten esa configuración, y medir la penalización.
+- Si más adelante se ofrece una variante sin SIMD, seleccionar el artefacto mediante detección real de características WASM, no solo mediante detección de CPU.
+
+#### WebKitGTK / JavaScriptCore
+
+La serie WebKitGTK 2.54 anuncia soporte para JSPI, Multi-Memory y Relaxed SIMD en WebAssembly; WebKit ya documentó soporte para WASM SIMD en Safari 16.4. Esto hace razonable continuar con Bergamot WASM en el motor elegido por Kalsit, pero no sustituye una prueba real con la versión de JavaScriptCore/WebKitGTK instalada por Debian 13. La versión de sistema y las características habilitadas pueden diferir de la última versión upstream.
+
+El motor debe ejecutarse fuera del hilo de interfaz, preferiblemente en un Worker dedicado, y la interfaz debe recibir solo progreso/resultados. No se debe usar el hilo principal para inicializar el WASM, cargar pesos o traducir lotes de texto.
+
+#### Relación real entre el registro GCS y Remote Settings v2
+
+Se encontró una precisión importante que faltaba en la nota anterior. El PR oficial `mozilla/translations#1317` (fusionado el 11 de diciembre de 2025) explica que:
+- el registro/dashboard de modelos obtiene el estado de despliegue haciendo coincidir el hash del modelo con los registros Remote Settings;
+- el UI Firefox Models usa la colección `translations-models-v2` para consultar esos hashes;
+- el registro GCS y la colección Remote Settings tienen funciones distintas: GCS aloja artefactos/metadata y Remote Settings refleja el despliegue aprobado.
+
+Esto significa que el campo `releaseStatus: "Release"` del JSON GCS no debe tratarse como una firma criptográfica del propio JSON. Es un estado de publicación derivado al correlacionar hashes con Remote Settings. El endpoint público v2 no pudo recuperarse como JSON legible en esta auditoría, así que aún no se han inspeccionado las firmas ni los adjuntos concretos para es↔en.
+
+La documentación de Remote Settings explica que sus colecciones ofrecen contenido firmado verificado por el cliente, revisión/aprobación y adjuntos. Por ello, el camino más sólido para Kalsit es investigar la colección v2 como fuente de confianza para los metadatos de despliegue y enlazar cada artefacto GCS mediante su hash. No basta con descargar `models.json` por HTTPS y confiar en su etiqueta Release.
+
+**Distinción que debe mantenerse:**
+- El código de ejecución Firefox consultado anteriormente sigue instanciando `translations-models` y `translations-wasm` v1.
+- El dashboard/registro de modelos usa `translations-models-v2` para obtener el estado de despliegue por hash.
+- No afirmar que el runtime de Firefox ya migró a v2: el PR del dashboard no prueba esa migración.
+- Los pesos publicados actualmente se declaran MPL-2.0 en el README oficial; una incidencia de Mozilla sobre la licencia de los nuevos pesos recibió confirmación explícita del mantenedor de que se mantiene MPL-2.0 y se cerró con una mejora de documentación.
+
+#### Arquitectura recomendada para la primera integración
+
+1. **Catálogo/descubrimiento:** consultar el registro público GCS para presentar pares, arquitectura y métricas, pero tratarlo como índice de descubrimiento no firmado.
+2. **Confianza de publicación:** obtener metadatos Release desde Remote Settings v2, validar su firma/cadena según el protocolo oficial y correlacionar el hash de modelo. No aceptar Nightly ni versiones sin estado Release.
+3. **Descarga:** descargar desde GCS con cliente nativo Rust (no depender de CORS del navegador), validar longitud/hash del contenido descomprimido y almacenar en caché atómica.
+4. **Archivos auxiliares:** antes de aceptar vocabulario y shortlist, localizar sus hashes/tamaños en registros de confianza o metadatos verificables. Si no están publicados, no presentar el conjunto como completamente verificado; resolverlo con el esquema oficial de adjuntos o rechazar el paquete.
+5. **Ejecución:** entregar los buffers verificados al Worker del motor sin bloquear la UI. Mantener un único motor activo por defecto y liberar buffers temporales después de la carga.
+6. **DOM:** el traductor solo recibe bloques de texto seleccionados por el adaptador; nunca debe acceder a contraseñas, campos editables, scripts, estilos ni contenido de formularios.
+
+Fuentes:
+- Firefox Source Docs, Overview of Translations: requisito SSE4.1 y arquitectura WASM local.
+- Mozilla Bugzilla 1811908: decisión de no soportar el binario WASM SIMD en CPU x86 sin SSE4.1.
+- Intel ARK, i5-8365U: extensiones SSE4.1/SSE4.2/AVX2.
+- WebKitGTK 2.54 highlights y WebKit Safari 16.4: soporte WebAssembly SIMD/Relaxed SIMD.
+- `mozilla/translations#1317`: Remote Settings v2 usado por Firefox Models UI para correlacionar hashes y estado Release.
+- `mozilla/remote-settings` docs: contenido firmado, revisión y adjuntos.
+- `mozilla/translations#1434`: confirmación de MPL-2.0 para los pesos actuales.
+
+Tareas:
+- [x] Confirmar que el i5-8365U dispone de SSE4.1 según Intel.
+- [x] Aclarar que SSE4.1 es una restricción del WASM SIMD/entorno Firefox, no una condición universal de Bergamot.
+- [x] Confirmar que WebKitGTK 2.54 incorpora avances WASM relevantes, incluida Relaxed SIMD.
+- [x] Confirmar que el dashboard GCS deriva el estado Release de hashes Remote Settings v2.
+- [x] Confirmar MPL-2.0 para los pesos actuales mediante declaración del mantenedor.
+- [ ] Obtener y verificar registros firmados v2 actuales para es↔en y asociarlos a todos los adjuntos.
+- [ ] Probar WASM SIMD y Worker en la versión WebKitGTK/JSC real de Debian 13.
+- [ ] Medir memoria pico, tiempos de carga y traducción en el equipo objetivo.
+- [ ] Decidir si merece la pena compilar y mantener una variante WASM sin SIMD.
