@@ -1,0 +1,102 @@
+# Original evaluation sentences; reference translations are draft and require independent human review.
+id	category	source	reference
+C01	conversation	Good morning; did you sleep well?	Buenos días, ¿dormiste bien?
+C02	conversation	I will call you when I arrive at the station.	Te llamaré cuando llegue a la estación.
+C03	conversation	Could you speak a little more slowly, please?	¿Podrías hablar un poco más despacio, por favor?
+C04	conversation	We have enough time to finish this before lunch.	Tenemos tiempo suficiente para terminar esto antes del almuerzo.
+C05	conversation	I thought the meeting started at half past nine.	Creía que la reunión empezaba a las nueve y media.
+C06	conversation	That sounds useful, but I would like to think about it first.	Eso suena útil, pero me gustaría pensarlo primero.
+C07	conversation	She left her keys on the small table by the door.	Ella dejó sus llaves sobre la mesita junto a la puerta.
+C08	conversation	If it rains this afternoon, we can stay here.	Si llueve esta tarde, podemos quedarnos aquí.
+C09	conversation	I have not received your message yet.	Todavía no he recibido tu mensaje.
+C10	conversation	Please let me know if your plans change.	Avísame, por favor, si cambian tus planes.
+C11	conversation	The café was crowded, so we found another place.	El café estaba lleno, así que buscamos otro lugar.
+C12	conversation	I agree with most of what you said.	Estoy de acuerdo con la mayor parte de lo que dijiste.
+C13	conversation	Would you mind opening the window for a moment?	¿Te importaría abrir la ventana un momento?
+C14	conversation	We can take the earlier bus and avoid the traffic.	Podemos tomar el autobús más temprano y evitar el tráfico.
+C15	conversation	He usually reads for a few minutes before going to bed.	Él suele leer unos minutos antes de acostarse.
+C16	conversation	I am not sure whether this is the correct address.	No estoy seguro de si esta es la dirección correcta.
+C17	conversation	Thank you for waiting; I appreciate your patience.	Gracias por esperar; aprecio tu paciencia.
+C18	conversation	They decided to postpone the trip until next month.	Decidieron posponer el viaje hasta el próximo mes.
+C19	conversation	There is no need to hurry; the store closes at eight.	No hace falta apresurarse; la tienda cierra a las ocho.
+C20	conversation	Could we discuss the details after everyone arrives?	¿Podríamos hablar de los detalles cuando todos hayan llegado?
+UI01	browser-ui	The browser restored the tabs that were open yesterday.	El navegador restauró las pestañas que estaban abiertas ayer.
+UI02	browser-ui	Select the address bar and type the website name.	Selecciona la barra de direcciones y escribe el nombre del sitio web.
+UI03	browser-ui	The private window does not save this browsing history.	La ventana privada no guarda este historial de navegación.
+UI04	browser-ui	Drag the tab to the left to change its position.	Arrastra la pestaña hacia la izquierda para cambiar su posición.
+UI05	browser-ui	The bookmark is available from the toolbar.	El marcador está disponible desde la barra de herramientas.
+UI06	browser-ui	Open the downloads panel to check the file status.	Abre el panel de descargas para comprobar el estado del archivo.
+UI07	browser-ui	The page zoom level is different for this website.	El nivel de zoom de la página es diferente para este sitio web.
+UI08	browser-ui	Use the search field to find a word on the current page.	Usa el campo de búsqueda para encontrar una palabra en la página actual.
+UI09	browser-ui	The browser blocked the pop-up window automatically.	El navegador bloqueó la ventana emergente automáticamente.
+UI10	browser-ui	You can restore a closed tab from the history menu.	Puedes restaurar una pestaña cerrada desde el menú del historial.
+UI11	browser-ui	The permission applies only to this website.	El permiso se aplica únicamente a este sitio web.
+UI12	browser-ui	Choose a darker theme in the appearance settings.	Elige un tema más oscuro en la configuración de apariencia.
+UI13	browser-ui	The page is still loading; wait before selecting text.	La página todavía se está cargando; espera antes de seleccionar texto.
+UI14	browser-ui	Pinned tabs remain visible when the window is narrow.	Las pestañas fijadas permanecen visibles cuando la ventana es estrecha.
+UI15	browser-ui	The browser asks before allowing access to the microphone.	El navegador pregunta antes de permitir el acceso al micrófono.
+UI16	browser-ui	Remove this bookmark without deleting the saved page.	Quita este marcador sin eliminar la página guardada.
+UI17	browser-ui	The toolbar button opens the translation controls.	El botón de la barra de herramientas abre los controles de traducción.
+UI18	browser-ui	A warning appears when the certificate cannot be verified.	Aparece una advertencia cuando no se puede verificar el certificado.
+UI19	browser-ui	The new window uses the same profile as the current one.	La nueva ventana utiliza el mismo perfil que la actual.
+UI20	browser-ui	Clear the form only after confirming the changes.	Borra el formulario únicamente después de confirmar los cambios.
+T01	technical	The application should reject requests with an empty identifier.	La aplicación debe rechazar las solicitudes que tengan un identificador vacío.
+T02	technical	Store the downloaded model in a temporary directory first.	Guarda primero el modelo descargado en un directorio temporal.
+T03	technical	Calculate the checksum before activating the new package.	Calcula la suma de verificación antes de activar el paquete nuevo.
+T04	technical	The worker must release the file handle after processing the request.	El proceso de trabajo debe liberar el identificador del archivo después de procesar la solicitud.
+T05	technical	Limit each batch to one hundred items to control memory usage.	Limita cada lote a cien elementos para controlar el uso de memoria.
+T06	technical	The parser should report the line number when the input is invalid.	El analizador debe indicar el número de línea cuando la entrada no sea válida.
+T07	technical	Do not follow a redirect to an untrusted domain.	No sigas una redirección hacia un dominio que no sea de confianza.
+T08	technical	Write the configuration to disk only after validation succeeds.	Escribe la configuración en el disco únicamente después de que la validación termine correctamente.
+T09	technical	The cache key must include the source and target languages.	La clave de caché debe incluir los idiomas de origen y destino.
+T10	technical	Cancel the operation if the document changes during translation.	Cancela la operación si el documento cambia durante la traducción.
+T11	technical	A failed update must leave the previous model available.	Una actualización fallida debe dejar disponible el modelo anterior.
+T12	technical	Keep network access outside the inference component.	Mantén el acceso a la red fuera del componente de inferencia.
+T13	technical	The signature is verified against the exact catalog bytes.	La firma se verifica utilizando los bytes exactos del catálogo.
+T14	technical	Reject archive entries that attempt to escape the destination directory.	Rechaza las entradas del archivo comprimido que intenten salir del directorio de destino.
+T15	technical	Measure startup time separately from the first inference request.	Mide el tiempo de inicio por separado de la primera solicitud de inferencia.
+T16	technical	The interface must remain responsive while the model is loading.	La interfaz debe seguir respondiendo mientras se carga el modelo.
+T17	technical	Use an atomic rename to activate the verified model directory.	Utiliza un cambio de nombre atómico para activar el directorio del modelo verificado.
+T18	technical	The test should compare output counts with input counts.	La prueba debe comparar la cantidad de resultados con la cantidad de entradas.
+T19	technical	Record the compiler version and enabled features with every benchmark.	Registra la versión del compilador y las funciones habilitadas en cada evaluación de rendimiento.
+T20	technical	A timeout should not leave a translation request marked as pending.	Un tiempo de espera agotado no debe dejar una solicitud de traducción marcada como pendiente.
+I01	informational	Water expands when it freezes, which makes ice less dense than liquid water.	El agua se expande cuando se congela, por lo que el hielo es menos denso que el agua líquida.
+I02	informational	A solar panel converts sunlight into electrical energy.	Un panel solar convierte la luz del sol en energía eléctrica.
+I03	informational	Some birds migrate thousands of kilometers each year.	Algunas aves migran miles de kilómetros cada año.
+I04	informational	The museum is closed on Mondays but opens every other day.	El museo cierra los lunes, pero abre los demás días.
+I05	informational	Regular backups make it easier to recover from accidental deletion.	Las copias de seguridad periódicas facilitan la recuperación después de una eliminación accidental.
+I06	informational	The river becomes shallower during the dry season.	El río se vuelve menos profundo durante la estación seca.
+I07	informational	A triangle has three sides and the sum of its interior angles is 180 degrees.	Un triángulo tiene tres lados y la suma de sus ángulos interiores es de 180 grados.
+I08	informational	Public transport can reduce the number of cars in busy city centers.	El transporte público puede reducir la cantidad de automóviles en los centros urbanos concurridos.
+I09	informational	The report compares energy consumption across four different buildings.	El informe compara el consumo de energía de cuatro edificios diferentes.
+I10	informational	Most plants need light, water, and suitable soil to grow.	La mayoría de las plantas necesitan luz, agua y un suelo adecuado para crecer.
+I11	informational	The library extended its opening hours during the examination period.	La biblioteca amplió su horario de atención durante el período de exámenes.
+I12	informational	The temperature fell below zero during the night.	La temperatura descendió por debajo de cero durante la noche.
+I13	informational	A reliable map should include a scale and a legend.	Un mapa fiable debe incluir una escala y una leyenda.
+I14	informational	The study found a difference between the two groups, but not a clear cause.	El estudio encontró una diferencia entre los dos grupos, pero no una causa clara.
+I15	informational	Fresh food should be stored at the temperature recommended on its label.	Los alimentos frescos deben almacenarse a la temperatura recomendada en su etiqueta.
+I16	informational	The railway connects the coastal town with the regional capital.	El ferrocarril conecta la localidad costera con la capital regional.
+I17	informational	Clouds form when water vapor cools and condenses into droplets.	Las nubes se forman cuando el vapor de agua se enfría y se condensa en gotas.
+I18	informational	The archive contains letters, photographs, and maps from the last century.	El archivo contiene cartas, fotografías y mapas del siglo pasado.
+I19	informational	A balanced schedule includes time for work, rest, and exercise.	Un horario equilibrado incluye tiempo para trabajar, descansar y hacer ejercicio.
+I20	informational	The device consumes less power when its screen brightness is reduced.	El dispositivo consume menos energía cuando se reduce el brillo de la pantalla.
+E01	edge-cases	The update is version 3.10.2, not version 3.1.2.	La actualización es la versión 3.10.2, no la versión 3.1.2.
+E02	edge-cases	Set the limit to 1,024 items; do not round it to 1,000.	Establece el límite en 1.024 elementos; no lo redondees a 1.000.
+E03	edge-cases	The meeting is scheduled for 08:05 on 2027-01-09.	La reunión está programada para el 09-01-2027 a las 08:05.
+E04	edge-cases	Keep the username "blue-fox_7" exactly as written.	Conserva el nombre de usuario "blue-fox_7" exactamente como está escrito.
+E05	edge-cases	The path is /home/user/.config/kalsit/settings.json.	La ruta es /home/user/.config/kalsit/settings.json.
+E06	edge-cases	The value may be either true, false, or null.	El valor puede ser true, false o null.
+E07	edge-cases	Press Ctrl+Shift+P, then choose "Open Settings".	Pulsa Ctrl+Shift+P y después selecciona "Abrir configuración".
+E08	edge-cases	The invoice total is €1,250.75, including tax.	El total de la factura es de 1.250,75 €, incluidos los impuestos.
+E09	edge-cases	Send the file to support@example.org before 17:30 UTC.	Envía el archivo a support@example.org antes de las 17:30 UTC.
+E10	edge-cases	The label contains an em dash — and an ellipsis…	La etiqueta contiene una raya — y puntos suspensivos…
+E11	edge-cases	Do not translate the product name "Silver Pine".	No traduzcas el nombre del producto "Silver Pine".
+E12	edge-cases	The value x < 5 is valid, but x >= 5 is not.	El valor x < 5 es válido, pero x >= 5 no lo es.
+E13	edge-cases	The first line\ncontinues on a second line.	La primera línea\ncontinúa en una segunda línea.
+E14	edge-cases	She said, "I'll check again," but didn't give a date.	Ella dijo: «Volveré a comprobarlo», pero no indicó una fecha.
+E15	edge-cases	Use 5 GB of storage, not 5 GiB, in this example.	Usa 5 GB de almacenamiento, no 5 GiB, en este ejemplo.
+E16	edge-cases	The file name ends with .tar.gz, not .tar.gzip.	El nombre del archivo termina en .tar.gz, no en .tar.gzip.
+E17	edge-cases	The café reopened after the renovation in São Paulo.	El café volvió a abrir después de la renovación en São Paulo.
+E18	edge-cases	If the result is 0, display "No items found".	Si el resultado es 0, muestra «No se encontraron elementos».
+E19	edge-cases	The ratio is 16:9; the width is twice the height minus one.	La proporción es 16:9; el ancho es el doble de la altura menos uno.
+E20	edge-cases	Use the exact token `{{user_name}}` in the template.	Usa el marcador exacto `{{user_name}}` en la plantilla.
