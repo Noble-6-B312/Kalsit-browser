@@ -237,8 +237,7 @@ Primero se comprobará qué ofrece actualmente Kalsit y qué puede resolver WebK
 ## Perfiles y sesiones
 
 - [?] Auditar los contextos, gestores de datos y mecanismos de almacenamiento de WebKitGTK.
-- [ ] Definir aislamiento de cookies, caché, permisos, historial y descargas.
-- [ ] Comprobar persistencia y cierre correcto de cada perfil.
+- [ ] Definir aislamiento de cookies, caché, permisos, historial y descargas.- [ ] Comprobar persistencia y cierre correcto de cada perfil.
 - [ ] Probar que las pestañas nuevas y ventanas mantienen el perfil esperado.
 
 **Dirección inicial:** utilizar primero los mecanismos nativos de WebKitGTK; no crear un sistema paralelo si el motor ya ofrece el aislamiento requerido.
@@ -478,7 +477,6 @@ Esta etapa se realiza antes de cerrar el diseño definitivo de todas las opcione
 - [ ] Revisión de aislamiento entre perfiles.
 - [ ] Revisión de actualizaciones de listas y dependencias.
 - [ ] Documentar qué datos se guardan y dónde.
-
 ## Etapa E — Funciones aprobadas por auditoría
 
 Solo después de validar la base:
@@ -649,3 +647,69 @@ Fuentes iniciales: Bergamot describe su núcleo de traducción Marian NMT y comp
   - LibreTranslate: API autoalojable basada en Argos; considerar solo como backend opcional, revisando AGPL-3.0 y privacidad.
 - No se ha seleccionado ni integrado ningún motor de traducción. Esta actualización registra líneas de investigación, no una implementación.
 - Próximo paso: completar matriz comparativa empezando por traducción, WebKitGTK/Epiphany y Orion; después adblock y gestores externos de contraseñas.
+
+## Actualización — 2026-12-27: auditoría profunda de Bergamot / Firefox Translations
+
+Esta revisión documental identifica una ruta moderna y más concreta que la referencia inicial al repositorio histórico:
+
+### Fuente de motor que Firefox fija actualmente
+
+- Firefox mantiene el archivo `toolkit/components/translations/bergamot-translator/moz.yaml`. Este declara como origen `https://github.com/mozilla/translations.git`, versión `v0.6.0`, revisión fijada `eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d` y licencia `MPL-2.0`.
+- El repositorio `mozilla/translations` contiene `inference/`, el código de inferencia y los bindings WASM. Su archivo `inference/BERGAMOT_VERSION` también declara `v0.6.0`.
+- Por tanto, para Kalsit la referencia de implementación preferente no será la extensión archivada `mozilla/firefox-translations`. Será el motor e inferencia de `mozilla/translations` en la revisión que Firefox fija, junto con la integración documentada en el árbol actual de Firefox.
+- El fork `mozilla/bergamot-translator` existe y publica código MPL-2.0, pero no debe confundirse con la fuente exacta que Firefox fija en su manifiesto actual: el `moz.yaml` apunta a `mozilla/translations`.
+
+### Qué aporta la integración moderna de Firefox
+
+- El motor C++/Marian se compila a WebAssembly y se expone a JavaScript mediante bindings Emscripten.
+- La API WASM incluye `BlockingService.translate()` para lotes de texto y `translateViaPivoting()` para traducción en dos etapas usando dos modelos.
+- Los modelos necesitan archivos separados (modelo, shortlist léxico y vocabulario; algunos formatos admiten vocabularios de origen/destino separados y un modelo opcional de estimación de calidad). El adaptador debe validar y alinear esos archivos antes de crear el modelo.
+- Firefox ejecuta la inferencia en un Web Worker, no en el hilo principal de interfaz. Usa mensajes/MessagePort y un proceso de inferencia separado para reducir privilegios y gestionar memoria.
+- Firefox transfiere los ArrayBuffer después de cargar los datos en WASM para permitir que el recolector libere los buffers originales. Mantiene y destruye motores en caché según actividad para controlar el coste de memoria.
+- La integración de página usa recorrido del DOM, caché LRU, observación de mutaciones y actualizaciones agrupadas. El código actual excluye elementos como `CODE`, `SCRIPT`, `STYLE`, `IFRAME`, `TEXTAREA` y contenido no visible/no traducible; conserva espacios y atributos seleccionados. Estos patrones son valiosos, pero sus actores, IPC y APIs de Gecko no se pueden copiar directamente.
+- La documentación actual de Firefox declara requisito de SSE4.1 en plataformas x86 por el uso de SIMD en WASM. Kalsit debe comprobar compatibilidad del runtime en tiempo de ejecución y estudiar un artefacto alternativo sin SIMD si queremos cubrir CPUs antiguas; no asumir que todos los equipos podrán ejecutar el mismo WASM.
+
+### Modelos, idiomas y licencia
+
+- Los modelos son direccionales: por ejemplo, español→inglés e inglés→español son modelos distintos.
+- Si falta un modelo directo, Firefox puede hacer una traducción pivote por inglés, con un máximo de un salto intermedio según su documentación.
+- La identificación de idioma de Firefox usa CLD2, separada del motor Bergamot. No es necesario adoptar la detección de Firefox si una biblioteca pequeña o una API del motor resulta más apropiada.
+- El repositorio de Mozilla declara MPL-2.0. Además, un colaborador de Mozilla confirmó explícitamente el 17-06-2026 que los pesos de modelos de la generación 3.x también se distribuyen bajo MPL-2.0; el asunto se cerró mediante el PR #1454 en agosto de 2026. Registrar y conservar avisos de licencia y procedencia de los modelos que se redistribuyan.
+- El portal dinámico de modelos no permitió verificar en esta revisión el inventario exacto y tamaño de los pares español↔inglés. No marcar esos pares como disponibles hasta consultar el registro/manifest y verificar archivos, versiones, tamaños y hashes.
+
+### Compatibilidad con WebKitGTK y dirección para Kalsit
+
+- WebKitGTK 6.0 ofrece `WebKitUserContentManager`, scripts de usuario y canales de mensajes JS↔aplicación con posibilidad de seleccionar un mundo de scripts. Esto proporciona una vía para inyectar un adaptador DOM aislado y comunicarlo con Rust.
+- La documentación de WebKitGTK 6.0 también mantiene `WebKitWebProcessExtension`, pero su API es de proceso web y aumenta el coste de integración nativa. No se adopta como primera opción; primero probar scripts de usuario y mundo aislado.
+- Arquitectura candidata para un prototipo: Rust coordina preferencias, modelos, descargas verificadas y ciclo de vida; un adaptador JavaScript aislado inspecciona/actualiza el DOM; un Web Worker ejecuta el motor WASM y devuelve resultados por mensajes. Los recursos del motor y los modelos se descargan solo cuando el usuario solicita un par lingüístico, se guardan en caché y se verifican por SHA-256.
+- La traducción debe ser local una vez descargados los modelos. No enviar contenido de páginas a servicios externos. Mostrar tamaño de descarga, progreso, idiomas y almacenamiento antes de descargar; permitir borrar modelos.
+- Esta arquitectura es una hipótesis de integración, no una implementación aprobada. Falta verificar que WebKitGTK/JSC permita cargar el worker y WASM desde recursos locales de forma robusta, cómo afecta la CSP de cada sitio, qué APIs de mensajes sobreviven a navegación/cierre de pestaña y cómo se comporta el WASM con SIMD en el runtime instalado.
+- No portar `TranslationsParent`, `TranslationsChild`, Gecko actors, Remote Settings ni su IPC. Adaptar solo el contrato WASM, el protocolo de mensajes y los algoritmos DOM que sean independientes del motor.
+- El build oficial de Firefox usa un script Python, CMake, Emscripten y tareas Docker/Taskcluster para generar artefactos. Para Kalsit no conviene imponer ese toolchain a quien compile la aplicación; estudiar el consumo de artefactos precompilados versionados y verificables o mantener un proceso de actualización de proveedor separado.
+
+### Evaluación provisional
+
+**Bergamot / Mozilla Translations pasa a ser el candidato principal recomendado para un prototipo técnico**, con una precisión: usar el código y versión fijados por Firefox, no la extensión archivada. No se integra todavía ni se añade dependencia a Cargo.
+
+| Criterio | Hallazgo | Evaluación |
+|---|---|---|
+| Motor | C++/Marian con bindings WASM/Emscripten | Adecuado como componente aislado |
+| Fuente moderna | `mozilla/translations`, v0.6.0, revisión fijada por Firefox | Mejor punto de partida que la extensión antigua |
+| Integración | Firefox depende de Gecko; Kalsit tendría que crear su puente WebKitGTK | Adaptable, no portable directamente |
+| DOM | Lógica de traducción por lotes, exclusiones, caché, mutaciones y restauración | Reutilizar patrones; reimplementar adaptador para WebKit |
+| Modelos | Direccionales, descargables por par y con pivote inglés | Viable; falta verificar pares y tamaños exactos |
+| Licencia | Código y modelos confirmados MPL-2.0 | Compatible si se cumplen avisos y obligaciones |
+| Rendimiento | WASM SIMD, worker y caché de motores | Prometedor; requiere medir RAM/CPU en Kalsit |
+| Compatibilidad | Firefox documenta requisito SSE4.1 para SIMD WASM | Requiere detección y posible fallback |
+| Distribución | Artefactos JS/WASM y modelos por separado | No incluir todos los modelos en el instalador |
+
+**Siguiente investigación pendiente antes del prototipo:**
+
+- [ ] Leer el manifiesto completo de modelos de producción y confirmar español→inglés e inglés→español, versión, tamaño comprimido/descomprimido y SHA-256.
+- [ ] Verificar el hash y tamaño del WASM actual de Firefox y su compatibilidad exacta con el JS de la misma versión.
+- [ ] Revisar el contrato completo de los bindings WASM, colas, cancelación, destrucción de modelos y manejo de errores.
+- [ ] Comprobar con WebKitGTK 6.0/JSC la carga de WASM y Web Workers desde recursos locales y desde un mundo aislado de scripts.
+- [ ] Diseñar un prototipo mínimo separado: traducir texto plano y después un documento HTML de prueba, sin tocar aún la UI principal.
+- [ ] Medir memoria, CPU y latencia, y comprobar fallback si WASM SIMD no está disponible.
+- [ ] Comparar calidad con ejemplos reproducibles español↔inglés antes de dar por aprobada la función.
+
