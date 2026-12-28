@@ -2125,3 +2125,36 @@ Fuentes:
 - Descripción del formato de firma Autograph: https://github.com/mozilla-services/autograph/blob/main/signer/contentsignature/README.md
 
 **Estado:** investigación documental. No se ha implementado ni activado ningún cliente de Remote Settings. No se ha compilado Kalsit ni ejecutado pruebas.
+
+
+### Endurecimiento del almacén local de modelos (28-12-2026)
+
+Revisión posterior del almacén de modelos:
+
+- La lectura del manifiesto activo ahora valida el conjunto completo, no solo el archivo solicitado: cantidad de archivos, nombres permitidos y únicos, orden canónico, archivos obligatorios, formatos de vocabulario, límites individuales y total, etiquetas de idioma y correspondencia entre pareja, identificador y contenido del manifiesto.
+- Se añadió una prueba que modifica el manifiesto para duplicar una entrada y confirma que el conjunto deja de resolverse.
+- La comprobación SHA-256 de los modelos ahora es incremental en bloques de 64 KiB. Antes se leía cada archivo completo en memoria para verificarlo; con modelos de hasta 128 MiB eso añadía una copia temporal innecesaria al consumo del navegador.
+- Se rechaza una raíz de caché que sea enlace simbólico y se limpia el directorio staging si no se pueden aplicar sus permisos privados.
+
+Commits:
+- `e6684b6` — validar manifiestos completos antes de servir modelos.
+- `8ea6346` — verificar hashes en streaming para limitar memoria temporal.
+- `8b781d1` — rechazar raíz simbólica y limpiar staging fallido.
+
+**Estado:** revisión estática y cambios de código. No se compiló ni se ejecutaron pruebas. La autenticidad de los modelos descargados sigue pendiente: estos controles no sustituyen la validación criptográfica del catálogo y sus adjuntos.
+
+### Siguiente hito funcional: traducir contenido de una página
+
+El motor y el almacén no constituyen todavía una función visible para el usuario. El protocolo Rust/Worker acepta texto y devuelve traducciones, pero `TranslationRequest` declara expresamente que la extracción y modificación del DOM están fuera del primer hito. El `TranslationHost` está aislado y puede enviar comandos, aunque aún falta conectar una acción de traducción de página con cada pestaña.
+
+Orden propuesto para el siguiente hito:
+1. Añadir un adaptador de contenido por WebView/pestaña, aislado del host privilegiado. No exponer el canal nativo del Worker a las páginas.
+2. Extraer únicamente nodos de texto traducibles, con exclusiones iniciales para `script`, `style`, `code`, `pre`, `textarea`, `input`, `select`, contenido editable y regiones explícitamente protegidas.
+3. Agrupar textos con límites de bytes y cantidad; traducir en lotes desde el Worker sin bloquear el hilo GTK/WebKit.
+4. Guardar el texto original por nodo y restaurarlo sin reconstruir ni reemplazar el DOM completo.
+5. Tratar cambios dinámicos con un observador acotado y agrupación de trabajo; evitar observar o reescribir continuamente el documento entero.
+6. Incorporar detección/selección de idioma y controles de traducir/restaurar después de demostrar el flujo básico en una página estática y otra dinámica.
+
+La integración debe respetar navegación, recarga, cambio de pestaña y cierre: una respuesta de una página anterior nunca puede modificar un documento nuevo. No implementar todavía un traductor paralelo ni cambiar de motor antes de medir el primer flujo completo de Bergamot.
+
+**Prueba pendiente del usuario:** compilación y pruebas locales; después, probar una página de texto normal, una con bloques de código/formularios y una página dinámica. No se ha afirmado que la traducción de páginas ya funcione.
