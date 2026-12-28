@@ -1106,3 +1106,29 @@ Tareas:
 - [ ] Determinar si los registros v2 de traducción son un feed alternativo activo o una transición futura, y documentar su relación exacta con el feed v1.
 - [ ] Obtener registros actuales del feed elegido para es↔en, incluidos IDs, versiones, adjuntos, tamaños y hashes.
 - [ ] Medir memoria pico real de WASM + modelos y decidir límite de motores/modelos simultáneos.
+
+
+### Publicación y selección de modelos — documentación histórica del feed v1
+
+Se revisó también la documentación de publicación del repositorio histórico `mozilla/firefox-translations-models`. Aunque ese repositorio fue archivado y la documentación actual dirige el trabajo de entrenamiento a `mozilla/translations`, su guía de Remote Settings aporta detalles concretos sobre el ciclo de vida de los modelos:
+
+- Los registros se publicaban en la colección `translations-models` del servidor Remote Settings de producción. El README muestra expresamente el panel de administración de esa colección.
+- La versión semántica controla la disponibilidad por canal: `1.0a1` (alpha) solo local/Nightly; `1.0b1` (beta) en todos los canales excepto Release; una versión estable como `1.0` en todos los canales, incluido Release.
+- La herramienta de publicación podía añadir un filtro de plataforma Desktop o Android. Para una versión estable, el filtro de plataforma restringe el registro a ese sistema operativo; para alpha, se combina con el filtro Nightly/local.
+- La arquitectura del modelo se expresa como `tiny`, `base` o `base-memory`. La documentación describe tiny como más rápido y pequeño con menor calidad, base como mayor calidad pero más lento/grande y base-memory como menor huella de memoria con una ligera reducción de calidad.
+- Los pesos históricos se alojaban en Git LFS dentro del repositorio, pero la documentación de la nueva tubería `mozilla/translations` indica que los modelos entrenados se alojan en Google Cloud Storage. No asumir que los archivos de GitHub son el origen de descarga actual de Firefox.
+- La guía histórica señala que los registros/adjuntos se subían mediante una CLI y requerían aprobación antes de quedar disponibles. La publicación no equivale a que cualquier registro recién creado sea automáticamente confiable o estable.
+
+**Qué resuelve y qué no:** esto explica cómo se diferenciaban las versiones de prueba y las de producción en el feed v1, y confirma que Kalsit debe seleccionar versiones Release explícitamente en vez de interpretar cualquier registro visible como estable. No proporciona los registros activos actuales ni prueba por sí solo qué versiones exactas están disponibles hoy. Tampoco sustituye la inspección de los registros reales y sus adjuntos.
+
+Fuentes:
+- `mozilla/firefox-translations-models/remote_settings/README.md` (documentación histórica de publicación y filtros).
+- `mozilla/firefox-translations-models/README.md` (estado archivado y migración de evaluación/almacenamiento).
+- `mozilla/translations/README.md` (pipeline actual y alojamiento de modelos en Google Cloud Storage).
+
+Tareas:
+- [x] Documentar las reglas históricas de versión alpha/beta/release y sus canales.
+- [x] Documentar los filtros de plataforma y las arquitecturas de modelo conocidas.
+- [ ] Confirmar si los registros Release actuales de `translations-models` siguen reflejando exactamente estas reglas históricas.
+- [ ] Obtener registros activos y adjuntos para es↔en; verificar IDs, versiones, metadatos, tamaños, hashes y disponibilidad real.
+- [ ] Confirmar el origen y la licencia de cada artefacto que Kalsit vaya a descargar, sin inferirlos únicamente del README del repositorio histórico.
