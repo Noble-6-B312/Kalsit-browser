@@ -155,12 +155,12 @@ Fetch only the exact checkpoint and required configuration/tokenizer files:
 .venv-flax/bin/hf download Helsinki-NLP/opus-mt-en-es \
   --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
   --local-dir upstream/opus-mt-en-es \
-  --include config.json flax_model.msgpack source.spm target.spm vocab.json tokenizer_config.json special_tokens_map.json added_tokens.json
+  --include config.json generation_config.json flax_model.msgpack source.spm target.spm vocab.json tokenizer_config.json special_tokens_map.json added_tokens.json
 
 .venv-tensorflow/bin/hf download Helsinki-NLP/opus-mt-es-en \
   --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69 \
   --local-dir upstream/opus-mt-es-en \
-  --include config.json tf_model.h5 source.spm target.spm vocab.json tokenizer_config.json special_tokens_map.json added_tokens.json
+  --include config.json generation_config.json tf_model.h5 source.spm target.spm vocab.json tokenizer_config.json special_tokens_map.json added_tokens.json
 ```
 
 First create a PyTorch `safetensors` staging directory from each pinned non-PyTorch checkpoint. The source format differs by direction:
