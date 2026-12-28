@@ -109,10 +109,17 @@ fn write_canonical_value(value: &Value, output: &mut String) -> Result<(), Strin
         Value::Null => output.push_str("null"),
         Value::Bool(value) => output.push_str(if *value { "true" } else { "false" }),
         Value::Number(value) => {
-            if let Some(number) = value.as_f64().filter(|number| *number == 0.0) {
+            let number = value.as_f64().ok_or_else(|| {
+                "Número JSON fuera del rango IEEE-754 de JavaScript".to_string()
+            })?;
+            if number == 0.0 {
                 output.push_str(if number.is_sign_negative() { "-0" } else { "0" });
+            } else if number.is_finite() {
+                let mut buffer = ryu_js::Buffer::new();
+                output.push_str(buffer.format(number));
             } else {
-                output.push_str(&value.to_string());
+                // JSON.stringify converts non-finite Number values to null.
+                output.push_str("null");
             }
         },
         Value::String(value) => write_canonical_string(value, output),
@@ -237,6 +244,19 @@ mod tests {
         let bytes = canonicalize_gecko_collection("main", "models", 1, &records).unwrap();
         let text = std::str::from_utf8(&bytes).unwrap();
         assert!(text.contains(r#"Espa\u00f1ol \ud83d\ude00"#));
+    }
+
+    #[test]
+    fn serializes_numbers_using_ecmascript_number_to_string() {
+        let records = [
+            json!({"id":"a","integer_like_float":1.0,"large":9007199254740993u64,"tiny":1e-7,"huge":1e21}),
+        ];
+        let bytes = canonicalize_gecko_collection("main", "models", 1, &records).unwrap();
+        let text = std::str::from_utf8(&bytes).unwrap();
+        assert!(text.contains(r#""integer_like_float":1"#));
+        assert!(text.contains(r#""large":9007199254740992"#));
+        assert!(text.contains(r#""tiny":1e-7"#));
+        assert!(text.contains(r#""huge":1e+21"#));
     }
 
     #[test]
