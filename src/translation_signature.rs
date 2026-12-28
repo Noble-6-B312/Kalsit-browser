@@ -13,6 +13,8 @@ use openssl::{
     stack::Stack,
     x509::{store::X509StoreBuilder, X509, X509PurposeRef, X509StoreContext},
 };
+use serde_json::Value;
+use url::Url;
 
 const ROOT_CERT_PEM: &[u8] =
     include_bytes!("../assets/translation/mozilla-content-signature-prod.pem");
@@ -28,6 +30,104 @@ const MAX_CHAIN_CERTIFICATES: usize = 8;
 const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 const RAW_P384_SIGNATURE_BYTES: usize = 96;
 const CONTENT_SIGNATURE_PREFIX: &[u8] = b"Content-Signature:\0";
+
+
+const MAX_X5U_BYTES: usize = 2048;
+const CERTIFICATE_CDN_HOST: &str = "content-signature-2.cdn.mozilla.net";
+
+/// One usable Gecko Remote Settings signature entry after metadata filtering.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteSettingsSignatureCandidate {
+    pub x5u: String,
+    pub signature: String,
+    pub mode: &'static str,
+}
+
+/// Extract usable P-384 signature entries from a collection metadata object.
+///
+/// Firefox ignores entries missing required fields or using an unsupported
+/// mode, and tries each remaining signature in order. Kalsit additionally
+/// restricts certificate-chain URLs to Mozilla's dedicated HTTPS CDN because
+/// it is a native application and must not turn signed metadata into an
+/// arbitrary URL fetch primitive.
+pub fn signature_candidates(
+    metadata: &Value,
+) -> Result<Vec<RemoteSettingsSignatureCandidate>, String> {
+    let signatures = metadata
+        .get("signatures")
+        .and_then(Value::as_array)
+        .filter(|entries| !entries.is_empty())
+        .ok_or_else(|| "Remote Settings no contiene firmas utilizables".to_string())?;
+
+    let mut candidates = Vec::new();
+    for entry in signatures {
+        let Some(object) = entry.as_object() else { continue };
+        let (Some(x5u), Some(signature)) = (
+            object.get("x5u").and_then(Value::as_str),
+            object.get("signature").and_then(Value::as_str),
+        ) else {
+            continue;
+        };
+        if x5u.len() > MAX_X5U_BYTES || !is_allowed_certificate_url(x5u) {
+            continue;
+        }
+        if signature.is_empty()
+            || signature.len() > 256
+            || !signature.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'=')
+            })
+        {
+            continue;
+        }
+        let mode = match object.get("mode") {
+            None | Some(Value::Null) => "p384ecdsa",
+            Some(Value::String(mode)) if mode == "p384ecdsa" => "p384ecdsa",
+            _ => continue,
+        };
+        let decoded = match URL_SAFE.decode(signature) {
+            Ok(decoded) if decoded.len() == RAW_P384_SIGNATURE_BYTES => decoded,
+            _ => continue,
+        };
+        let _ = decoded;
+        candidates.push(RemoteSettingsSignatureCandidate {
+            x5u: x5u.to_string(),
+            signature: signature.to_string(),
+            mode,
+        });
+    }
+    if candidates.is_empty() {
+        return Err("Remote Settings no contiene firmas P-384 válidas para Kalsit".into());
+    }
+    Ok(candidates)
+}
+
+/// Permit only direct HTTPS certificate-chain URLs on Mozilla's signing CDN.
+/// The HTTP client must still disable redirects and enforce response size and
+/// content-type limits; this check is not a replacement for those controls.
+pub fn is_allowed_certificate_url(value: &str) -> bool {
+    let Ok(url) = Url::parse(value) else { return false };
+    if url.scheme() != "https"
+        || url.host_str() != Some(CERTIFICATE_CDN_HOST)
+        || url.port_or_known_default() != Some(443)
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return false;
+    }
+    let path = url.path();
+    let valid_prefix = path.starts_with("/g/chains/") || path.starts_with("/chains/");
+    valid_prefix
+        && path.ends_with(".chain")
+        && path.split('/').all(|segment| {
+            segment.is_empty()
+                || segment.bytes().all(|byte| {
+                    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
+                })
+        })
+        && !path.split('/').any(|segment| segment == "." || segment == "..")
+}
 
 /// Verify one Gecko Remote Settings content signature.
 ///
@@ -195,6 +295,54 @@ fn require_expected_dns_san(leaf: &X509) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn accepts_only_direct_mozilla_certificate_cdn_urls() {
+        assert!(is_allowed_certificate_url(
+            "https://content-signature-2.cdn.mozilla.net/g/chains/202402/remote-settings.content-signature.mozilla.org-2026-12-14-18-01-22.chain"
+        ));
+        assert!(is_allowed_certificate_url(
+            "https://content-signature-2.cdn.mozilla.net/chains/remote-settings.content-signature.mozilla.org-2022-03-01-08-35-12.chain"
+        ));
+        assert!(!is_allowed_certificate_url(
+            "http://content-signature-2.cdn.mozilla.net/g/chains/test.chain"
+        ));
+        assert!(!is_allowed_certificate_url(
+            "https://attacker.example/g/chains/test.chain"
+        ));
+        assert!(!is_allowed_certificate_url(
+            "https://content-signature-2.cdn.mozilla.net.evil.example/g/chains/test.chain"
+        ));
+        assert!(!is_allowed_certificate_url(
+            "https://content-signature-2.cdn.mozilla.net/g/chains/../test.chain"
+        ));
+        assert!(!is_allowed_certificate_url(
+            "https://content-signature-2.cdn.mozilla.net/g/chains/test.chain?redirect=https://evil.example"
+        ));
+    }
+
+    #[test]
+    fn extracts_supported_signature_entries_and_skips_unsupported_ones() {
+        let valid_signature = "A".repeat(128);
+        let metadata = serde_json::json!({
+            "signatures": [
+                {"x5u":"https://attacker.example/g/chains/test.chain","signature":valid_signature,"mode":"p384ecdsa"},
+                {"x5u":"https://content-signature-2.cdn.mozilla.net/g/chains/test.chain","signature":"bad","mode":"p384ecdsa"},
+                {"x5u":"https://content-signature-2.cdn.mozilla.net/g/chains/test.chain","signature":valid_signature,"mode":"rsa"},
+                {"x5u":"https://content-signature-2.cdn.mozilla.net/g/chains/test.chain","signature":valid_signature}
+            ]
+        });
+        let candidates = signature_candidates(&metadata).unwrap();
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0].mode, "p384ecdsa");
+        assert_eq!(candidates[0].signature, valid_signature);
+    }
+
+    #[test]
+    fn rejects_metadata_without_usable_signatures() {
+        assert!(signature_candidates(&serde_json::json!({})).is_err());
+        assert!(signature_candidates(&serde_json::json!({"signatures":[]})).is_err());
+    }
 
     #[test]
     fn pinned_root_has_expected_fingerprint() {
