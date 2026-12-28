@@ -909,3 +909,37 @@ Tareas revisadas:
 - [x] Obtener aclaración del titular del proyecto sobre MPL-2.0 para los pesos de modelos generation 3.x.
 - [ ] Obtener los registros v2 activos exactos y sus adjuntos para es↔en y WASM 4.x.
 - [ ] Obtener y fijar el JS glue de la misma generación/revisión del WASM seleccionado.
+
+
+### Auditoría adicional — API oficial Remote Settings v2 y publicación de artefactos
+
+Se revisó la documentación oficial actual de Remote Settings y la guía de Mozilla para Bergamot. Esto aclara cómo debe obtener Kalsit los metadatos sin depender de dumps antiguos ni de URLs de adjuntos adivinadas:
+
+- Remote Settings v2 está en despliegue desde finales de 2025 y deja de ser una simple capa sobre Kinto. La especificación v2 recomienda usar el endpoint `changeset` para recuperar los registros y metadatos de una colección.
+- La consulta de una colección sigue la forma `GET {SERVER}/buckets/{bucket}/collections/{collection}/changeset?_expected={timestamp}`. El parámetro `_expected` es obligatorio; puede usarse `0` para depender de la caducidad de caché o el timestamp conocido para invalidarla correctamente.
+- Para adjuntos, primero se consulta la raíz del servidor. La base de CDN se obtiene de `capabilities.attachments.base_url`; cada registro proporciona `attachment.location`, `attachment.hash` y `attachment.size`. La URL de descarga se compone con la base oficial y la ubicación del registro, nunca con un host supuesto.
+- La especificación exige que los clientes verifiquen tamaño y SHA-256 del archivo descargado. Para Kalsit esto se complementa con la verificación de `decompressedHash` y `decompressedSize` que declara el esquema específico de traducciones.
+- La API v2 recomienda limitar las consultas a los endpoints documentados y no imitar rutas internas o hacer consultas arbitrarias al servidor. Kalsit debe seguir el contrato de cliente, almacenar timestamp de colección y sincronizar cambios de forma controlada.
+- La documentación de Bergamot confirma que el script `build-bergamot.py` genera el WASM y el archivo JavaScript que lo integra con Firefox. La publicación se realiza con `upload-bergamot.py` hacia Remote Settings. Una actualización minor puede llegar por Remote Settings; un cambio incompatible requiere incrementar `BERGAMOT_MAJOR_VERSION` y seguir el ciclo de publicación de Firefox.
+- La guía de publicación indica que los nuevos registros pueden comenzar filtrados a Nightly/builds locales mediante `filter_expression`, y que los cambios deben verificarse en Preview/Nightly antes de publicarse ampliamente. Por eso no basta con seleccionar el número de versión más alto: Kalsit también debe interpretar/validar el filtro de disponibilidad para no instalar un modelo que no esté destinado al canal estable.
+- Los endpoints oficiales de las colecciones v2 fueron identificados, pero la herramienta de consulta web no pudo recuperar sus respuestas JSON en esta revisión. No se han obtenido todavía los IDs, versiones completas, filtros ni adjuntos exactos de los registros activos. Se mantiene la decisión de no inventarlos.
+
+**Contrato de recuperación que deberá implementar o seguir el gestor de Kalsit:**
+
+1. Consultar el root del servidor Remote Settings configurado y leer `capabilities.attachments.base_url`.
+2. Consultar `translations-models-v2` y `translations-wasm-v2` por el endpoint `changeset`, usando `_expected` válido y conservando timestamp/metadata.
+3. Aplicar los mismos criterios de compatibilidad de Firefox: motor WASM major 4; modelos major 3; versiones compatibles; filtros de disponibilidad; agrupación por pareja/variante y versión común del modelo.
+4. Resolver cada adjunto usando `attachment.location` contra la base URL obtenida del servidor.
+5. Descargar a un temporal, verificar tamaño y SHA-256 comprimidos, descomprimir fuera del hilo GTK con límite de expansión, verificar tamaño y hash descomprimidos, y solo entonces promover a caché.
+6. Mantener un manifiesto que enlace WASM, JS glue y modelos por versión/revisión/licencia, evitando actualizar un componente de forma independiente.
+
+Tareas revisadas:
+- [x] Identificar la API oficial de lectura v2 y el endpoint `changeset`.
+- [x] Confirmar que `_expected` es obligatorio.
+- [x] Confirmar que la base URL de adjuntos se obtiene de `capabilities.attachments.base_url` y la ruta de cada archivo de `attachment.location`.
+- [x] Confirmar verificación oficial de tamaño y SHA-256 de los adjuntos.
+- [x] Confirmar el flujo de generación conjunta de WASM + JavaScript y publicación por Remote Settings.
+- [ ] Recuperar y guardar los registros v2 activos de modelos es↔en y WASM 4.x.
+- [ ] Confirmar los filtros JEXL efectivos de esos registros para canal estable.
+- [ ] Fijar hashes, tamaños, URLs/locations, revisiones y licencia de cada artefacto seleccionado.
+- [ ] Contrastar la versión/revisión del JS glue con el WASM descargado.
