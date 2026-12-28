@@ -93,7 +93,6 @@ impl TranslationHost {
             .web_context(context)
             .user_content_manager(&manager)
             .build();
-        view.set_visible(false);
         view.load_uri(HOST_URI);
 
         Ok(Self { view, state })
