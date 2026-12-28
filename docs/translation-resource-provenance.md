@@ -68,3 +68,8 @@ For x86-64, CTranslate2's documented CPU baseline is SSE4.1. Its documented INT8
 The Helsinki-NLP `opus-mt-en-es` and `opus-mt-es-en` model pages currently declare Apache-2.0. The English-to-Spanish repository page reports 938 MB for the full repository; this includes source-framework artifacts and is not the expected size of a converted, quantized CTranslate2 package. Measure the converted package rather than using the repository size as the installed-model estimate.
 
 These findings do not approve `ct2rs` or OPUS-MT for permanent integration. Before adding a Cargo dependency, verify the exact crate feature graph, native packaging and notices, model conversion output, SentencePiece compatibility, and quality on the planned English-Spanish test set.
+
+
+## Catalog specification
+
+The proposed independent catalog format, detached-signature flow, validation limits, and model-package boundary are documented in [translation-catalog-format.md](translation-catalog-format.md). This is a design specification only; no downloader, signature verifier, or replacement model store has been implemented.
