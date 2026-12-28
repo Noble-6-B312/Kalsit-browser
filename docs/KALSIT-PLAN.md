@@ -790,7 +790,7 @@ Rutas completas del registro:
 - `models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/`
 - `models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/`
 
-Cada dirección también incluye un archivo de shortlist léxico (`lex.50.50.*.s2t.bin.gz`) y un vocabulario (`vocab.*.spm.gz`). El registro consultado no declara tamaño comprimido ni hash de esos dos archivos, y tampoco el tamaño comprimido de los modelos principales. No inventar esos datos: antes de implementar el gestor de descargas habrá que obtener metadatos de los objetos GCS o verificar los archivos descargados y generar un manifiesto local fijado por versión.
+Cada dirección también incluye shortlist léxico y vocabulario. El JSON del registro GCS consultado no declara tamaño comprimido ni hashes de todos esos archivos. **Esto no significa que Mozilla carezca de esos metadatos:** los registros oficiales de Remote Settings v2 incluyen hash/tamaño del adjunto comprimido y hash/tamaño descomprimido. Para Kalsit deben usarse los registros Remote Settings como fuente operativa; no inferir el formato de compresión por el sufijo `.gz` de las rutas que muestra el índice GCS.
 
 Métricas publicadas por Mozilla para el conjunto `flores200-plus` (referencia del modelo, no garantía de calidad en cualquier página):
 - `es-en`: BLEU 26.85; chrF 58.0639; COMET22 0.8572.
@@ -853,3 +853,29 @@ Métricas publicadas por Mozilla para el conjunto `flores200-plus` (referencia d
 - [ ] Confirmar comportamiento real de `fetch`, `WebAssembly.instantiate` y mensajes en el worker bajo el proceso web de WebKitGTK.
 
 **Dirección de prototipo refinada:** mundo aislado de WebKit para el adaptador DOM + Worker iniciado desde ese mundo para inferencia + recursos de motor/modelos controlados por Kalsit. La ruta concreta para entregar WASM/modelos al Worker (transferencia de buffers o esquema interno) sigue abierta hasta medir y probar.
+
+### Corrección importante — Remote Settings v2 y Zstandard (zstd)
+
+La inspección del código actual de Firefox revela que la ruta de producción evolucionó respecto a los dumps antiguos:
+
+- Firefox obtiene el nombre de las colecciones actuales mediante \`TranslationsUtils\`: \`translations-models-v2\` y \`translations-wasm-v2\`.
+- \`TranslationsParent.sys.mjs\` fija actualmente \`BERGAMOT_MAJOR_VERSION = 4\` y acepta modelos de versión mayor 3 (\`LANGUAGE_MODEL_MAJOR_VERSION_MIN/MAX = 3\`). Por tanto, el motor WASM major 4 y los modelos major 3 son una combinación deliberada de la integración actual.
+- El WASM se distribuye por la colección \`translations-wasm-v2\`; los modelos por \`translations-models-v2\`. No usar los dumps antiguos \`translations-wasm.json\` / \`translations-models.json\` como catálogo actual: son de la generación anterior.
+- Firefox documenta que el WASM major 4 y los modelos major 3 se sirven comprimidos con **Zstandard (zstd)** y se descomprimen al cargarlos. Los archivos que aparecen como \`.gz\` en el índice GCS no deben usarse para deducir el formato de los adjuntos Remote Settings v2.
+- El esquema oficial de registros en \`translations.d.ts\` contiene, para cada adjunto, \`attachment.hash\` y \`attachment.size\` (hash SHA-256 y bytes del archivo descargado), además de \`decompressedHash\` y \`decompressedSize\` (integridad y tamaño tras descomprimir). Los registros de modelos también declaran \`sourceLanguage\`, \`targetLanguage\`, \`architecture\`, \`version\`, \`fileType\` y \`filter_expression\`; los registros WASM incluyen \`name\`, \`release\`, \`revision\`, \`license\` y \`version\`.
+- Firefox descomprime en su proceso de motor con \`DecompressionStream("zstd")\` antes de transferir los ArrayBuffers al Worker. La documentación oficial de Compression Streams de WebKit, en cambio, enumera Brotli, gzip, deflate y deflate-raw, pero no zstd. No asumir que JavaScriptCore de WebKitGTK 2.54 puede descomprimir zstd mediante la API web.
+- **Consecuencia para Kalsit:** evaluar descompresión nativa en Rust, fuera del hilo GTK, con un crate Zstandard mantenido. Candidatos a comparar: \`zstd\` (binding al motor C; puede usar \`pkg-config\` del sistema o compilar el código incluido) y \`ruzstd\` (Rust puro, pero su documentación reconoce que es más lento que la implementación C). No añadir ninguno hasta comparar compatibilidad, licencias, dependencias, tamaño de build y rendimiento.
+- Conservar en disco los adjuntos comprimidos si resulta conveniente y descomprimir bajo demanda al preparar el motor. Verificar primero hash/tamaño del adjunto descargado y después hash/tamaño descomprimido; aplicar límites de expansión y no confiar solo en el nombre o MIME.
+- No cargar ni descomprimir modelos en el proceso GTK/UI. La preparación de buffers debe ejecutarse en un worker nativo separado y transferirlos al Worker WASM sin clonar innecesariamente los grandes ArrayBuffers.
+
+Tareas revisadas:
+- [x] Identificar las colecciones Remote Settings v2 activas desde el código de Firefox.
+- [x] Confirmar la compatibilidad declarada: WASM major 4 con modelos major 3.
+- [x] Confirmar el formato zstd de los adjuntos y el flujo de descompresión de Firefox.
+- [x] Confirmar que WebKit Compression Streams no documenta soporte zstd.
+- [ ] Consultar los registros actuales de \`translations-models-v2\` y \`translations-wasm-v2\` para fijar versiones, hashes, tamaños y filtros exactos de los archivos es↔en y WASM.
+- [ ] Comparar crates Zstandard en Rust y elegir una estrategia que no imponga una dependencia de sistema inesperada.
+- [ ] Verificar la descompresión de cada archivo con hashes y tamaños oficiales antes de cargar Bergamot.
+- [ ] Medir pico de RAM durante descarga, descompresión, transferencia al Worker y copia a la memoria WASM.
+
+**Estado corregido:** el candidato sigue siendo Bergamot v0.6.0 como código fuente, pero el contrato de distribución actual de Firefox es WASM major 4 + modelos major 3, mediante Remote Settings v2 y adjuntos zstd. No fijar un artefacto binario ni implementar el descargador hasta obtener los registros v2 y verificar el JS glue que corresponde al WASM major 4.
