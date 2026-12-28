@@ -61,6 +61,9 @@ impl TranslationRequest {
         if self.request_id == 0 {
             return Err(TranslationError::InvalidRequestId);
         }
+        // Deserialization must not bypass language-tag validation.
+        LanguageTag::parse(self.source_language.0.clone())?;
+        LanguageTag::parse(self.target_language.0.clone())?;
         if self.source_language == self.target_language {
             return Err(TranslationError::SameLanguage);
         }
@@ -227,6 +230,9 @@ mod tests {
     #[test]
     fn validates_text_request_limits() {
         assert!(request("Hola").validate().is_ok());
+        let mut untrusted = request("Hola");
+        untrusted.source_language = LanguageTag("not a tag".into());
+        assert!(matches!(untrusted.validate(), Err(TranslationError::InvalidLanguageTag(_))));
         assert_eq!(request("  ").validate(), Err(TranslationError::EmptyText));
         assert_eq!(request("a\0b").validate(), Err(TranslationError::NulByte));
         assert!(matches!(
