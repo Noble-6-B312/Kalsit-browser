@@ -264,25 +264,104 @@ button.kalsit-shortcut:hover {
   opacity: 1;
   -gtk-icon-shadow: 0 2px 5px rgba(5, 8, 24, 0.72);
 }
-/* Menú multipágina: el Stack cambia de sección sin una lista desplazable. */
+
+/* Menú principal de Kalsit: panel único inspirado en Chrome. */
+.kalsit-main-menu,
+.kalsit-main-menu contents {
+  background: #20242c;
+  color: #e8ecf5;
+}
 .kalsit-menu-content {
-  min-width: 320px;
-}
-.kalsit-menu-stack {
   min-width: 300px;
-  background: transparent;
-}
-.kalsit-menu-back {
-  min-height: 34px;
-  padding: 0 8px;
-  color: #c5c9e8;
-}
-.kalsit-menu-page-title {
-  color: #f3f4ff;
-  font-size: 14px;
-  font-weight: 700;
-  padding: 0 8px;
+  background: #20242c;
+  color: #e8ecf5;
 }
 .kalsit-menu-search {
-  margin: 2px 4px 8px;
+  min-height: 36px;
+  margin: 0 0 5px;
+  border-radius: 18px;
+  background: #151a23;
+  border: 1px solid #414b5e;
+  color: #f0f2fa;
+}
+.kalsit-menu-tiles {
+  margin: 2px 0 5px;
+}
+.kalsit-menu-tile {
+  min-width: 0;
+  min-height: 66px;
+  padding: 5px 3px;
+  border-radius: 11px;
+  background: #252d3a;
+  border: 1px solid #48556b;
+  color: #edf0fa;
+}
+.kalsit-menu-tile:hover {
+  background: #303c50;
+  border-color: #a78bfa;
+}
+.kalsit-menu-tile image {
+  color: #c4b5fd;
+}
+.kalsit-menu-tile-label {
+  font-size: 11px;
+  color: #edf0fa;
+}
+.kalsit-menu-rows {
+  background: transparent;
+}
+.kalsit-menu-item {
+  min-height: 32px;
+  padding: 0 7px;
+  border-radius: 7px;
+  color: #e8ecf5;
+}
+.kalsit-menu-item:hover {
+  background: rgba(167, 139, 250, 0.18);
+}
+.kalsit-menu-item image {
+  color: #c4b5fd;
+}
+.kalsit-menu-item label {
+  font-size: 12px;
+}
+.kalsit-menu-rows separator,
+.kalsit-menu-content > separator {
+  background: rgba(190, 200, 220, 0.18);
+  margin: 4px 0;
+}
+.kalsit-zoom-row {
+  min-height: 36px;
+  padding: 1px 3px;
+}
+.kalsit-menu-row-caption {
+  color: #d7dced;
+  font-size: 12px;
+}
+.kalsit-menu-zoom-button {
+  min-width: 32px;
+  min-height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  background: #303a4b;
+  color: #f2f3fb;
+}
+.kalsit-menu-zoom-button:hover {
+  background: #414e65;
+}
+.kalsit-menu-footer {
+  background: transparent;
+}
+.kalsit-menu-footer button {
+  min-height: 32px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: transparent;
+}
+.kalsit-menu-footer button label {
+  font-size: 11px;
+}
+.kalsit-menu-pending,
+.kalsit-menu-pending:disabled {
+  opacity: 0.45;
 }
