@@ -328,6 +328,24 @@ readelf -d target/release/kalsit-translation-ct2rs-poc | grep NEEDED
 du -sh models/opus-mt-en-es-ct2 models/opus-mt-es-en-ct2
 ```
 
+The pinned model revisions also contain a `generation_config.json`. At the
+exact revisions used above, both declare `num_beams: 4`, `max_length: 512`,
+`forced_eos_token_id: 0`, and a `bad_words_ids` entry for the model's
+padding token. The POC deliberately still uses beam size 2 and a 256-token
+output cap for its first resource/quality baseline; these are **not**
+generation-parity settings. The model configuration's 512-token maximum
+includes decoder-side special-token accounting in Transformers, so do not
+assume it maps one-to-one to CTranslate2's `max_decoding_length`.
+
+The next quality comparison should add a separate parity-oriented run with
+beam size 4 and a carefully mapped output limit, while recording any options
+that CTranslate2 cannot represent exactly (including the upstream forbidden
+token sequence and forced-EOS behavior). Do not replace the controlled
+baseline or claim exact Transformers parity until those mappings are verified
+against the pinned CTranslate2 version. Preserve the original generation
+configuration files in the immutable source snapshots and record their hashes
+alongside the model provenance.
+
 The runner accepts optional `iterations`, `batch-size`, and `compute-type`
 arguments, in that order. Defaults are 5 measured passes, batch size 8, and
 the model's saved compute type. Supported compute types are `default`,
