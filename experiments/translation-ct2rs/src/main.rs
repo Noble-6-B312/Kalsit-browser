@@ -51,6 +51,13 @@ fn main() -> Result<()> {
         .translate_batch(&sources, &Default::default(), None)
         .context("translation failed")?;
     let inference = inference_started.elapsed();
+    if translated.len() != sources.len() {
+        bail!(
+            "engine returned {} translations for {} input sentences",
+            translated.len(),
+            sources.len()
+        );
+    }
 
     for (text, _score) in &translated {
         println!("{text}");
