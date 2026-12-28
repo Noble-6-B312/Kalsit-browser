@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert a pinned Marian Flax checkpoint to PyTorch safetensors without loading .bin."""
+"""Convert a pinned Marian Flax or TensorFlow checkpoint to PyTorch safetensors without loading .bin."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def package_version(name: str) -> str | None:
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Load Marian weights from flax_model.msgpack (not pytorch_model.bin), "
+            "Load Marian weights from a selected Flax/TensorFlow checkpoint (not pytorch_model.bin), "
             "then save a PyTorch safetensors checkpoint for CTranslate2."
         )
     )
@@ -101,7 +101,7 @@ def main() -> int:
         )
     except Exception as exc:
         print(
-            "Flax-to-PyTorch loading failed. No unsafe .bin fallback will be attempted. "
+            "Checkpoint-to-PyTorch loading failed. No unsafe .bin fallback will be attempted. "
             f"{type(exc).__name__}: {exc}",
             file=sys.stderr,
         )
