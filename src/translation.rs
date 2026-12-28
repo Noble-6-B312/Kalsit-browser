@@ -83,6 +83,77 @@ impl TranslationRequest {
     }
 }
 
+/// Native-side paths for one verified, locally stored translation engine payload.
+/// URLs are restricted to Kalsit's internal asset namespace; binary data is fetched
+/// directly by the worker instead of being serialized through JSON/base64.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranslationEnginePayload {
+    #[serde(rename = "wasmUrl")]
+    pub wasm_url: String,
+    #[serde(rename = "translationModelPayloads")]
+    pub translation_model_payloads: Vec<TranslationModelDescriptor>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranslationModelDescriptor {
+    pub source_language: String,
+    pub target_language: String,
+    pub language_model_files: TranslationModelFileUrls,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranslationModelFileUrls {
+    pub model: String,
+    pub lex: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vocab: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub srcvocab: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trgvocab: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "qualityModel")]
+    pub quality_model: Option<String>,
+}
+
+impl TranslationEnginePayload {
+    pub fn validate(&self, source: &str, target: &str) -> Result<(), TranslationError> {
+        validate_asset_path(&self.wasm_url)?;
+        if self.translation_model_payloads.len() != 1 {
+            return Err(TranslationError::InvalidEnginePayload);
+        }
+        let model = &self.translation_model_payloads[0];
+        if model.source_language != source || model.target_language != target {
+            return Err(TranslationError::InvalidEnginePayload);
+        }
+        let files = &model.language_model_files;
+        if files.vocab.is_none() && (files.srcvocab.is_none() || files.trgvocab.is_none()) {
+            return Err(TranslationError::InvalidEnginePayload);
+        }
+        for path in std::iter::once(&files.model)
+            .chain(std::iter::once(&files.lex))
+            .chain(files.vocab.iter())
+            .chain(files.srcvocab.iter())
+            .chain(files.trgvocab.iter())
+            .chain(files.quality_model.iter())
+        {
+            validate_asset_path(path)?;
+        }
+        Ok(())
+    }
+}
+
+fn validate_asset_path(path: &str) -> Result<(), TranslationError> {
+    if !path.starts_with("/translation/")
+        || path.contains(['\\\\', '?', '#', '%'])
+        || path.split('/').any(|part| part == "." || part == "..")
+    {
+        return Err(TranslationError::InvalidEnginePayload);
+    }
+    Ok(())
+}
+
 /// Messages sent from Rust to the dedicated worker.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -93,6 +164,8 @@ pub enum WorkerCommand {
         source_language: String,
         #[serde(rename = "targetLanguage")]
         target_language: String,
+        #[serde(rename = "enginePayload")]
+        engine_payload: TranslationEnginePayload,
     },
     #[serde(rename = "translation-request")]
     TranslationRequest {
@@ -186,6 +259,7 @@ pub enum TranslationError {
     DuplicateRequestId(u64),
     UnknownRequestId(u64),
     QueueFull,
+    InvalidEnginePayload,
 }
 
 impl std::fmt::Display for TranslationError {
@@ -200,6 +274,7 @@ impl std::fmt::Display for TranslationError {
             Self::DuplicateRequestId(id) => write!(formatter, "El identificador de solicitud {id} ya está en uso"),
             Self::UnknownRequestId(id) => write!(formatter, "La respuesta {id} no corresponde a una solicitud pendiente"),
             Self::QueueFull => write!(formatter, "La cola de traducción está llena"),
+            Self::InvalidEnginePayload => write!(formatter, "El paquete local del motor de traducción no es válido"),
         }
     }
 }
@@ -286,6 +361,30 @@ mod tests {
                 error: WorkerError { message: "Worker is not ready.".into() }
             }
         );
+    }
+
+    #[test]
+    fn engine_payload_only_accepts_internal_asset_paths() {
+        let payload = TranslationEnginePayload {
+            wasm_url: "/translation/bergamot-translator.wasm".into(),
+            translation_model_payloads: vec![TranslationModelDescriptor {
+                source_language: "es".into(),
+                target_language: "en".into(),
+                language_model_files: TranslationModelFileUrls {
+                    model: "/translation/models/es-en/model".into(),
+                    lex: "/translation/models/es-en/lex".into(),
+                    vocab: Some("/translation/models/es-en/vocab".into()),
+                    srcvocab: None,
+                    trgvocab: None,
+                    quality_model: None,
+                },
+            }],
+        };
+        assert!(payload.validate("es", "en").is_ok());
+        assert!(payload.validate("en", "es").is_err());
+        let mut unsafe_payload = payload;
+        unsafe_payload.wasm_url = "https://example.invalid/engine.wasm".into();
+        assert!(unsafe_payload.validate("es", "en").is_err());
     }
 
     #[test]
