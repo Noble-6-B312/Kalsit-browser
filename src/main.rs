@@ -1500,19 +1500,35 @@ pub(crate) fn append_removable_start_shortcut(
     button.add_controller(gesture);
 }
 
-fn install_page_translation_adapter(view: &webkit6::WebView) {
+fn install_page_translation_adapter(
+    view: &webkit6::WebView,
+    tabs: Weak<RefCell<HashMap<u32, TabRecord>>>,
+    tab_id: u32,
+    generation: u64,
+) {
     let Some(uri) = view.uri() else { return };
-    let Ok(parsed) = url::Url::parse(uri.as_str()) else { return };
+    let uri = uri.to_string();
+    let Ok(parsed) = url::Url::parse(&uri) else { return };
     // Never inject the page adapter into internal or non-web documents.
     if !matches!(parsed.scheme(), "http" | "https") {
         return;
     }
+
+    let expected_uri = uri.clone();
     view.evaluate_javascript(
         rhovian_browser::translation_page::PAGE_ADAPTER_SCRIPT,
-        None,
+        Some(rhovian_browser::translation_page::TRANSLATION_WORLD),
         Some(uri.as_str()),
         None::<&webkit6::gio::Cancellable>,
-        |result| {
+        move |result| {
+            let Some(tabs) = tabs.upgrade() else { return };
+            let is_current = tabs.borrow().get(&tab_id).is_some_and(|tab| {
+                tab.translation.generation() == generation
+                    && tab.web_view.uri().is_some_and(|current| current.as_str() == expected_uri)
+            });
+            if !is_current {
+                return;
+            }
             if let Err(error) = result {
                 eprintln!("No se pudo preparar el adaptador de traducción de la página: {error}");
             }
@@ -1719,7 +1735,18 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
             if let Some(stack) = stack_for_load.upgrade() { stack.set_visible_child_name("web"); }
         }
         if event == LoadEvent::Finished {
-            install_page_translation_adapter(view);
+            if let Some(tabs) = weak_tabs.upgrade() {
+                let generation = tabs.borrow().get(&id)
+                    .map(|tab| tab.translation.generation());
+                if let Some(generation) = generation {
+                    install_page_translation_adapter(
+                        view,
+                        Rc::downgrade(&tabs),
+                        id,
+                        generation,
+                    );
+                }
+            }
         }
         if event == LoadEvent::Committed {
             if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
