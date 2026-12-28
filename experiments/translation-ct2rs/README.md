@@ -126,7 +126,7 @@ ct2-transformers-converter \
   --copy_files source.spm target.spm
 ```
 
-Do not use the original `pytorch_model.bin` as a fallback. If Flax loading
+Do not use the original `pytorch_model.bin` as a fallback. If either format-specific conversion
 fails, stop and investigate the dependency/version mismatch; never bypass
 PyTorch's restricted loading by setting `weights_only=False` merely to make
 the conversion continue.
