@@ -29,10 +29,13 @@ Before adding a dependency to the browser:
    the converter's `--revision` option.
    However, do not rely on `--revision` alone when copying Marian tokenizer
    files: the 4.9.2 converter's tokenizer-loading and `copy_files` paths do
-   not consistently propagate that revision. Download the full model snapshot
-   at the immutable commit to a local directory first, then convert from that
-   local directory so weights, config, and SentencePiece files come from the
-   same snapshot. Record SHA-256 hashes of the source and converted artifacts.
+   not consistently propagate that revision. Download only the selected source
+   checkpoint, config, and required tokenizer/vocabulary files from the
+   immutable commit to a local directory first; do not fetch unused framework
+   checkpoints. Convert from that local directory so weights, config, and
+   SentencePiece files come from the same revision. Record SHA-256 hashes of
+   the source and converted artifacts. Measure conversion peak RSS with
+   `/usr/bin/time -v`, and process one language direction at a time.
    Run `experiments/translation-ct2rs/record_model_manifest.py` after
    conversion. It verifies that `source.spm` and `target.spm` in the
    converted package are byte-identical to the pinned snapshot and records
