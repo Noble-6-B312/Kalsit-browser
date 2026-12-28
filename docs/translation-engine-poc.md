@@ -1,6 +1,6 @@
 # Translation inference proof of concept
 
-Status: test plan. No inference engine, model, binding, or runtime dependency has been added.
+Status: isolated proof of concept under `experiments/translation-ct2rs/`. `ct2rs` is present only in that disposable experiment; no engine, model, binding, or runtime dependency has been integrated into Kalsit's browser build. The native build, model conversion, and inference remain unverified.
 
 ## Decision being tested
 
