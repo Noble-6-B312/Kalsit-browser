@@ -273,11 +273,15 @@ same immutable revisions again. Do not delete the source snapshot before
 `record_model_manifest.py` has compared the tokenizer files.
 
 CTranslate2 documents MarianMT conversion and the `--copy_files` option.
-The POC's Rust binding uses its SentencePiece tokenizer to encode raw input
-text and decode generated tokens; the smoke runner therefore supplies plain
-sentences rather than pre-tokenized pieces. The binding's auto-tokenizer
-selects the SentencePiece implementation when the `sentencepiece` feature
-is enabled and the two expected files are present.
+The runner uses a Marian-specific adapter over the `sentencepiece` crate.
+It encodes with `source.spm`, appends the required `</s>` source terminator,
+decodes with `target.spm`, and removes Marian control tokens (`</s>`, `<pad>`,
+`<unk>`) before SentencePiece reconstruction. This is intentional: the
+generic `ct2rs 0.12.0` SentencePiece decoder passes generated special tokens
+straight to `decode_pieces`, whereas Marian examples discard those control
+tokens before decoding. The runner therefore uses `Translator::with_tokenizer`
+instead of the generic auto-tokenizer. It accepts plain input sentences, not
+pre-tokenized pieces.
 
 The repository sizes shown by Hugging Face include multiple framework
 checkpoints and are not the size of the converted INT8 package. The filtered
@@ -459,7 +463,7 @@ and a carefully selected metric.
 
 ## Evaluation still required
 
-This scaffold is not a benchmark and has not been compiled or run. Evaluate both
+This scaffold is not a benchmark and has not been compiled or run. The Marian adapter has a unit test for control-token filtering, but the actual SentencePiece/model round trip still requires local model artifacts. Evaluate both
 directions with the corpus and measurements in
 `docs/translation-engine-poc.md`: quality, model size, cold startup, warm
 latency, p50/p95, memory, CPU, batch sizes, cancellation/repeated requests,
