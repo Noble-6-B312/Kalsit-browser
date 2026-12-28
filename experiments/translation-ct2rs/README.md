@@ -220,7 +220,7 @@ bash run_benchmarks.sh 30
 This runs both directions, compute types `int8` and `float32`, and batch
 sizes 1, 8, and 32, with 30 measured corpus passes per configuration. It
 stores each translation output and complete stderr/`time -v` log under a
-timestamped `results/` directory. Generated models, snapshots, build output,
+timestamped `results/` directory. Generated models, snapshots, safe staging directories, build output,
 and benchmark results are excluded by this directory's `.gitignore`; the
 resolved `Cargo.lock` is intentionally not ignored.
 
