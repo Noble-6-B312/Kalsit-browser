@@ -239,7 +239,10 @@ self.addEventListener("message", async function (event) {
     try {
       await initialize(data);
     } catch (error) {
-      self.postMessage({\n        type: "initialization-error",\n        error: error instanceof Error ? error.message : String(error),\n      });
+      self.postMessage({
+        type: "initialization-error",
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
     return;
   }
