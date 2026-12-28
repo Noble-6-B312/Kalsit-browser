@@ -38,10 +38,10 @@ impl TranslationEventRouter {
             return Err("La pestaña o generación de traducción no es válida");
         }
         if self.pending.len() >= MAX_ROUTED_TRANSLATION_REQUESTS {
-            return Err("Se alcanzó el límite global de lotes de traducción");
+            return Err("Se alcanzó el límite global de solicitudes de traducción");
         }
         self.next_request_id = self.next_request_id.checked_add(1)
-            .ok_or("Se agotaron los identificadores de lotes de traducción")?;
+            .ok_or("Se agotaron los identificadores de solicitudes de traducción")?;
         let id = self.next_request_id;
         self.pending.insert(id, RequestOwner { tab_id, generation });
         Ok(id)
@@ -119,7 +119,7 @@ mod tests {
     }
 
     #[test]
-    fn enforces_global_pending_limit_and_rejects_unknown_batch_ids() {
+    fn enforces_global_pending_limit_and_rejects_unknown_request_ids() {
         let mut router = TranslationEventRouter::default();
         for _ in 0..MAX_ROUTED_TRANSLATION_REQUESTS { router.reserve_request(1, 1).unwrap(); }
         assert!(router.reserve_request(1, 1).is_err());
