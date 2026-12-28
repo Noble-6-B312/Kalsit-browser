@@ -187,11 +187,29 @@ def main() -> int:
         suspicious_flax_warnings = [
             message
             for message in flax_warning_records
-            if "Some weights of the Flax model were not used" in message
-            or "Some weights of the PyTorch model were not initialized" in message
+            if "were not used when initializing the PyTorch model" in message
+            or "were not initialized from the Flax model and are newly initialized" in message
         ]
         if suspicious_flax_warnings:
             loading_problems["flax_mapping_warnings"] = suspicious_flax_warnings
+
+        # Require both positive completeness messages as well. If Transformers
+        # changes its diagnostics or emits no mapping result, fail closed.
+        source_weights_confirmed = any(
+            "All Flax model weights were used when initializing" in message
+            for message in flax_warning_records
+        )
+        target_weights_confirmed = any(
+            "All the weights of" in message
+            and "were initialized from the Flax model" in message
+            for message in flax_warning_records
+        )
+        if not source_weights_confirmed or not target_weights_confirmed:
+            loading_problems["flax_mapping_confirmation_missing"] = {
+                "all_source_weights_used": source_weights_confirmed,
+                "all_target_weights_initialized": target_weights_confirmed,
+                "captured_warnings": flax_warning_records,
+            }
 
     if loading_problems:
         print(
