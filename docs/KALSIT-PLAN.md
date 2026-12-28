@@ -2183,3 +2183,22 @@ Archivos/commits:
 **Límite actual:** esto todavía no está conectado al ciclo de vida de cada WebView ni al Worker. No hay botón visible ni traducción de página operativa. La siguiente tanda debe integrar la inyección al solicitar traducción, coordinar lotes con Bergamot y descartar respuestas al navegar/cerrar pestañas. Antes de habilitarlo habrá que revisar la interacción con CSP y páginas que mutan su DOM.
 
 **Comprobación:** revisión estática de los archivos y del protocolo. No se compiló, no se ejecutaron pruebas y no se usó GitHub Actions.
+
+
+### Traducción por lotes en Bergamot (28-12-2026)
+
+Se amplió el protocolo del Worker para que el adaptador DOM no tenga que mandar una solicitud independiente por cada nodo:
+
+- Rust ahora define `TranslationBatchItem`, `TranslatedBatchItem` y los mensajes `translation-batch-request`, `translation-batch-response` y `translation-batch-error`.
+- La validación limita cada lote a 100 elementos y 48 KiB totales, rechaza IDs duplicados/cero, texto vacío y NUL.
+- El Worker valida nuevamente el lote (la frontera JavaScript no confía en la validación nativa), construye un único `VectorString` y un `VectorResponseOptions`, y llama una sola vez a `BlockingService.translate()`.
+- Las respuestas conservan el ID de cada nodo y devuelven el tiempo total de inferencia del lote. Se liberan los vectores y respuestas de Bergamot en `finally`.
+- Se conserva el protocolo anterior `translation-request` para no romper el primer contrato existente.
+
+Commits:
+- `a226cd1` — protocolo Rust y pruebas de serialización/límites.
+- `e5411b1` — inferencia por lotes en el Worker.
+
+**Pendiente:** conectar la obtención de lotes del adaptador con este comando y aplicar las respuestas al mismo documento. Aún no hay coordinación por pestaña ni interfaz de traducción.
+
+**Comprobación:** revisión estática. No se compiló ni se ejecutaron pruebas.
