@@ -141,6 +141,16 @@ pub fn start_shortcuts_path() -> Result<std::path::PathBuf, String> {
     Ok(directory.join("start-shortcuts.json"))
 }
 
+/// Prepare the private directory holding verified, decompressed translation model files.
+pub fn translation_models_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir()
+        .join("rhovian-browser")
+        .join("translation")
+        .join("models");
+    prepare_directory(&directory)?;
+    Ok(directory)
+}
+
 /// Prepare the private directory used for verified local threat-feed snapshots.
 pub fn threat_cache_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let directory = glib::user_data_dir()
