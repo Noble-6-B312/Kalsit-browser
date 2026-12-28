@@ -36,7 +36,7 @@ fi
 
 # Validate both model packages before starting a long benchmark matrix.
 for model in models/opus-mt-en-es-ct2 models/opus-mt-es-en-ct2; do
-  for required in model.bin source.spm target.spm; do
+  for required in model.bin config.json source.spm target.spm; do
     if [ ! -f "$model/$required" ]; then
       echo "Missing $model/$required; prepare and verify both model packages first" >&2
       exit 1
