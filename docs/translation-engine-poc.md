@@ -78,7 +78,9 @@ Before adding a dependency to the browser:
     `MarianMTModel.from_pretrained(..., from_flax=True)`. The selected
     Spanish-to-English revision includes `tf_model.h5` rather than a Flax
     checkpoint; load it with `from_tf=True`. Transformers documents both
-    cross-framework loading paths. Save each result with
+    cross-framework loading paths. Check the source checkpoint SHA-256 against
+    the published value before loading it; the helper requires that expected
+    hash on the command line and records source hashes in its provenance file. Save each result with
     `safe_serialization=True`, request Transformers loading diagnostics, and
     reject missing, unexpected, or mismatched parameter keys before saving.
     Verify the staging directory contains `.safetensors` and no `.bin`, and
