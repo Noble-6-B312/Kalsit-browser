@@ -604,6 +604,39 @@ Los identificadores anteriores son referencias del historial compartido; confirm
 **El plan es vivo:** iremos marcando, revisando y tachando tareas conforme exista evidencia. No se considera una promesa de que todas las funciones se implementarán; cada una debe superar la evaluación técnica antes de entrar en Kalsit.
 
 
+## Hallazgos iniciales — auditoría de traducción y bloqueo
+
+Estos hallazgos son una primera evaluación documental, no una aprobación de integración.
+
+### Traducción
+
+| Candidato | Lenguaje / forma | Ventajas | Costes y dudas | Estado |
+|---|---|---|---|---|
+| Bergamot Translator | Núcleo C++; puede compilarse como biblioteca nativa o WASM con JavaScript | Diseñado para traducción neuronal en dispositivos de consumo; Firefox lo usa para traducción local | Integración de Firefox no es portable directamente; cadena CMake/Emscripten, modelos, memoria y adaptación HTML requieren evaluación | Investigar como candidato principal |
+| Argos Translate | API Python; usa CTranslate2 nativo y modelos descargables | Offline, modelos por pares de idiomas, licencia MIT/CC0 declarada por el proyecto | Runtime Python y dependencias nativas; tamaño de modelos; proceso auxiliar o empaquetado adicional | Alternativa viable para prototipo, medir antes |
+| LibreTranslate | Servicio/API autoalojable basado en Argos | Separación clara por HTTP y opción de servidor propio | No es motor embebido; requiere servicio y administración; AGPL-3.0 del servidor; datos salen del proceso local si se usa un servidor remoto | Opcional, no predeterminado |
+
+Fuentes iniciales: Bergamot describe su núcleo de traducción Marian NMT y compilación nativa/WASM; Firefox explica su uso de WASM y la adaptación de HTML. Argos documenta su implementación Python, uso de CTranslate2, modelos instalables y licencia MIT/CC0. LibreTranslate declara AGPL-3.0 y se apoya en Argos.
+
+**Conclusión provisional:** Bergamot merece la primera prueba de integración porque fue diseñado para traducción local dentro de un navegador y ofrece salida WASM, pero no se debe elegir hasta revisar la API, los modelos, las licencias de cada artefacto y el coste de adaptar el flujo HTML. Argos queda como alternativa con prototipo rápido, sujeto a medir el coste de Python/CTranslate2. LibreTranslate debe tratarse como proveedor opcional autoalojado, no como solución offline integrada.
+
+### Bloqueo de anuncios y rastreadores
+
+- `adblock-rust` es una biblioteca Rust usada por Brave; documenta bloqueo de red, filtros cosméticos, reemplazo de recursos, sintaxis Hosts y extensiones de uBlock Origin. El paquete Node declara MPL-2.0; antes de incorporar el crate hay que confirmar la licencia exacta del código Rust y sus dependencias en el repositorio/crate.
+- Es un candidato atractivo para Kalsit porque comparte lenguaje principal y no obliga a importar el núcleo de Brave.
+- Falta comprobar cómo conectar el motor con las solicitudes de red de WebKitGTK, qué APIs y callbacks existen en la versión usada por Kalsit y si el filtrado cosmético puede aislarse de forma segura.
+- No asumir que instalar el crate por sí solo bloquea anuncios: hace falta integrar las decisiones del motor con las solicitudes y gestionar las listas de filtros.
+
+**Conclusión provisional:** prioridad alta para prototipo de integración, pero no añadir todavía. Primero inspeccionar el crate, su licencia efectiva, sus dependencias y el puente de interceptación de WebKitGTK.
+
+### Arquitectura multilenguaje observada
+
+- Kalsit declara actualmente una aplicación Rust con bindings GTK4/libadwaita/WebKitGTK.
+- Orion Linux combina UI GTK4/libadwaita, núcleo C++20 y archivos Blueprint; su repositorio está archivado y los componentes de terceros conservan licencias propias.
+- Bergamot permite una integración C++ nativa o WASM/JavaScript.
+- Argos usa Python como capa de biblioteca y CTranslate2 como runtime nativo.
+- La decisión no será “un lenguaje para todo”, sino “la integración más sencilla y mantenible por componente”. Rust seguirá siendo la capa de coordinación de Kalsit cuando sea razonable.
+
 ## Actualización — 2026-12-27: auditoría técnica como prioridad
 
 - El usuario decidió adelantar la auditoría técnica de componentes antes de cerrar la tanda visual del menú.
