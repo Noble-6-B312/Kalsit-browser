@@ -33,6 +33,10 @@ Before adding a dependency to the browser:
    at the immutable commit to a local directory first, then convert from that
    local directory so weights, config, and SentencePiece files come from the
    same snapshot. Record SHA-256 hashes of the source and converted artifacts.
+   Run `experiments/translation-ct2rs/record_model_manifest.py` after
+   conversion. It verifies that `source.spm` and `target.spm` in the
+   converted package are byte-identical to the pinned snapshot and records
+   SHA-256 hashes for the source metadata/tokenizers and converted `model.bin`.
 3. Pin `onednn-src = 0.1.24` directly in the isolated POC. The binding's
    transitive requirement is a compatible-version range, not an exact pin.
    Keep the POC's generated `Cargo.lock` under version control so the full
