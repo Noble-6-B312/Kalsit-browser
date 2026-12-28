@@ -25,22 +25,29 @@ Before adding a dependency to the browser:
    CTranslate2 **4.9.2** in `python/ctranslate2/version.py`.
 2. Pin the model converter to `ctranslate2==4.9.2` as well. Do not use an
    unpinned `pip install --upgrade ctranslate2`: a newer converter may emit
-   artifacts against a different engine version. CTranslate2 4.9.2 already
-   supports the converter's `--revision` option.
-3. The binding selects `onednn-src 0.1.24` through its `dnnl` feature.
+   artifacts against a different engine version. CTranslate2 4.9.2 supports
+   the converter's `--revision` option.
+3. Pin `onednn-src = 0.1.24` directly in the isolated POC. The binding's
+   transitive requirement is a compatible-version range, not an exact pin.
+   Keep the POC's generated `Cargo.lock` under version control so the full
+   native dependency graph is reproducible.
+4. The binding selects `onednn-src 0.1.24` through its `dnnl` feature.
    Inspect the resolved Cargo dependency graph and record the actual oneDNN
-   version built by that crate.
-4. Build a separate throwaway proof-of-concept program with CMake and a C++17
+   source version built by that crate.
+5. Explicitly enable `openmp-runtime-comp` on Linux. Verify that CMake uses
+   `OPENMP_RUNTIME=COMP`, that the executable links `libgomp.so.1`, and
+   that Debian's runtime package is sufficient without developer-only paths.
+6. Build a separate throwaway proof-of-concept program with CMake and a C++17
    compiler available.
-5. Explicitly enable only the intended x86 backend; confirm that MKL and CUDA
-   are not pulled in accidentally. On Linux, verify the GNU OpenMP runtime
-   dependency and its packaging.
-6. Record CTranslate2, oneDNN, converter, compiler, Rust toolchain, enabled
+7. Explicitly enable only the intended x86 backend; confirm that MKL and CUDA
+   are not pulled in accidentally. Record the native libraries required at
+   runtime using `ldd` and `readelf -d`.
+8. Record CTranslate2, oneDNN, converter, compiler, Rust toolchain, enabled
    features, and resulting native-library requirements.
-7. Verify that the program can be packaged and launched on a clean Debian 13
+9. Verify that the program can be packaged and launched on a clean Debian 13
    installation without developer-only environment variables.
-8. Check model conversion output and tokenizer compatibility before choosing
-   the final artifact list.
+10. Check model conversion output and tokenizer compatibility before choosing
+    the final artifact list.
 
 Failure at this gate means do not add the binding to Kalsit's Cargo dependencies.
 
