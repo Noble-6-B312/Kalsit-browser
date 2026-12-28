@@ -53,7 +53,7 @@ impl TranslationRequest {
         if self.text.len() > MAX_TRANSLATION_BYTES {
             return Err(TranslationError::TextTooLarge { actual: self.text.len(), limit: MAX_TRANSLATION_BYTES });
         }
-        if self.text.contains('\\0') { return Err(TranslationError::NulByte); }
+        if self.text.contains('\0') { return Err(TranslationError::NulByte); }
         Ok(())
     }
 }
@@ -80,7 +80,7 @@ pub fn validate_translation_batch(items: &[TranslationBatchItem]) -> Result<(), 
         if item.id == 0 || !ids.insert(item.id) || item.text.trim().is_empty() {
             return Err(TranslationError::InvalidBatch);
         }
-        if item.text.contains('\\0') { return Err(TranslationError::NulByte); }
+        if item.text.contains('\0') { return Err(TranslationError::NulByte); }
         if item.text.len() > MAX_TRANSLATION_BATCH_BYTES { return Err(TranslationError::InvalidBatch); }
         bytes = bytes.checked_add(item.text.len()).ok_or(TranslationError::InvalidBatch)?;
         if bytes > MAX_TRANSLATION_BATCH_BYTES { return Err(TranslationError::InvalidBatch); }
