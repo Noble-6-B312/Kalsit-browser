@@ -91,7 +91,7 @@ fn main() -> Result<()> {
         bail!("batch size must be between 1 and {MAX_BATCH_SIZE}");
     }
 
-    for required in ["model.bin", "source.spm", "target.spm"] {
+    for required in ["model.bin", "config.json", "source.spm", "target.spm"] {
         let path = model_dir.join(required);
         if !path.is_file() {
             bail!(
