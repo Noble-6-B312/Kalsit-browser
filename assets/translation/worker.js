@@ -23,6 +23,8 @@ function loadBergamotRuntime() {
 }
 
 const MAX_TEXT_BYTES = 64 * 1024;
+const MAX_BATCH_BYTES = 48 * 1024;
+const MAX_BATCH_ITEMS = 100;
 const MAX_PENDING = 16;
 const ALIGNMENTS = Object.freeze({
   model: 256, lex: 64, vocab: 64, qualityModel: 64, srcvocab: 64, trgvocab: 64,
@@ -319,6 +321,82 @@ function translate(messageId, sourceText) {
   }
 }
 
+
+function translateBatch(batchId, items) {
+  if (!initialized || !engine || shuttingDown) throw new Error("Worker is not ready.");
+  if (!Number.isSafeInteger(batchId) || batchId <= 0 || !Array.isArray(items) ||
+      items.length === 0 || items.length > MAX_BATCH_ITEMS) {
+    throw new Error("Invalid translation batch.");
+  }
+  if (pending.has(batchId)) throw new Error("Duplicate batch ID.");
+  if (pending.size >= MAX_PENDING) throw new Error("Translation queue is full.");
+
+  const ids = new Set();
+  const encoder = new TextEncoder();
+  let totalBytes = 0;
+  const cleanedItems = [];
+  for (const item of items) {
+    if (!item || !Number.isSafeInteger(item.id) || item.id <= 0 || ids.has(item.id) ||
+        typeof item.text !== "string" || item.text.trim().length === 0 ||
+        item.text.includes("\0")) {
+      throw new Error("Invalid text item in translation batch.");
+    }
+    ids.add(item.id);
+    const size = encoder.encode(item.text).byteLength;
+    if (size > MAX_BATCH_BYTES || totalBytes + size > MAX_BATCH_BYTES) {
+      throw new Error("Translation batch exceeds 48 KiB.");
+    }
+    totalBytes += size;
+    cleanedItems.push({ id: item.id, original: item.text, cleaned: cleanText(item.text) });
+  }
+
+  pending.add(batchId);
+  try {
+    const start = performance.now();
+    const messages = new engine.bergamot.VectorString();
+    const options = new engine.bergamot.VectorResponseOptions();
+    let responses;
+    try {
+      for (const item of cleanedItems) {
+        messages.push_back(item.cleaned.text);
+        options.push_back({
+          qualityScores: false,
+          alignment: false,
+          html: false,
+          sentenceMappings: false,
+        });
+      }
+      responses = engine.service.translate(engine.model, messages, options);
+      const translations = cleanedItems.map((item, index) => ({
+        id: item.id,
+        text: item.cleaned.before +
+          responses.get(index).getTranslatedText() +
+          item.cleaned.after,
+      }));
+      self.postMessage({
+        type: "translation-batch-response",
+        batchId,
+        translations,
+        inferenceMilliseconds: performance.now() - start,
+      });
+    } finally {
+      if (responses && typeof responses.delete === "function") responses.delete();
+      if (options && typeof options.delete === "function") options.delete();
+      if (messages && typeof messages.delete === "function") messages.delete();
+    }
+  } finally {
+    pending.delete(batchId);
+  }
+}
+
+function sendBatchError(batchId, error) {
+  self.postMessage({
+    type: "translation-batch-error",
+    batchId,
+    error: { message: error instanceof Error ? error.message : String(error) },
+  });
+}
+
 self.addEventListener("message", async function (event) {
   const data = event.data;
   if (!data || typeof data.type !== "string") return;
@@ -349,6 +427,15 @@ self.addEventListener("message", async function (event) {
       translate(data.messageId, data.sourceText);
     } catch (error) {
       sendError("translation-error", data.messageId, error);
+    }
+    return;
+  }
+
+  if (data.type === "translation-batch-request") {
+    try {
+      translateBatch(data.batchId, data.items);
+    } catch (error) {
+      sendBatchError(data.batchId, error);
     }
   }
 });
