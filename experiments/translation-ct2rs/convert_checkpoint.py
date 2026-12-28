@@ -68,7 +68,7 @@ def main() -> int:
     except Exception as exc:
         print(
             "Missing or unusable conversion dependencies. Install compatible "
-            "PyTorch, Transformers, Flax/JAX and safetensors packages first. "
+            "PyTorch, Transformers, the selected Flax/JAX or TensorFlow stack, and safetensors. "
             f"Import failed: {type(exc).__name__}: {exc}",
             file=sys.stderr,
         )
