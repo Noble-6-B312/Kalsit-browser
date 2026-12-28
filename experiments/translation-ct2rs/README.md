@@ -68,9 +68,17 @@ Install the pinned converter plus the Transformers and alternate-checkpoint conv
 
 ```bash
 python -m pip install "ctranslate2==4.9.2" "transformers[torch]==4.57.6" \
-  "jax[cpu]" flax tensorflow safetensors sentencepiece huggingface_hub
+  "jax[cpu]" flax tensorflow tf-keras safetensors sentencepiece huggingface_hub
 python -m pip freeze > conversion-requirements.lock.txt
 ```
+
+For the TensorFlow direction, the helper selects the legacy `tf-keras` bridge
+before importing Transformers and requires `TF_USE_LEGACY_KERAS=1`. TensorFlow
+2.16 and newer default to Keras 3; Keras documents that legacy mode requires
+installing `tf-keras` and setting this variable before TensorFlow is imported.
+The helper sets it for its own fresh process unless the environment explicitly
+sets a conflicting value. Keep `tensorflow` and `tf-keras` on matching release
+versions and preserve the resolved versions in the lock file.
 
 The handoff into CTranslate2 is compatible with this staging format in the
 pinned versions: CTranslate2 4.9.2's Transformers converter selects the
@@ -88,7 +96,7 @@ checkpoint as input. Those are different formats and different conversion
 directions. The POC uses Safetensors only as a safe intermediate between
 framework conversion and CTranslate2.
 
-The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper checks the source checkpoint against the published SHA-256 before loading it. It does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It also requests Transformers loading diagnostics and refuses to save if keys are missing, unexpected, mismatched, or reported as errors. Transformers 4.57.6 returns `loading_info=None` for Flax loads, so the helper captures that release's Flax loader warnings and rejects its explicit warnings about unused or newly initialized weights; TensorFlow uses the structured loading information returned by the loader. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax and TensorFlow are conversion-time dependencies only; they are not part of Kalsit's runtime.
+The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper checks the source checkpoint against the published SHA-256 before loading it. It does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It also requests Transformers loading diagnostics and refuses to save if keys are missing, unexpected, mismatched, or reported as errors. Transformers 4.57.6 returns `loading_info=None` for Flax loads, so the helper captures that release's Flax loader warnings and rejects its explicit warnings about unused or newly initialized weights; TensorFlow uses the structured loading information returned by the loader. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax, TensorFlow, and tf-keras are conversion-time dependencies only; they are not part of Kalsit's runtime.
 
 Fetch the exact immutable snapshots, including their tokenizer files:
 
