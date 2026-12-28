@@ -13,7 +13,7 @@ CACHE_ROOT="${XDG_CACHE_HOME:-${HOME}/.cache}/kalsit/bergamot-build"
 SOURCE_DIR="${CACHE_ROOT}/translations"
 BUILD_DIR="${CACHE_ROOT}/build-wasm"
 OUTPUT_DIR="${CACHE_ROOT}/output"
-JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf '2')}"
+JOBS="${JOBS:-2}"
 
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Falta el comando requerido: $1"; }
@@ -143,14 +143,14 @@ wrapped += "\n  return Module;\n}\n"
 Path(sys.argv[3]).write_text(wrapped, encoding="utf-8")
 PY
 
-python3 - "$TEMP_JS" "$WASM_BUILD" "$OUTPUT_DIR" "$EMSDK_DIR" <<'PY'
+python3 - "$TEMP_JS" "$WASM_BUILD" "$OUTPUT_DIR" "$EMSDK_DIR" "$SOURCE_DIR" <<'PY'
 from pathlib import Path
 import hashlib
 import shutil
 import subprocess
 import sys
 
-js_tmp, wasm_src, output_dir, emsdk_dir = map(Path, sys.argv[1:])
+js_tmp, wasm_src, output_dir, emsdk_dir, source_dir = map(Path, sys.argv[1:])
 js_bytes = js_tmp.read_bytes()
 wasm_bytes = wasm_src.read_bytes()
 if b"function loadBergamot(Module)" not in js_bytes:
@@ -172,8 +172,19 @@ js_size, js_hash = file_info(js_out)
 wasm_size, wasm_hash = file_info(wasm_out)
 emcc = emsdk_dir / "upstream" / "emscripten" / "emcc"
 version = subprocess.run([str(emcc), "--version"], check=True, capture_output=True, text=True).stdout.splitlines()[0]
+def revision(relative):
+    return subprocess.run(
+        ["git", "-C", str(source_dir / relative), "rev-parse", "HEAD"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
 manifest = f"""source=https://github.com/mozilla/translations
 source_commit=eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d
+submodule_emsdk={revision("inference/3rd_party/emsdk")}
+submodule_sentencepiece={revision("inference/marian-fork/src/3rd_party/sentencepiece")}
+submodule_intgemm={revision("inference/marian-fork/src/3rd_party/intgemm")}
+submodule_onnxjs={revision("inference/marian-fork/src/3rd_party/onnxjs")}
+submodule_eigen={revision("inference/marian-fork/src/3rd_party/onnxjs/deps/eigen")}
 emscripten={version}
 js_file={js_out.name}
 js_size={js_size}
