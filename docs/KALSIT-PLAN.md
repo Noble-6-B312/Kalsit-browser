@@ -1014,3 +1014,33 @@ Tareas:
 - [ ] Auditar en detalle el evaluador JEXL y el contexto de aplicación/canal que Firefox proporciona.
 - [ ] Definir y documentar la verificación de firmas de los changesets para Kalsit.
 - [ ] Recuperar los registros activos de las colecciones v2 sin descargar adjuntos y contrastarlos con los modelos es↔en.
+
+
+### Auditoría adicional — JEXL y verificación de confianza
+
+La inspección de `components/remote_settings/src/jexl_filter.rs`, `context.rs` y `signatures.rs` en `mozilla/application-services` permitió precisar dos riesgos que Kalsit debe resolver antes de consumir modelos oficiales.
+
+#### Contexto JEXL y compatibilidad
+
+- El cliente Rust de Mozilla construye el contexto bajo `env`. Sus campos normalizados incluyen `channel`, `version`, `locale`, `appinfo.ID`, `appinfo.OS`, `appinfo.os.name/version`, `formFactor`, `country` y `distribution`; este último toma `"default"` cuando no está configurado.
+- El evaluador Rust usa `jexl_eval` y registra explícitamente el transform `versionCompare`. No debe suponerse que esto implementa automáticamente todos los transforms, campos avanzados u operadores documentados para Gecko.
+- La documentación de Remote Settings enumera otros transforms/campos y advierte que algunos campos avanzados no están implementados en todos los clientes. Kalsit debe auditar las expresiones reales de los registros v2 y probar cada expresión con el evaluador elegido.
+- No asignar `env.channel = "release"` solo para hacer coincidir filtros. Kalsit debe declarar una identidad de canal propia y reproducible; solo podrá presentar compatibilidad con un filtro de Mozilla cuando los campos usados tengan semántica equivalente. Campos desconocidos, expresiones no soportadas o resultados no booleanos deben excluir el registro y producir un diagnóstico, nunca ampliar la selección.
+
+#### Firma de los cambios y política fail-closed
+
+- El cliente Rust de Application Services obtiene `metadata.signatures`, acepta el modo `p384ecdsa`, descarga la cadena indicada por `x5u`, valida la cadena contra una raíz fijada para producción/no producción y comprueba la firma de contenido sobre JSON canónico de colección, timestamp y registros.
+- La serialización firmada ordena los registros por ID y elimina campos específicos (`deleted` y adjuntos nulos) antes de construir el contenido `Content-Signature:\0...`. Kalsit no debe improvisar una serialización JSON distinta.
+- **Advertencia importante:** el flujo actual de ese cliente realiza el sync y almacena los cambios antes de verificar la firma; ante error, conserva los datos y solo informa la falla (hay TODOs explícitos para endurecer este comportamiento). Esto es una decisión interna de ese cliente, no una política que Kalsit deba copiar.
+- Política propuesta para Kalsit: verificar la firma del changeset antes de promover los registros nuevos a catálogo confiable; si faltan firmas, certificado, raíz confiable o algoritmo compatible, rechazar la actualización y mantener intacto el último catálogo verificado. Nunca descargar/instalar un adjunto basándose únicamente en metadatos no autenticados.
+- Después de autenticar los metadatos, verificar también tamaño y SHA-256 del adjunto comprimido; tras descomprimir, comprobar tamaño y hash descomprimidos declarados. Son capas distintas de validación.
+
+Tareas:
+- [x] Identificar los campos del contexto JEXL expuestos por el cliente Rust de Mozilla.
+- [x] Confirmar que el evaluador Rust registra `versionCompare` y no asumir compatibilidad completa con todos los transforms Gecko.
+- [x] Revisar el flujo de firma de contenido, algoritmo `p384ecdsa`, cadena `x5u`, raíz de confianza y serialización canónica.
+- [x] Detectar que el cliente Rust examinado conserva cambios incluso si la verificación falla; no replicar esa política en Kalsit.
+- [ ] Recuperar los registros v2 activos y probar sus filtros reales contra un contexto de Kalsit explícito.
+- [ ] Implementar pruebas de compatibilidad JEXL para cada filtro que aparezca en las colecciones de traducción.
+- [ ] Definir y probar la raíz de confianza, rotación de certificados, caducidad, revocación y tratamiento de fallos de firma para producción.
+- [ ] Confirmar el contrato de canonical JSON y la cobertura de firma para los changesets v2 actuales antes de implementar el verificador.
