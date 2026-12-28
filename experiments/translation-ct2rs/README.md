@@ -38,7 +38,7 @@ This avoids an unverified model-format mismatch between conversion and
 inference. The pinned CMake configuration explicitly disables MKL and enables
 oneDNN through the selected Cargo feature.
 
-The actual native build and clean-machine packaging still need to be verified
+The actual native build, safe model conversion, and clean-machine packaging still need to be verified
 locally.
 
 ## Prepare a converted Marian model
@@ -64,12 +64,15 @@ important for reproducibility: in CTranslate2 4.9.2 the converter's
 repository ID plus `--revision` alone can therefore mix model weights and
 SentencePiece files from different revisions.
 
-Install the converter and Hugging Face tooling:
+Install the pinned converter plus the Transformers/Flax conversion stack in a dedicated Python virtual environment. The Transformers version below is the known baseline from the earlier investigation; record the complete resolved versions after the local conversion succeeds:
 
-```bash
-python -m pip install "ctranslate2==4.9.2" transformers sentencepiece huggingface_hub
-```
+\`\`\`bash
+python -m pip install "ctranslate2==4.9.2" "transformers[torch]==4.57.6" \
+  "jax[cpu]" flax safetensors sentencepiece huggingface_hub
+python -m pip freeze > conversion-requirements.lock.txt
+\`\`\`
 
+The Flax route is deliberate: the source snapshot includes \`flax_model.msgpack\`. The helper loads that file explicitly with \`from_flax=True\`, then saves a PyTorch checkpoint using \`safe_serialization=True\`. It does not load \`pytorch_model.bin\`, does not set \`weights_only=False\`, and has no unsafe fallback. This avoids the legacy pickle deserialization failure encountered with the original \`.bin\` checkpoint. JAX/Flax are conversion-time dependencies only; they are not part of Kalsit's runtime.
 Fetch the exact immutable snapshots, including their tokenizer files:
 
 ```bash
@@ -82,22 +85,45 @@ hf download Helsinki-NLP/opus-mt-es-en \
   --local-dir upstream/opus-mt-es-en
 ```
 
-Convert from those local snapshots, not from mutable Hub repository IDs:
+First create a PyTorch \`safetensors\` staging directory from each pinned Flax checkpoint:
 
-```bash
+\`\`\`bash
+python3 convert_flax_checkpoint.py \
+  upstream/opus-mt-en-es staging/opus-mt-en-es-safe \
+  --model-id Helsinki-NLP/opus-mt-en-es \
+  --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab
+
+python3 convert_flax_checkpoint.py \
+  upstream/opus-mt-es-en staging/opus-mt-es-en-safe \
+  --model-id Helsinki-NLP/opus-mt-es-en \
+  --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69
+\`\`\`
+
+Inspect each \`conversion-provenance.json\` and confirm that the output contains
+only \`.safetensors\` model weights (no \`.bin\`). The helper also checks that
+the copied SentencePiece and vocabulary files match the immutable snapshot.
+It refuses to overwrite an existing staging directory.
+
+Then convert those safe local staging directories with CTranslate2 4.9.2:
+
+\`\`\`bash
 ct2-transformers-converter \
-  --model upstream/opus-mt-en-es \
+  --model staging/opus-mt-en-es-safe \
   --output_dir models/opus-mt-en-es-ct2 \
   --quantization int8 \
   --copy_files source.spm target.spm
 
 ct2-transformers-converter \
-  --model upstream/opus-mt-es-en \
+  --model staging/opus-mt-es-en-safe \
   --output_dir models/opus-mt-es-en-ct2 \
   --quantization int8 \
   --copy_files source.spm target.spm
-```
+\`\`\`
 
+Do not use the original \`pytorch_model.bin\` as a fallback. If Flax loading
+fails, stop and investigate the dependency/version mismatch; never bypass
+PyTorch's restricted loading by setting \`weights_only=False\` merely to make
+the conversion continue.
 The model snapshots should remain read-only after download. Record the exact
 revision, model card, tokenizer files, license text, attribution requirements,
 conversion command, converter version, and SHA-256 hashes for at least
