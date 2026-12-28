@@ -41,9 +41,9 @@ Firefox's current `RemoteSettingsClient.sys.mjs` validates collection signatures
 5. Verifies the content signature against the expected signer and Mozilla's configured production trust root.
 6. Tries the next signature during certificate/key rotation.
 
-The canonical payload is built by Firefox's `RemoteSettingsWorker.canonicalStringify(bucket, collection, records, timestamp)`. A verifier that signs only `{data,last_modified}` or omits bucket/collection is not compatible with this current Firefox path.
+The current Gecko worker sorts records by `id`, removes deleted records and superseded duplicate IDs, then canonical-JSON serializes an object with this shape: `{"collection":"<bucket>/<collection>","last_modified":"<timestamp-as-string>","data":[...]}`. The signed message is prefixed with the bytes `Content-Signature:\0`. The collection identity is one combined `bucket/collection` string; it is not a separate `bucket` property. Preserve Gecko's exact record filtering and canonical JSON behavior rather than assuming the older generic `{data,last_modified}` example in the protocol guide is sufficient.
 
-The newer Application Services Remote Settings component is not a drop-in replacement for this legacy Gecko client. Its `/v2` API and canonical signature payload are different, and its current implementation pulls in a larger application-services stack (Viaduct, SQLite, UniFFI and support crates). The older standalone `remote-settings-client` repository is archived and should not be selected as a new dependency.
+The Application Services `remote_settings` crate is a separate Rust client, but its signature module is useful reference material: it builds the same combined `bucket/collection` identity, canonicalizes sorted records, prefixes `Content-Signature:\0`, and delegates certificate-chain validation to Mozilla's `rc_crypto`/NSS support. Its current crate also brings Viaduct, SQLite, UniFFI and several application-services support crates, while `rc_crypto`/`nss-as` are path-based Mozilla workspace crates rather than simple drop-in dependencies. The `-v2` suffix on Firefox's translation collection names is a collection generation, not proof that a different HTTP API version or signature format is in use. Do not reject this Rust implementation based on that suffix; evaluate whether its small signature/canonicalization pieces can be reused independently and whether NSS can be integrated without importing the full application-services stack. The standalone older `remote-settings-client` repository is archived and should not be selected as a new dependency.
 
 Sources:
 - [Firefox signature validation](https://github.com/mozilla-firefox/firefox/blob/main/services/settings/RemoteSettingsClient.sys.mjs)
@@ -68,7 +68,7 @@ The Remote Settings specification explicitly requires attachment size/hash verif
 
 Before writing the verifier/downloader, settle these two interfaces:
 
-1. A small, independently auditable signature-verification component compatible with Firefox's **current Gecko collection-signature payload and production trust root**. Do not reuse the archived client unchanged or assume the Application Services `/v2` payload matches.
+1. A small, independently auditable signature-verification component compatible with Firefox's **current Gecko collection-signature payload and production trust root**. Evaluate reusing Mozilla's NSS-backed `rc_crypto` verifier or a narrowly scoped equivalent; do not assume the root fingerprint or certificate-chain rules from an old sample are still current.
 2. A bounded Zstandard decompression interface that returns both compressed and decompressed verification results and cannot expand beyond the configured per-file limit.
 
 No model catalogue is trusted merely because it was fetched over HTTPS. No resource should reach the Worker until collection authenticity, attachment integrity, compatibility, and atomic installation have all succeeded.
