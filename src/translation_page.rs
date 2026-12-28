@@ -20,7 +20,7 @@ pub const TRANSLATION_WORLD: &str = "kalsit-translation";
 /// Build the adapter payload and return a boolean only after verifying its API.
 pub fn adapter_install_script() -> String {
     format!(
-        "{}\\n; (() => {{ const api = window.{PAGE_ADAPTER_GLOBAL}; return !!api && Object.isFrozen(api) && typeof api.begin === 'function' && typeof api.getBatch === 'function' && typeof api.apply === 'function' && typeof api.restore === 'function' && typeof api.dispose === 'function'; }})()",
+        "{}\n; (() => {{ const api = window.{PAGE_ADAPTER_GLOBAL}; return !!api && Object.isFrozen(api) && typeof api.begin === 'function' && typeof api.getBatch === 'function' && typeof api.apply === 'function' && typeof api.restore === 'function' && typeof api.dispose === 'function'; }})()",
         PAGE_ADAPTER_SCRIPT
     )
 }
