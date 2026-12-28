@@ -57,3 +57,14 @@ The current model store is not yet suitable as the final implementation: its pac
 ## Scope boundary
 
 Do not implement a remote provider, large language model, multi-process engine supervisor, or full catalog downloader until the small local inference proof of concept establishes that the chosen engine is viable. Avoid recreating browser-vendor infrastructure.
+
+
+## Current candidate research (December 2026)
+
+The current `ct2rs` documentation identifies version 0.12.0. Building its native bindings from source requires CMake and a C++ compiler. It supports explicit backend features, including oneDNN (`dnnl`), MKL, OpenBLAS, and Ruy; the default crate feature is Ruy. The platform wrapper selects a broader Linux feature set that includes both oneDNN and MKL, so it should not be adopted blindly if Kalsit wants to avoid an MKL dependency. The tokenizer feature for SentencePiece is available separately.
+
+For x86-64, CTranslate2's documented CPU baseline is SSE4.1. Its documented INT8 CPU path requires the MKL or oneDNN backend on x86-64; Ruy is the documented INT8 backend for ARM64. This makes an explicit oneDNN-only x86 proof of concept worth testing, not a performance guarantee.
+
+The Helsinki-NLP `opus-mt-en-es` and `opus-mt-es-en` model pages currently declare Apache-2.0. The English-to-Spanish repository page reports 938 MB for the full repository; this includes source-framework artifacts and is not the expected size of a converted, quantized CTranslate2 package. Measure the converted package rather than using the repository size as the installed-model estimate.
+
+These findings do not approve `ct2rs` or OPUS-MT for permanent integration. Before adding a Cargo dependency, verify the exact crate feature graph, native packaging and notices, model conversion output, SentencePiece compatibility, and quality on the planned English-Spanish test set.
