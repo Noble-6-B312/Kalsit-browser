@@ -59,13 +59,29 @@ Failure at this gate means do not add the binding to Kalsit's Cargo dependencies
 
 ## Gate 2 — Functional translation
 
-Use both directions, English↔Spanish. Prepare 100 short and medium-length sentences with legally reusable source text and reviewed reference translations:
+Use both directions, English↔Spanish. The initial original-text corpus is stored in
+`experiments/translation-ct2rs/corpus/en-es.tsv` and
+`experiments/translation-ct2rs/corpus/es-en.tsv`. Each file contains 100
+paired entries: 20 everyday conversational sentences, 20 browser/UI terms,
+20 technical instructions, 20 informational sentences, and 20 edge cases.
+The TSV columns are `id`, `category`, `source`, and `reference`; literal
+line breaks inside a sentence are represented as `\\n`.
 
-- 20 everyday conversational sentences.
-- 20 browser/UI and computing terms.
-- 20 technical instructions.
-- 20 informational or descriptive sentences.
-- 20 punctuation, numbers, dates, names, and mixed-format edge cases.
+These reference translations are carefully drafted starting points, not
+independently certified or professionally reviewed ground truth. Before using
+the corpus to make a final quality decision, have a fluent reviewer check both
+directions for meaning, terminology, register, and acceptable alternatives.
+Corrected references should be committed with the review noted; do not tune the
+model against this small corpus and then present its score as an independent
+evaluation.
+
+The corpus covers the following categories, 20 entries each:
+
+- Conversation: everyday requests, plans, and dialogue.
+- Browser/UI: tabs, permissions, navigation, settings, and controls.
+- Technical: validation, models, caching, security, and runtime behavior.
+- Informational: general descriptive and explanatory sentences.
+- Edge cases: punctuation, numbers, dates, names, paths, code tokens, and line breaks.
 
 The set must include accents, inverted punctuation, apostrophes, quotes, line breaks, and terms that should remain unchanged. Record the corpus source and license. Avoid sending private browsing content to any evaluation service.
 
