@@ -2063,6 +2063,8 @@ fn main() -> gtk::glib::ExitCode {
         history_label.set_hexpand(true);
         let history_shortcut = gtk::Label::new(Some("Ctrl+H"));
         history_shortcut.add_css_class("dim-label");
+        history_content.append(&history_icon);
+        history_content.append(&history_label);
         history_content.append(&history_shortcut);
         history_button.set_child(Some(&history_content));
         history_button.add_css_class("flat");
@@ -2086,6 +2088,8 @@ fn main() -> gtk::glib::ExitCode {
         downloads_icon_slot.add_overlay(&downloads_indicator);
         let downloads_shortcut = gtk::Label::new(Some("Ctrl+J"));
         downloads_shortcut.add_css_class("dim-label");
+        downloads_content.append(&downloads_icon_slot);
+        downloads_content.append(&downloads_label);
         downloads_content.append(&downloads_shortcut);
         downloads_button.set_child(Some(&downloads_content));
         downloads_button.add_css_class("flat");
