@@ -89,6 +89,15 @@ Before adding a dependency to the browser:
     These are conversion-time dependencies only. Never set
     `weights_only=False` to bypass a failed conversion.
 
+    Keep the Python toolchains isolated: one virtual environment for Flax/JAX
+    checkpoint conversion, one for TensorFlow/tf-keras checkpoint conversion,
+    and one for the pinned CTranslate2 4.9.2 converter. Do not install both
+    framework stacks into the same environment. After each environment has
+    installed and completed its conversion successfully, preserve its own
+    resolved `pip freeze` output; do not call an untested dependency set a
+    reproducible lock. The exact commands and local ignore rules live in the
+    experiment README.
+
 Failure at this gate means do not add the binding to Kalsit's Cargo dependencies.
 
 ## Gate 2 — Functional translation
