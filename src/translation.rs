@@ -371,9 +371,9 @@ mod tests {
                 source_language: "es".into(),
                 target_language: "en".into(),
                 language_model_files: TranslationModelFileUrls {
-                    model: "/translation/models/es-en/model".into(),
-                    lex: "/translation/models/es-en/lex".into(),
-                    vocab: Some("/translation/models/es-en/vocab".into()),
+                    model: "/translation/models/6573-656e/model".into(),
+                    lex: "/translation/models/6573-656e/lex".into(),
+                    vocab: Some("/translation/models/6573-656e/vocab".into()),
                     srcvocab: None,
                     trgvocab: None,
                     quality_model: None,
@@ -398,9 +398,9 @@ mod tests {
                     source_language: "es".into(),
                     target_language: "en".into(),
                     language_model_files: TranslationModelFileUrls {
-                        model: "/translation/models/es-en/model".into(),
-                        lex: "/translation/models/es-en/lex".into(),
-                        vocab: Some("/translation/models/es-en/vocab".into()),
+                        model: "/translation/models/6573-656e/model".into(),
+                        lex: "/translation/models/6573-656e/lex".into(),
+                        vocab: Some("/translation/models/6573-656e/vocab".into()),
                         srcvocab: None,
                         trgvocab: None,
                         quality_model: None,
@@ -411,7 +411,7 @@ mod tests {
         let json = serde_json::to_value(command).unwrap();
         assert_eq!(json["type"], "initialize");
         assert_eq!(json["enginePayload"]["wasmUrl"], "/translation/bergamot-translator.wasm");
-        assert_eq!(json["enginePayload"]["translationModelPayloads"][0]["languageModelFiles"]["model"], "/translation/models/es-en/model");
+        assert_eq!(json["enginePayload"]["translationModelPayloads"][0]["languageModelFiles"]["model"], "/translation/models/6573-656e/model");
     }
 
     #[test]
