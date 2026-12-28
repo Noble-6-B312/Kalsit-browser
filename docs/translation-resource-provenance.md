@@ -181,3 +181,27 @@ References:
 - [ryu-js documentation](https://docs.rs/ryu-js/latest/ryu_js/)
 - [Mozilla Application Services content-signature implementation and test vector](https://github.com/mozilla/application-services/blob/main/components/support/rc_crypto/src/contentsignature.rs)
 - [Firefox CanonicalJSON implementation](https://github.com/mozilla-firefox/firefox/blob/a9c532d999637e648da4022831fbab9105980cc1/toolkit/modules/CanonicalJSON.sys.mjs)
+
+
+### Signature metadata and certificate-chain URL admission
+
+Kalsit now has a bounded metadata parser in `src/translation_signature.rs`
+that mirrors Firefox's candidate-selection behavior: it reads
+`metadata.signatures`, accepts the omitted-mode legacy form as P-384,
+skips unsupported or malformed entries, and retains valid candidates in
+server order. It caps the array at eight entries and rejects signatures that
+do not decode to exactly 96 raw P-384 bytes.
+
+Unlike Firefox's generic `fetch(x5u)`, Kalsit is a native application and
+must not turn untrusted metadata into an arbitrary network-fetch primitive.
+The parser therefore admits only direct HTTPS URLs on
+`content-signature-2.cdn.mozilla.net`, with the legacy `/chains/` or current
+`/g/chains/` path shape, no credentials, non-default port, query, or fragment,
+and a `.chain` suffix. The eventual HTTP client must still disable redirects,
+require a successful response and `text/plain` content type, cap the body at
+64 KiB, and pass the resulting PEM to the pinned-root verifier. URL admission
+alone does not establish trust.
+
+This work is preparation only: it does not fetch certificates, verify a live
+catalogue, or enable model downloads. Unit tests were added for accepted and
+rejected URL forms and signature metadata filtering; they have not been run.
