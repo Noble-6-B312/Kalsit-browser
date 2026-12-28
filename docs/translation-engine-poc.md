@@ -64,8 +64,9 @@ Use both directions, English↔Spanish. The initial original-text corpus is stor
 `experiments/translation-ct2rs/corpus/es-en.tsv`. Each file contains 100
 paired entries: 20 everyday conversational sentences, 20 browser/UI terms,
 20 technical instructions, 20 informational sentences, and 20 edge cases.
-The TSV columns are `id`, `category`, `source`, and `reference`; literal
-line breaks inside a sentence are represented as `\\n`.
+The TSV columns are `id`, `category`, `source`, and `reference`. The
+line-based runner expects one sentence per line; multiline document behavior
+must be evaluated separately when page-level translation is implemented.
 
 These reference translations are carefully drafted starting points, not
 independently certified or professionally reviewed ground truth. Before using
@@ -83,7 +84,14 @@ The corpus covers the following categories, 20 entries each:
 - Informational: general descriptive and explanatory sentences.
 - Edge cases: punctuation, numbers, dates, names, paths, code tokens, and line breaks.
 
-The set must include accents, inverted punctuation, apostrophes, quotes, line breaks, and terms that should remain unchanged. Record the corpus source and license. Avoid sending private browsing content to any evaluation service.
+The set includes accents, inverted punctuation, apostrophes, quotes, numeric
+formats, paths, code-like tokens, and terms that should remain unchanged. The
+sentences are original examples prepared for this project rather than copied
+from an external corpus. Record the project's chosen license and attribution
+policy before redistributing the corpus. The helper
+`experiments/translation-ct2rs/prepare_corpus.py` extracts aligned source and
+reference files and checks the corpus structure. Avoid sending private browsing
+content to any evaluation service.
 
 Evaluate meaning, omissions, additions, terminology, fluency, and preservation of numbers/names. Automated scores may supplement, but not replace, human review. A single average score must not hide failures in one category or direction.
 
