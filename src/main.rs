@@ -3706,6 +3706,9 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
         }
 
         window.present();
+        if let Some(host) = translation_host.as_ref() {
+            host.start();
+        }
         *controller.borrow_mut() = Some(BrowserController {
             window, tab_view, tabs, session, web_context, _translation_host: translation_host,
             permission_manager, active_id, next_id, controls, history, history_list, settings,
