@@ -56,6 +56,10 @@ Before adding a dependency to the browser:
    oneDNN. This POC deliberately selects oneDNN and excludes MKL, so INT8 is a
    valid candidate backend configuration; it is not yet a measured performance
    result. Do not assume INT8 is faster than FP32 for these Marian models.
+   References pinned to the tested upstream version:
+   [CTranslate2 4.9.2 quantization](https://github.com/OpenNMT/CTranslate2/blob/v4.9.2/docs/quantization.md)
+   and
+   [CTranslate2 4.9.2 hardware support](https://github.com/OpenNMT/CTranslate2/blob/v4.9.2/docs/hardware_support.md).
 8. Record CTranslate2, oneDNN, converter, compiler, Rust toolchain, enabled
    features, and resulting native-library requirements.
 9. Verify that the program can be packaged and launched on a clean Debian 13
