@@ -20,26 +20,52 @@ verified locally.
 ## Prepare a converted Marian model
 
 Model conversion is a separate preparation step and requires Python tooling.
-For English to Spanish, use the exact model revision and license recorded in
-the model's Hugging Face model card. Example command:
+The following upstream revisions were checked on 2026-12-28. Both model cards
+declare Apache-2.0. Pin the full revision in the conversion command instead of
+tracking the mutable `main` branch:
+
+- English to Spanish:
+  `Helsinki-NLP/opus-mt-en-es` at
+  `5bc4493d463cf000c1f0b50f8d56886a392ed4ab`
+  ([model card](https://huggingface.co/Helsinki-NLP/opus-mt-en-es)).
+- Spanish to English:
+  `Helsinki-NLP/opus-mt-es-en` at
+  `c96e2c5399ebfae4fc43d9669556b9afa74bb69d`
+  ([model card](https://huggingface.co/Helsinki-NLP/opus-mt-es-en)).
+
+Convert each direction separately:
 
 ```bash
 python -m pip install --upgrade ctranslate2 transformers sentencepiece
+
 ct2-transformers-converter \
   --model Helsinki-NLP/opus-mt-en-es \
+  --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
   --output_dir models/opus-mt-en-es-ct2 \
+  --quantization int8 \
+  --copy_files source.spm target.spm
+
+ct2-transformers-converter \
+  --model Helsinki-NLP/opus-mt-es-en \
+  --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69d \
+  --output_dir models/opus-mt-es-en-ct2 \
   --quantization int8 \
   --copy_files source.spm target.spm
 ```
 
-For Spanish to English, repeat with
-`Helsinki-NLP/opus-mt-es-en` and a separate output directory.
+CTranslate2 documents MarianMT conversion and the `--revision` option; INT8
+on x86-64 requires the oneDNN or MKL backend. This POC selects oneDNN. The
+converter's CTranslate2 version must still be recorded and checked against
+the version embedded by `ct2rs` before treating the resulting artifacts as
+compatible.
 
-Do not assume that a model name alone fixes its revision. Before redistributing
-either artifact, record the exact upstream revision, model card, tokenizer
-files, license text, attribution requirements, conversion command, and SHA-256
-hashes. Confirm that the converted directory contains `model.bin`,
-`source.spm`, and `target.spm`.
+The repository sizes shown by Hugging Face include multiple framework
+checkpoints and are not the size of the converted INT8 package. Measure the
+actual output directories. Before redistributing either artifact, preserve
+the exact upstream revision, model card, tokenizer files, license text,
+attribution requirements, conversion command, converter version, and
+SHA-256 hashes. Confirm that each converted directory contains
+`model.bin`, `source.spm`, and `target.spm`.
 
 ## Build and run
 
