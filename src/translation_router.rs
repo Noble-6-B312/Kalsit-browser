@@ -19,17 +19,17 @@ pub enum DispatchEvent {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct BatchOwner {
+struct RequestOwner {
     tab_id: u32,
     generation: u64,
 }
 
-/// Allocates process-wide batch IDs and remembers which tab/document owns each
+/// Allocates process-wide request IDs and remembers which tab/document owns each
 /// in-flight request. The Worker remains shared; page state remains per-tab.
 #[derive(Debug, Default)]
 pub struct TranslationEventRouter {
-    next_batch_id: u64,
-    pending: HashMap<u64, BatchOwner>,
+    next_request_id: u64,
+    pending: HashMap<u64, RequestOwner>,
 }
 
 impl TranslationEventRouter {
@@ -40,10 +40,10 @@ impl TranslationEventRouter {
         if self.pending.len() >= MAX_ROUTED_TRANSLATION_REQUESTS {
             return Err("Se alcanzó el límite global de lotes de traducción");
         }
-        self.next_batch_id = self.next_batch_id.checked_add(1)
+        self.next_request_id = self.next_request_id.checked_add(1)
             .ok_or("Se agotaron los identificadores de lotes de traducción")?;
-        let id = self.next_batch_id;
-        self.pending.insert(id, BatchOwner { tab_id, generation });
+        let id = self.next_request_id;
+        self.pending.insert(id, RequestOwner { tab_id, generation });
         Ok(id)
     }
 
@@ -87,7 +87,7 @@ mod tests {
     fn routes_shared_worker_batches_to_the_correct_tab_and_generation() {
         let mut router = TranslationEventRouter::default();
         let first = router.reserve_request(4, 2).unwrap();
-        let second = router.reserve(9, 7).unwrap();
+        let second = router.reserve_request(9, 7).unwrap();
         assert_ne!(first, second);
         let event = WorkerEvent::TranslationBatchResponse {
             batch_id: second,
@@ -103,9 +103,9 @@ mod tests {
     #[test]
     fn cancellation_discards_late_responses_without_affecting_other_tabs() {
         let mut router = TranslationEventRouter::default();
-        let stale = router.reserve(4, 2).unwrap();
-        let current = router.reserve(4, 3).unwrap();
-        let other_tab = router.reserve(9, 1).unwrap();
+        let stale = router.reserve_request(4, 2).unwrap();
+        let current = router.reserve_request(4, 3).unwrap();
+        let other_tab = router.reserve_request(9, 1).unwrap();
         router.cancel_generation(4, 2);
         assert_eq!(router.route(WorkerEvent::TranslationBatchError {
             batch_id: stale, error: WorkerError { message: "cancelled".into() },
@@ -121,8 +121,8 @@ mod tests {
     #[test]
     fn enforces_global_pending_limit_and_rejects_unknown_batch_ids() {
         let mut router = TranslationEventRouter::default();
-        for _ in 0..MAX_ROUTED_TRANSLATION_REQUESTS { router.reserve(1, 1).unwrap(); }
-        assert!(router.reserve(1, 1).is_err());
+        for _ in 0..MAX_ROUTED_TRANSLATION_REQUESTS { router.reserve_request(1, 1).unwrap(); }
+        assert!(router.reserve_request(1, 1).is_err());
         assert_eq!(router.route(WorkerEvent::TranslationBatchError {
             batch_id: u64::MAX, error: WorkerError { message: "unknown".into() },
         }), None);
