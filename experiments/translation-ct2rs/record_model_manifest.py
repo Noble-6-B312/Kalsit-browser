@@ -68,6 +68,11 @@ def main() -> int:
         },
     }
 
+    if manifest_path.exists():
+        raise FileExistsError(
+            f"refusing to overwrite existing model manifest: {manifest_path}"
+        )
+
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
