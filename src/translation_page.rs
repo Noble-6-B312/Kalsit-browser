@@ -215,3 +215,134 @@ mod tests {
         assert!(apply_call("token", &huge).is_err());
     }
 }
+
+
+/// Coordinates one page's DOM batches with the shared translation Worker.
+///
+/// The caller supplies globally unique batch IDs. Only one batch per page may
+/// be in flight, which keeps the DOM cursor ordered and makes stale Worker
+/// responses harmless after navigation or cancellation.
+#[derive(Debug, Default)]
+pub struct PageTranslationCoordinator {
+    generation: u64,
+    snapshot: Option<PageSnapshot>,
+    next_offset: usize,
+    pending: Option<PendingPageBatch>,
+}
+
+#[derive(Debug)]
+struct PendingPageBatch {
+    batch_id: u64,
+    token: String,
+    next_offset: usize,
+    done: bool,
+    ids: Vec<u32>,
+}
+
+impl PageTranslationCoordinator {
+    /// Invalidate every outstanding result and start a new document session.
+    pub fn begin_document(&mut self, snapshot: PageSnapshot) -> Result<u64, &'static str> {
+        snapshot.validate()?;
+        self.generation = self.generation.checked_add(1)
+            .ok_or("Se agotó el contador de documentos de traducción")?;
+        self.next_offset = 0;
+        self.pending = None;
+        self.snapshot = Some(snapshot);
+        Ok(self.generation)
+    }
+
+    /// Cancel on navigation, reload, WebProcess termination, or tab close.
+    pub fn cancel_document(&mut self) {
+        self.generation = self.generation.saturating_add(1);
+        self.snapshot = None;
+        self.next_offset = 0;
+        self.pending = None;
+    }
+
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.snapshot.as_ref().is_some_and(|snapshot| self.next_offset == snapshot.count)
+            && self.pending.is_none()
+    }
+
+    /// Reserve the next DOM batch before sending it to the Worker.
+    pub fn reserve_batch(
+        &mut self,
+        batch_id: u64,
+        batch: &PageTextBatch,
+    ) -> Result<Vec<crate::translation::TranslationBatchItem>, &'static str> {
+        if batch_id == 0 || self.pending.is_some() {
+            return Err("Ya existe un lote pendiente o el identificador no es válido");
+        }
+        let snapshot = self.snapshot.as_ref()
+            .ok_or("No hay un documento activo para traducir")?;
+        batch.validate(snapshot, self.next_offset)?;
+        if batch.items.is_empty() {
+            return Err("El lote de traducción está vacío");
+        }
+        let pending = PendingPageBatch {
+            batch_id,
+            token: batch.token.clone(),
+            next_offset: batch.next_offset,
+            done: batch.done,
+            ids: batch.items.iter().map(|item| item.id).collect(),
+        };
+        let items = batch.items.iter().map(|item| crate::translation::TranslationBatchItem {
+            id: item.id,
+            text: item.text.clone(),
+        }).collect();
+        self.pending = Some(pending);
+        Ok(items)
+    }
+
+    /// Accept only the exact response belonging to the outstanding batch.
+    /// The returned token is the document token to pass to the page adapter.
+    pub fn complete_batch(
+        &mut self,
+        batch_id: u64,
+        translations: &[crate::translation::TranslatedBatchItem],
+    ) -> Result<(String, Vec<PageTranslation>), &'static str> {
+        let pending = self.pending.as_ref()
+            .ok_or("No hay un lote de traducción pendiente")?;
+        if pending.batch_id != batch_id || translations.len() != pending.ids.len() {
+            return Err("La respuesta no corresponde al lote pendiente");
+        }
+        let mut ids = HashSet::with_capacity(translations.len());
+        let mut bytes = 0usize;
+        for (translation, expected_id) in translations.iter().zip(&pending.ids) {
+            if translation.id != *expected_id || !ids.insert(translation.id)
+                || translation.text.trim().is_empty() || translation.text.contains('\\0') {
+                return Err("La respuesta contiene identificadores o texto no válidos");
+            }
+            bytes = bytes.checked_add(translation.text.len())
+                .ok_or("El tamaño de la respuesta no es válido")?;
+            if bytes > MAX_PAGE_BATCH_BYTES {
+                return Err("La respuesta supera el límite del lote");
+            }
+        }
+
+        let completed = self.pending.take().expect("pending batch was checked above");
+        self.next_offset = completed.next_offset;
+        let _batch_done = completed.done;
+        let values = translations.iter().map(|item| PageTranslation {
+            id: item.id,
+            text: item.text.clone(),
+        }).collect();
+        Ok((completed.token, values))
+    }
+
+    /// Release a failed request without advancing the DOM cursor, allowing a
+    /// controlled retry of the same page batch.
+    pub fn fail_batch(&mut self, batch_id: u64) -> Result<(), &'static str> {
+        match self.pending.as_ref() {
+            Some(pending) if pending.batch_id == batch_id => {
+                self.pending = None;
+                Ok(())
+            }
+            _ => Err("El error recibido no corresponde al lote pendiente"),
+        }
+    }
+}
