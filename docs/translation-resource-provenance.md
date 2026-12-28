@@ -14,8 +14,8 @@ Status: architecture direction agreed; no inference engine or end-to-end transla
 ## Current code after the legacy bridge removal
 
 - `translation.rs`: engine-independent request types, language tags, bounded batches, and pending-request tracking. It contains no engine runtime or process protocol.
-- `translation_page.rs` and `assets/translation/page-adapter.js`: bounded DOM text extraction, text-node replacement, restoration, and document-session validation. The adapter is currently installed after page loads, but no inference engine or complete user-triggered translation flow is connected. The page coordinator is not yet wired to an engine.
-- `translation_store.rs`: atomic model-generation storage with SHA-256 integrity checks. Important limitation: its accepted file names and required file combinations still reflect the legacy model package layout. Do not treat it as a format-neutral store or feed it a different engine's model package until redesigned.
+- `translation_page.rs` and `assets/translation/page-adapter.js`: bounded DOM text extraction, text-node replacement, restoration, and document-session validation. The adapter is not injected during normal browsing; it is retained for explicit installation when a user-triggered translation flow is implemented. The coordinator is not connected to an inference engine yet.
+- The former `translation_store.rs` has been removed because its fixed `model`/`lex`/`vocab` package layout was tied to the previous engine format. A replacement store should be designed around the selected engine's actual package metadata, not guessed in advance.
 - The former `translation_host.rs`, `translation_assets.rs`, `translation_router.rs`, `host.js`, `host.html`, and `worker.js` have been removed. The old hidden WebView/Worker bridge is not part of the current design.
 
 ## Engine evaluation candidate
