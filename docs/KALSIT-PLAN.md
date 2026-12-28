@@ -2158,3 +2158,28 @@ Orden propuesto para el siguiente hito:
 La integración debe respetar navegación, recarga, cambio de pestaña y cierre: una respuesta de una página anterior nunca puede modificar un documento nuevo. No implementar todavía un traductor paralelo ni cambiar de motor antes de medir el primer flujo completo de Bergamot.
 
 **Prueba pendiente del usuario:** compilación y pruebas locales; después, probar una página de texto normal, una con bloques de código/formularios y una página dinámica. No se ha afirmado que la traducción de páginas ya funcione.
+
+
+### Adaptador de contenido de páginas — primera base (28-12-2026)
+
+Se añadió una primera capa para extraer y restaurar texto de una página sin entregar a esa página el canal nativo del traductor:
+
+- `assets/translation/page-adapter.js`: API local por documento. Recorre nodos de texto del `body`, excluye código, formularios, contenido editable, medios, elementos ocultos y regiones marcadas `translate="no"`.
+- Límites explícitos: 5.000 nodos, 512 KiB de texto por instantánea, 100 nodos y 48 KiB por lote. El límite por lote deja margen frente al máximo de 64 KiB del protocolo del Worker.
+- Conserva espacios iniciales/finales y referencias a los nodos originales; no reconstruye el DOM.
+- Antes de aplicar una traducción verifica que el nodo siga conectado y que su contenido no haya cambiado desde la captura. Restaurar solo modifica nodos cuyo texto todavía coincide con la traducción aplicada, para no pisar cambios posteriores del sitio.
+- Cada instantánea tiene un token de documento. Las llamadas con un token anterior se rechazan; iniciar una instantánea nueva restaura primero la anterior cuando aún es seguro hacerlo.
+- `src/translation_page.rs` expone el script y valida en Rust la sesión, el cursor, el orden de IDs, el tamaño y el contenido de cada lote. Las llamadas JavaScript serializan los argumentos como JSON para evitar interpolación insegura.
+- El adaptador no tiene puente nativo, no descarga recursos y no ejecuta traducciones por sí mismo.
+
+Archivos/commits:
+- `3734e45` — añadir adaptador DOM acotado.
+- `b716189` — exponer módulo Rust.
+- `0ffcb50` — registrar módulo.
+- `93bab99` — proteger reemplazo de sesión y token por documento.
+- `1ab0bbf` — validar instantáneas y lotes en Rust.
+- `c1f048e` — llamadas JSON seguras y validación estricta del orden de lotes.
+
+**Límite actual:** esto todavía no está conectado al ciclo de vida de cada WebView ni al Worker. No hay botón visible ni traducción de página operativa. La siguiente tanda debe integrar la inyección al solicitar traducción, coordinar lotes con Bergamot y descartar respuestas al navegar/cerrar pestañas. Antes de habilitarlo habrá que revisar la interacción con CSP y páginas que mutan su DOM.
+
+**Comprobación:** revisión estática de los archivos y del protocolo. No se compiló, no se ejecutaron pruebas y no se usó GitHub Actions.
