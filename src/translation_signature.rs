@@ -33,6 +33,7 @@ const CONTENT_SIGNATURE_PREFIX: &[u8] = b"Content-Signature:\0";
 
 
 const MAX_X5U_BYTES: usize = 2048;
+const MAX_SIGNATURE_CANDIDATES: usize = 8;
 const CERTIFICATE_CDN_HOST: &str = "content-signature-2.cdn.mozilla.net";
 
 /// One usable Gecko Remote Settings signature entry after metadata filtering.
@@ -58,6 +59,10 @@ pub fn signature_candidates(
         .and_then(Value::as_array)
         .filter(|entries| !entries.is_empty())
         .ok_or_else(|| "Remote Settings no contiene firmas utilizables".to_string())?;
+
+    if signatures.len() > MAX_SIGNATURE_CANDIDATES {
+        return Err("Remote Settings excede el máximo de firmas permitidas".into());
+    }
 
     let mut candidates = Vec::new();
     for entry in signatures {
