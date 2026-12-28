@@ -90,10 +90,52 @@ fn js_number(value: &Value) -> Option<f64> {
     match value {
         Value::Number(number) => number.as_f64(),
         Value::String(string) => {
-            if string.trim().is_empty() { Some(0.0) } else { string.trim().parse().ok() }
+            // ECMAScript Number() trims the full ECMAScript whitespace set,
+            // treats an empty string as +0, and accepts unsigned radix
+            // prefixes. Rust's FromStr accepts a few non-JavaScript spellings
+            // (notably "inf"), so reject those rather than misordering IDs.
+            let trimmed = string.trim_matches(is_ecmascript_whitespace);
+            if trimmed.is_empty() {
+                return Some(0.0);
+            }
+            match trimmed {
+                "Infinity" | "+Infinity" => return Some(f64::INFINITY),
+                "-Infinity" => return Some(f64::NEG_INFINITY),
+                _ => {}
+            }
+            if let Some((radix, digits)) = trimmed
+                .strip_prefix("0x").or_else(|| trimmed.strip_prefix("0X")).map(|s| (16, s))
+                .or_else(|| trimmed.strip_prefix("0b").or_else(|| trimmed.strip_prefix("0B")).map(|s| (2, s)))
+                .or_else(|| trimmed.strip_prefix("0o").or_else(|| trimmed.strip_prefix("0O")).map(|s| (8, s)))
+            {
+                if digits.is_empty() {
+                    return Some(f64::NAN);
+                }
+                let mut number = 0.0;
+                for character in digits.chars() {
+                    let digit = character.to_digit(radix)?;
+                    number = number * radix as f64 + digit as f64;
+                }
+                return Some(number);
+            }
+            match trimmed.parse::<f64>() {
+                Ok(number) if number.is_infinite() => Some(f64::NAN),
+                Ok(number) => Some(number),
+                Err(_) => Some(f64::NAN),
+            }
         }
         _ => None,
     }
+}
+
+fn is_ecmascript_whitespace(character: char) -> bool {
+    matches!(
+        character,
+        '\u{0009}' | '\u{000A}' | '\u{000B}' | '\u{000C}' | '\u{000D}'
+            | '\u{0020}' | '\u{00A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}'
+            | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}'
+            | '\u{FEFF}'
+    )
 }
 
 fn js_strict_equal(left: &Value, right: &Value) -> bool {
@@ -224,6 +266,23 @@ mod tests {
             std::str::from_utf8(&bytes).unwrap(),
             r#"{"collection":"main/models","data":[],"last_modified":"1"}"#
         );
+    }
+
+    #[test]
+    fn matches_javascript_numeric_coercion_for_mixed_id_sorting() {
+        let records = [
+            json!({"id":"0x10","value":"hex"}),
+            json!({"id":15,"value":"fifteen"}),
+            json!({"id":"  ","value":"empty"}),
+            json!({"id":"not-a-number","value":"nan"}),
+        ];
+        let bytes = canonicalize_gecko_collection("main", "models", 1, &records).unwrap();
+        let text = std::str::from_utf8(&bytes).unwrap();
+        let empty = text.find(r#""value":"empty""#).unwrap();
+        let fifteen = text.find(r#""value":"fifteen""#).unwrap();
+        let hex = text.find(r#""value":"hex""#).unwrap();
+        assert!(empty < fifteen && fifteen < hex);
+        assert!(text.contains(r#""value":"nan""#));
     }
 
     #[test]
