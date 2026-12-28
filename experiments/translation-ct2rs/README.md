@@ -64,21 +64,90 @@ important for reproducibility: in CTranslate2 4.9.2 the converter's
 repository ID plus `--revision` alone can therefore mix model weights and
 SentencePiece files from different revisions.
 
-Install the pinned converter plus the Transformers and alternate-checkpoint conversion stack in a dedicated Python virtual environment. The Transformers version below is the known baseline from the earlier investigation; record the complete resolved versions after the local conversion succeeds:
+Keep the three Python tasks in separate virtual environments. The Flax and
+TensorFlow frameworks are needed only to convert their respective source
+checkpoints into PyTorch Safetensors; CTranslate2's converter is a later,
+separate step. This avoids installing JAX/Flax and TensorFlow together or
+bringing either framework into the CTranslate2 conversion environment.
+
+The commands below pin the known Transformers and CTranslate2 baselines. They
+intentionally do not claim a fully reproducible lock yet: transitive packages
+and framework versions must be recorded only after each environment installs
+and the corresponding conversion succeeds. Do not run `pip freeze` from a
+shared/global environment.
+
+Create the isolated environments:
 
 ```bash
-python -m pip install "ctranslate2==4.9.2" "transformers[torch]==4.57.6" \
-  "jax[cpu]" flax tensorflow tf-keras safetensors sentencepiece huggingface_hub
-python -m pip freeze > conversion-requirements.lock.txt
+python3 -m venv .venv-flax
+python3 -m venv .venv-tensorflow
+python3 -m venv .venv-ct2
 ```
+
+Install only the dependencies required by each step:
+
+```bash
+# English -> Spanish: Flax checkpoint to PyTorch Safetensors
+.venv-flax/bin/python -m pip install --upgrade pip
+.venv-flax/bin/python -m pip install \
+  "transformers[torch]==4.57.6" "jax[cpu]" flax \
+  safetensors sentencepiece huggingface_hub
+
+# Spanish -> English: TensorFlow checkpoint to PyTorch Safetensors
+.venv-tensorflow/bin/python -m pip install --upgrade pip
+.venv-tensorflow/bin/python -m pip install \
+  "transformers[torch]==4.57.6" tensorflow tf-keras \
+  safetensors sentencepiece huggingface_hub
+
+# PyTorch Safetensors staging directory -> CTranslate2 model.bin
+.venv-ct2/bin/python -m pip install --upgrade pip
+.venv-ct2/bin/python -m pip install \
+  "ctranslate2==4.9.2" "transformers[torch]==4.57.6" \
+  safetensors sentencepiece
+```
+
+Use the Flax environment's `hf` command to download both immutable snapshots,
+or use another environment that has `huggingface_hub` installed. Run the
+checkpoint helper with the matching interpreter:
+
+```bash
+.venv-flax/bin/python convert_checkpoint.py \
+  upstream/opus-mt-en-es staging/opus-mt-en-es-safe \
+  --model-id Helsinki-NLP/opus-mt-en-es \
+  --revision 5bc4493d463cf000c1f0b50f8d56886a392ed4ab \
+  --source-format flax \
+  --expected-source-sha256 14b5e0865da9b6764e18b637e7c7e34b04be927dc41a1ba97bff23962c2f5857
+
+.venv-tensorflow/bin/python convert_checkpoint.py \
+  upstream/opus-mt-es-en staging/opus-mt-es-en-safe \
+  --model-id Helsinki-NLP/opus-mt-es-en \
+  --revision c96e2c5399ebfae4fc43d9669556b9afa74bb69 \
+  --source-format tensorflow \
+  --expected-source-sha256 9a1bab8c96a2d60c3c88c82b98e61af23e6fbb74d5a0aa3927bcf110132b86ba
+```
+
+Run `ct2-transformers-converter` from the CTranslate2 environment, for example
+with `.venv-ct2/bin/ct2-transformers-converter`. Generate one environment
+record per successful environment, after verifying the installed versions:
+
+```bash
+.venv-flax/bin/python -m pip freeze > flax-conversion-requirements.lock.txt
+.venv-tensorflow/bin/python -m pip freeze > tensorflow-conversion-requirements.lock.txt
+.venv-ct2/bin/python -m pip freeze > ct2-conversion-requirements.lock.txt
+```
+
+These lock snapshots are local experiment records, not files to commit before
+the corresponding installation and conversion has been validated. Keep the
+three records with the experiment results; review platform-specific packages
+before attempting to reuse them on another machine.
 
 For the TensorFlow direction, the helper selects the legacy `tf-keras` bridge
 before importing Transformers and requires `TF_USE_LEGACY_KERAS=1`. TensorFlow
-2.16 and newer default to Keras 3; Keras documents that legacy mode requires
-installing `tf-keras` and setting this variable before TensorFlow is imported.
-The helper sets it for its own fresh process unless the environment explicitly
-sets a conflicting value. Keep `tensorflow` and `tf-keras` on the same major.minor release
-series and preserve the resolved versions in the lock file.
+2.16 and newer default to Keras 3; legacy mode requires installing `tf-keras`
+and setting this variable before TensorFlow is imported. The helper sets it
+for its own fresh process unless the environment explicitly sets a conflicting
+value. Keep `tensorflow` and `tf-keras` on the same major.minor release
+series.
 
 The handoff into CTranslate2 is compatible with this staging format in the
 pinned versions: CTranslate2 4.9.2's Transformers converter selects the
