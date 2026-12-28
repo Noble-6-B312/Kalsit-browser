@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.metadata
 import json
 import shutil
@@ -26,6 +27,14 @@ def package_version(name: str) -> str | None:
         return importlib.metadata.version(name)
     except importlib.metadata.PackageNotFoundError:
         return None
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def main() -> int:
@@ -118,8 +127,8 @@ def main() -> int:
         safe_files = sorted(output.glob("*.safetensors"))
         if not safe_files:
             raise RuntimeError("save_pretrained did not produce any .safetensors file")
-        if any(output.glob("*.bin")):
-            raise RuntimeError("unexpected .bin file found in safe output directory")
+        if any(output.glob("*.bin*")):
+            raise RuntimeError("unexpected PyTorch .bin artifact found in safe output directory")
 
         tensor_count = 0
         for safe_file in safe_files:
@@ -138,6 +147,11 @@ def main() -> int:
             "model_id": args.model_id,
             "revision": args.revision,
             "source_weights": weight_file,
+            "source_weight_sha256": sha256(snapshot / weight_file),
+            "source_tokenizer_sha256": {
+                filename: sha256(snapshot / filename)
+                for filename in ("source.spm", "target.spm", "vocab.json")
+            },
             "source_format": args.source_format,
             "source_pytorch_bin_used": False,
             "output_format": "safetensors",
