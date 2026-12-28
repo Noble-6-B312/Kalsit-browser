@@ -2236,3 +2236,20 @@ Se añadieron pruebas unitarias para orden de respuesta, exclusión de un segund
 **Límite actual:** la máquina de estados todavía no está conectada a `TabRecord`, a los eventos `LoadEvent` ni al bombeo de eventos de `TranslationHost`. No se debe presentar como integración funcional.
 
 **Comprobación:** revisión estática del código y de las pruebas añadidas. No se compiló ni se ejecutaron pruebas; no se usó GitHub Actions.
+
+
+### Enrutamiento del Worker compartido por pestaña (28-12-2026)
+
+Se añadió `src/translation_router.rs` y se exportó desde `src/lib.rs`.
+
+- `TranslationEventRouter` asigna identificadores monotónicos globales para solicitudes de traducción y asocia cada ID con pestaña y generación de documento.
+- Enruta tanto respuestas individuales como respuestas por lotes al propietario correcto; los eventos de inicialización siguen siendo globales.
+- Permite cancelar todas las solicitudes de una pestaña o solo las de una generación.
+- Descarta respuestas tardías o desconocidas y limita a 16 las solicitudes pendientes compartidas.
+- Los IDs individuales y los IDs de lote comparten un único espacio, porque el Worker usa un conjunto común para detectar solicitudes pendientes.
+
+Pruebas añadidas: enrutamiento entre dos pestañas, descarte tras navegación, límite global y uso del mismo espacio de IDs para solicitudes individuales y por lotes.
+
+**Límite actual:** el router todavía no está conectado al drenaje de eventos de `TranslationHost` ni a `TabRecord`. La integración GTK/WebKit y la inicialización segura de modelos siguen pendientes. No hay una función de traducción de páginas disponible en la interfaz todavía.
+
+**Comprobación:** revisión estática únicamente; no se compiló ni ejecutaron pruebas y no se utilizó GitHub Actions.
