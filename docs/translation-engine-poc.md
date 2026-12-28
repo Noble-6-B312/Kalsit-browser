@@ -27,6 +27,12 @@ Before adding a dependency to the browser:
    unpinned `pip install --upgrade ctranslate2`: a newer converter may emit
    artifacts against a different engine version. CTranslate2 4.9.2 supports
    the converter's `--revision` option.
+   However, do not rely on `--revision` alone when copying Marian tokenizer
+   files: the 4.9.2 converter's tokenizer-loading and `copy_files` paths do
+   not consistently propagate that revision. Download the full model snapshot
+   at the immutable commit to a local directory first, then convert from that
+   local directory so weights, config, and SentencePiece files come from the
+   same snapshot. Record SHA-256 hashes of the source and converted artifacts.
 3. Pin `onednn-src = 0.1.24` directly in the isolated POC. The binding's
    transitive requirement is a compatible-version range, not an exact pin.
    Keep the POC's generated `Cargo.lock` under version control so the full
