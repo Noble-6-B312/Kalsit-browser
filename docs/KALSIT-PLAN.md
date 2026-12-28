@@ -1132,3 +1132,53 @@ Tareas:
 - [ ] Confirmar si los registros Release actuales de `translations-models` siguen reflejando exactamente estas reglas históricas.
 - [ ] Obtener registros activos y adjuntos para es↔en; verificar IDs, versiones, metadatos, tamaños, hashes y disponibilidad real.
 - [ ] Confirmar el origen y la licencia de cada artefacto que Kalsit vaya a descargar, sin inferirlos únicamente del README del repositorio histórico.
+
+
+### Registro público actual de modelos Mozilla — es↔en
+
+Se consultó directamente el registro público enlazado desde el README oficial de `mozilla/translations`:
+
+`https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json`
+
+La respuesta observada declara `generated: 2026-12-28T00:42:40Z` y un `baseUrl` de `https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data`. La fecha es UTC; corresponde a la tarde del 27 de diciembre en la zona horaria local de esta sesión. El registro contiene múltiples pares y estados Release/Nightly.
+
+**Registros Release observados para español e inglés:**
+
+| Dirección | Arquitectura | Estado | Tamaño descomprimido del modelo | SHA-256 descomprimido |
+|---|---|---|---:|---|
+| `es → en` | `base-memory` | Release | 31,561,787 bytes | `4aed7734152ae0045d1a69ae49c86cfda18f53c61f90e95e1d1de1c7c7c3b033` |
+| `en → es` | `base-memory` | Release | 31,561,787 bytes | `3b1c399511c01c84c36fae5c0524df44096288efdc8236e182b5c97d7ad2244c` |
+
+Ambos modelos incluyen tres archivos declarados en el registro:
+- `model`: pesos Marian/Bergamot cuantizados `.intgemm.alphas.bin.gz`.
+- `vocab`: vocabulario SentencePiece `.spm.gz`.
+- `lexicalShortlist`: shortlist léxica `.s2t.bin.gz`.
+
+Rutas relativas observadas:
+- `es-en`: `models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/`
+- `en-es`: `models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/`
+
+El tamaño y SHA-256 publicados en esos registros corresponden al modelo **descomprimido**, no al archivo gzip descargado. El registro consultado no publicó tamaño/hash para los vocabularios ni para los lexical shortlist en esos dos elementos. Kalsit no debe inventar verificaciones para esos archivos: tendrá que validar sus descargas con metadatos adicionales fiables, o definir cómo se verifica el conjunto completo antes de activarlo.
+
+Las métricas publicadas para estos modelos incluyen BLEU, chrF, COMET y otras evaluaciones sobre `flores200-plus`. No deben presentarse como una garantía de calidad en cualquier página o dominio; sirven para comparar candidatos bajo el mismo conjunto de evaluación.
+
+**Decisión técnica provisional:** para el primer prototipo de Kalsit, el registro GCS oficial es un candidato más sencillo para descubrir y descargar modelos que reproducir toda la infraestructura Remote Settings de Firefox. Esto no demuestra que Firefox use directamente este JSON en tiempo de ejecución: Firefox sigue teniendo su flujo Remote Settings v1 en el código auditado. Mantener separados:
+1. El catálogo público de modelos y sus artefactos en GCS.
+2. El mecanismo Remote Settings que Firefox usa para distribuir/seleccionar registros.
+3. El catálogo propio que Kalsit podría mantener, con validación estricta y fuentes explícitas.
+
+Antes de implementar descargas, falta verificar los hashes del archivo descargado contra el contenido descomprimido, averiguar si el registro tiene firma/autenticidad independiente y determinar cómo se versionan/revocan modelos. HTTPS por sí solo protege el transporte, pero no sustituye una política de integridad/autenticidad del catálogo ni una estrategia de rollback.
+
+Fuentes primarias:
+- `mozilla/translations/README.md`: enlaza el registro y declara compatibilidad Bergamot y licencia MPL-2.0 para los modelos.
+- `models.json`: registro consultado directamente; generación `2026-12-28T00:42:40Z`.
+- Firefox Source Docs: confirma que los modelos son unidireccionales y que Firefox puede usar un pivote inglés cuando no existe un par directo.
+
+Tareas:
+- [x] Encontrar el registro público actual de modelos de Mozilla.
+- [x] Confirmar candidatos Release `es→en` y `en→es` y extraer arquitectura, tamaño/hash descomprimido y rutas.
+- [x] Confirmar que ambos sentidos tienen modelos independientes y que no se trata de un modelo bidireccional.
+- [ ] Verificar tamaños y hashes de los archivos descargados (modelo, vocabulario y shortlist) para ambos sentidos.
+- [ ] Determinar autenticidad/firma del JSON de catálogo y estrategia segura de actualización/revocación.
+- [ ] Comparar el consumo de memoria real de un modelo `base-memory` frente a `tiny` en el runtime que use Kalsit.
+- [ ] Diseñar descarga selectiva: descargar solo el sentido requerido; evitar descargar ambos sentidos hasta que el usuario solicite traducir en ambas direcciones.
