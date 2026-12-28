@@ -218,7 +218,10 @@ async function initialize(data) {
           reject(new Error("Bergamot WASM initialization failed."));
         }
       },
-      onRuntimeInitialized: function () {
+      onRuntimeInitialized: async function () {
+        // Emscripten may invoke this before the captured module variable is fully assigned.
+        // Yield one microtask, matching Mozilla's Bergamot initialization sequence.
+        await Promise.resolve();
         if (!settled) {
           settled = true;
           resolve(module);
