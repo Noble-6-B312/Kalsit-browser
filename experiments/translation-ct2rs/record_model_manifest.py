@@ -38,7 +38,7 @@ def main() -> int:
         source_hashes[filename] = sha256(path)
 
     converted_hashes = {}
-    for filename in ("model.bin", *TOKENIZER_FILES):
+    for filename in ("model.bin", "config.json", *TOKENIZER_FILES):
         path = converted_dir / filename
         if not path.is_file():
             raise ValueError(f"converted model is missing {filename}: {path}")
