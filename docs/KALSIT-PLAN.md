@@ -1995,3 +1995,18 @@ Commit:
 - `2e5be39` — recuperar el host tras fallos del Worker.
 
 Verificación pendiente: forzar errores de creación, ejecución y transferencia de mensajes en WebKitGTK; confirmar que el siguiente intento crea un Worker nuevo.
+
+## Eolie: funciones para evaluar en Kalsit
+
+Estas ideas quedan en la hoja de ruta como investigación futura. No se implementan ni se investigan ahora; la prioridad de trabajo continúa siendo completar y validar el sistema de traducción.
+
+- [?] **Bloqueador de anuncios:** estudiar cómo lo resuelve Eolie y compararlo con Brave, incluyendo listas de filtros, rastreadores, excepciones por sitio, actualización, consumo y compatibilidad con WebKitGTK. Evitar motores duplicados.
+- [?] **Perfiles de navegación:** evaluar sesiones con almacenamiento y datos separados, aprovechando primero los mecanismos nativos de WebKitGTK.
+- [?] **Navegación privada por página:** estudiar si puede ofrecerse aislamiento privado por pestaña/página de forma segura y comprensible, sin confundirlo con perfiles persistentes.
+- [?] **Modo lector:** estudiar extracción del contenido principal, legibilidad, accesibilidad y límites en páginas dinámicas.
+- [?] **Descarga de imágenes y vídeos:** evaluar detección, formatos, restricciones de origen, permisos y una experiencia de descarga segura.
+
+**Decisiones de interfaz:** se mantienen las pestañas horizontales tradicionales. Las pestañas verticales quedan descartadas para Kalsit; no se adoptarán como parte de esta investigación.
+
+**Regla:** observar Eolie y Brave como referencias, no copiar su arquitectura ni asumir que sus implementaciones son compatibles. Antes de adoptar una solución, aplicar la ficha de evaluación de licencia, dependencias, acoplamiento, seguridad y mantenimiento ya definida en este documento.
+
