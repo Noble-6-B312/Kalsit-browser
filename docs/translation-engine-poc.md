@@ -93,7 +93,18 @@ policy before redistributing the corpus. The helper
 reference files and checks the corpus structure. Avoid sending private browsing
 content to any evaluation service.
 
-Evaluate meaning, omissions, additions, terminology, fluency, and preservation of numbers/names. Automated scores may supplement, but not replace, human review. A single average score must not hide failures in one category or direction.
+Evaluate meaning, omissions, additions, terminology, fluency, and preservation
+of numbers/names. Automated scores may supplement, but not replace, human
+review. A single average score must not hide failures in one category or
+direction.
+
+The POC includes `experiments/translation-ct2rs/build_review_sheet.py` to
+align each 100-line model output with its source and draft reference and create
+a TSV for manual scoring. Review meaning, fluency, terminology, and preservation
+of numbers/names separately, with notes for omissions and additions. The helper
+does not calculate an automatic quality score; the references still require
+independent fluent review. Keep the completed review sheets with the raw output
+and environment record.
 
 ## Gate 3 — Performance and resource measurements
 
