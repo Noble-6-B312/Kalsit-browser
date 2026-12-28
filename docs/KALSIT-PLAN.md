@@ -2087,3 +2087,41 @@ Pruebas añadidas/ajustadas:
 - Rechazo de archivos modificados después de instalar.
 
 Estas pruebas están escritas, pero siguen sin ejecutarse. La revisión fue estática y no equivale a una compilación.
+
+
+### Contrato de confianza de Remote Settings: revisión de especificación oficial (28-12-2026)
+
+Se contrastó el diseño del cliente de catálogo con la especificación oficial vigente de Mozilla Remote Settings.
+
+#### Requisitos confirmados
+
+- Mozilla desaconseja explícitamente crear clientes ad hoc y pide consultar al equipo de Remote Settings para validar una implementación nueva. Esta consulta debe formar parte del trabajo antes de distribuir el cliente.
+- La API v1 sigue ampliamente utilizada; la v2 está en despliegue gradual desde finales de 2025. No se debe asumir que el nombre de una colección con sufijo `-v2` determina la versión de la ruta HTTP.
+- Para recuperar colecciones, la especificación limita el cliente a los endpoints de changeset documentados y exige el parámetro `_expected`. No se deben crear peticiones arbitrarias a rutas Kinto.
+- La verificación de firma requiere:
+  1. Descargar la cadena X.509 anunciada por `x5u`.
+  2. Validar vigencia y firmas de cada eslabón y fijar el hash del certificado raíz esperado.
+  3. Verificar que el SAN del certificado hoja coincide con el `signer_id`.
+  4. Ordenar registros por `id`, serializar el objeto `data` + `last_modified` con Canonical JSON y verificar el prefijo `Content-Signature:\\0` más ese contenido.
+  5. Decodificar la firma Base64 URL-safe y verificar `ECDSA_P384_SHA384_FIXED`; probar otra firma publicada solo si la anterior no valida.
+- La URL base de adjuntos debe descubrirse desde `capabilities.attachments.base_url` del servidor. Cada adjunto se verifica contra `attachment.size` y `attachment.hash`; nunca se debe formar una URL desde un host recibido en un registro sin validar su origen.
+- La especificación también define límites de backoff y recomienda respetar `Backoff`, usar un User-Agent con aplicación/versión y mantener la sincronización local con timestamps y tombstones.
+
+#### Decisión para Kalsit
+
+No escribir todavía un verificador parcial ni aceptar registros únicamente porque vengan por HTTPS. La autenticidad de la colección, la integridad de los adjuntos y la activación local son etapas separadas; todas deben pasar antes de habilitar un modelo.
+
+Antes de implementar el cliente de producción:
+- [ ] Consultar al equipo de Remote Settings sobre el uso de sus colecciones de traducción y el contrato de cliente aceptado.
+- [ ] Elegir explícitamente entre integrar el cliente Rust existente de Mozilla (evaluando el coste real de dependencias) o implementar un cliente mínimo validado por Mozilla.
+- [ ] Fijar el bucket, colección, esquema y versión de API exactos que correspondan al runtime de traducción que Kalsit decida seguir.
+- [ ] Obtener y fijar el root hash y el signer esperado desde una fuente oficial versionada; no descubrirlos dinámicamente desde el mismo servidor que se está verificando.
+- [ ] Crear fixtures firmados de prueba y casos negativos para firma, cadena, SAN, canonicalización, timestamps, adjuntos y tombstones.
+- [ ] Solo entonces conectar el cliente al almacén atómico ya implementado.
+
+Fuentes:
+- Especificación oficial de cliente: https://remote-settings.readthedocs.io/en/stable/client-specifications.html
+- Ejemplo de verificación Rust con Ring enlazado por Mozilla: https://github.com/mozilla/remote-settings/blob/main/docs/client-specifications.rst
+- Descripción del formato de firma Autograph: https://github.com/mozilla-services/autograph/blob/main/signer/contentsignature/README.md
+
+**Estado:** investigación documental. No se ha implementado ni activado ningún cliente de Remote Settings. No se ha compilado Kalsit ni ejecutado pruebas.
