@@ -191,3 +191,6 @@ Do not introduce a generic asynchronous worker supervisor, multi-process archite
 ## Exit criteria
 
 Proceed to integration only when the exact binding and native packaging build reproducibly, both language directions work, model licensing is documented, tokenizer/model compatibility is confirmed, and the measured RAM/latency/quality trade-off is acceptable. Otherwise compare another small NMT backend rather than weakening the criteria.
+
+
+**Compatibilidad Marian:** la POC utiliza un adaptador propio sobre SentencePiece. Codifica con `source.spm`, añade `</s>`, decodifica con `target.spm` y filtra `</s>`, `<pad>` y `<unk>` antes de reconstruir texto. No usar el decoder genérico de `ct2rs 0.12.0` sin este tratamiento: su implementación entrega directamente las piezas generadas a `decode_pieces`.
