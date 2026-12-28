@@ -301,7 +301,6 @@ struct BrowserController {
     tabs: Tabs,
     session: webkit6::NetworkSession,
     web_context: webkit6::WebContext,
-    _translation_host: Option<rhovian_browser::translation_host::TranslationHost>,
     permission_manager: Rc<RefCell<PermissionManager>>,
     active_id: Rc<Cell<u32>>,
     next_id: Rc<Cell<u32>>,
@@ -2074,26 +2073,6 @@ fn main() -> gtk::glib::ExitCode {
                 return;
             }
         };
-        let translation_assets_ready = match rhovian_browser::translation_assets::register(&web_context) {
-            Ok(()) => true,
-            Err(error) => {
-                // Translation is optional: a missing cache or unsupported scheme must not
-                // prevent the browser itself from starting.
-                eprintln!("El traductor quedará deshabilitado en esta sesión: {error}");
-                false
-            }
-        };
-        let translation_host = if translation_assets_ready {
-            match rhovian_browser::translation_host::TranslationHost::new(&web_context) {
-                Ok(host) => Some(host),
-                Err(error) => {
-                    eprintln!("No se pudo iniciar el host interno del traductor: {error}");
-                    None
-                }
-            }
-        } else {
-            None
-        };
         let permission_manager = match profile::permission_store_path()
             .and_then(PermissionManager::open)
         {
@@ -3345,10 +3324,6 @@ fn main() -> gtk::glib::ExitCode {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let window_root = gtk::Overlay::new();
         window_root.set_child(Some(&root));
-        if let Some(host) = translation_host.as_ref() {
-            host.attach_to_overlay(&window_root);
-        }
-
         // Custom client-side chrome. TabView remains the source of truth for tabs.
         let chrome_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         chrome_row.add_css_class("kalsit-titlebar");
@@ -3781,11 +3756,8 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
         }
 
         window.present();
-        if let Some(host) = translation_host.as_ref() {
-            host.start();
-        }
         *controller.borrow_mut() = Some(BrowserController {
-            window, tab_view, tabs, session, web_context, _translation_host: translation_host,
+            window, tab_view, tabs, session, web_context,
             permission_manager, active_id, next_id, controls, history, history_list, settings,
         });
         });
