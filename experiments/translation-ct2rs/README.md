@@ -198,7 +198,10 @@ python3 prepare_corpus.py corpus/en-es.tsv /tmp/en-es-source.txt /tmp/en-es-refe
 Do not compare a separately converted FP32 model to an INT8 model and attribute
 all differences to runtime compute type: conversion can change both storage
 and precision. The same INT8 artifact loaded as `int8` and `float32` is the
-cleaner runtime comparison. Record both stdout and stderr for every run.
+cleaner runtime comparison. The runner enables CTranslate2 INFO logging
+before model load; preserve stderr and check its `Selected compute type` line
+to see the effective type chosen by the engine. Record both stdout and stderr
+for every run.
 
 The benchmark records both complete corpus-pass times and individual batch
 times. With batch size 1, each batch sample represents one sentence; with
