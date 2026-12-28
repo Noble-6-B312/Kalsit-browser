@@ -20,42 +20,53 @@
     try {
       notifyNative({ kind: "host-error", message: String(message) });
     } catch (_) {
-      // There is no recovery path if the native bridge itself is unavailable.
+      // No recovery is possible when the native bridge itself is unavailable.
     }
   }
 
-  try {
-    worker = new Worker(new URL("./worker.js", window.location.href), {
+  function createWorker() {
+    if (worker) return worker;
+    if (closed) throw new Error("Translation host is closed.");
+
+    const instance = new Worker(new URL("./worker.js", window.location.href), {
       name: "kalsit-translation",
       type: "classic"
     });
-    worker.addEventListener("message", function (event) {
+    instance.addEventListener("message", function (event) {
       try {
         notifyNative({ kind: "worker-event", payload: event.data });
       } catch (error) {
         fail(error instanceof Error ? error.message : error);
       }
     });
-    worker.addEventListener("error", function (event) {
+    instance.addEventListener("error", function (event) {
       fail(event.message || "Translation worker failed.");
     });
-    worker.addEventListener("messageerror", function () {
+    instance.addEventListener("messageerror", function () {
       fail("Translation worker sent an unreadable message.");
     });
-    window.KalsitTranslation = Object.freeze({
-      send: function (command) {
-        if (closed || !worker) throw new Error("Translation host is closed.");
-        if (!command || typeof command !== "object" || Array.isArray(command) ||
-            !["initialize", "translation-request", "shutdown"].includes(command.type)) {
-          throw new TypeError("Invalid native translation command.");
-        }
-        worker.postMessage(command);
-        if (command.type === "shutdown") {
-          closed = true;
-          worker = null;
-        }
+    worker = instance;
+    return instance;
+  }
+
+  window.KalsitTranslation = Object.freeze({
+    send: function (command) {
+      if (closed) throw new Error("Translation host is closed.");
+      if (!command || typeof command !== "object" || Array.isArray(command) ||
+          !["initialize", "translation-request", "shutdown"].includes(command.type)) {
+        throw new TypeError("Invalid native translation command.");
       }
-    });
+      const instance = createWorker();
+      instance.postMessage(command);
+      if (command.type === "shutdown") {
+        closed = true;
+        instance.terminate();
+        worker = null;
+      }
+    }
+  });
+
+  try {
     notifyNative({ kind: "host-ready" });
   } catch (error) {
     fail(error instanceof Error ? error.message : error);
