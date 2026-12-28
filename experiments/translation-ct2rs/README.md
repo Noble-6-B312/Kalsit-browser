@@ -57,8 +57,11 @@ do not rely on the converter's `--revision` option to pin copied tokenizer files
   `c96e2c5399ebfae4fc43d9669556b9afa74bb69`
   ([model card](https://huggingface.co/Helsinki-NLP/opus-mt-es-en)).
 
-Download each complete model snapshot to a local directory first. This is
-important for reproducibility: in CTranslate2 4.9.2 the converter's
+Download the required files from each immutable model revision to a local
+directory first. Do not download every framework checkpoint in the repository:
+this POC needs only the selected Flax or TensorFlow checkpoint, `config.json`,
+and the tokenizer/vocabulary files. This is important for reproducibility:
+in CTranslate2 4.9.2 the converter's
 `revision` argument is used for model loading, but the tokenizer-loading and
 `copy_files` paths do not consistently receive that revision. Passing a
 repository ID plus `--revision` alone can therefore mix model weights and
@@ -106,10 +109,16 @@ Install only the dependencies required by each step:
   safetensors sentencepiece
 ```
 
-Use the Flax environment's `hf` command to download both immutable
-snapshots, or use another environment that has `huggingface_hub` installed.
-After downloading and checking the snapshots, run the checkpoint helper with
-the matching interpreter as shown below.
+Use the `hf` executable inside the matching virtual environment. The `--include`
+patterns deliberately exclude the unused PyTorch and alternate-framework
+checkpoints, which would otherwise be downloaded as part of each full model
+repository. The two selected source checkpoints are about 310 MB and 313 MB;
+the complete repository snapshots are larger because they contain several
+framework copies of the same model ([en-es files](https://huggingface.co/Helsinki-NLP/opus-mt-en-es/tree/5bc4493d463cf000c1f0b50f8d56886a392ed4ab),
+[es-en files](https://huggingface.co/Helsinki-NLP/opus-mt-es-en/tree/c96e2c5399ebfae4fc43d9669556b9afa74bb69)).
+After downloading and checking a snapshot, run its checkpoint helper with
+the matching interpreter. Process one direction at a time if memory or disk
+space is constrained; do not run both framework conversions concurrently.
 
 Run `ct2-transformers-converter` from the CTranslate2 environment, for example
 with `.venv-ct2/bin/ct2-transformers-converter`.
@@ -251,10 +260,16 @@ selects the SentencePiece implementation when the `sentencepiece` feature
 is enabled and the two expected files are present.
 
 The repository sizes shown by Hugging Face include multiple framework
-checkpoints and are not the size of the converted INT8 package. Measure the
-actual output directories. Before redistributing either artifact, preserve
-the exact upstream snapshot, model card, tokenizer files, license text,
-attribution requirements, conversion command, converter version, and
+checkpoints and are not the size of the converted INT8 package. The filtered
+download above avoids those unused weights, but conversion still creates a
+Safetensors staging copy and a separate CTranslate2 artifact. Check available
+space before starting (`df -h .`) and record actual peak RAM with `/usr/bin/time
+-v` around each conversion; no memory or disk budget is claimed until measured
+on the target Debian machine. Convert one direction at a time and retain the
+source snapshot until its provenance and model manifest have been checked.
+Measure the actual output directories. Before redistributing either artifact,
+preserve the exact upstream revision, model card, tokenizer files, license
+text, attribution requirements, conversion command, converter version, and
 SHA-256 hashes.
 
 ## Build, inspect, and run
