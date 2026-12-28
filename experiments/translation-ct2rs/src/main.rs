@@ -39,12 +39,15 @@ fn translate_all(
     translator: &Translator<ct2rs::tokenizers::auto::Tokenizer>,
     sources: &[&str],
     batch_size: usize,
-) -> Result<Vec<String>> {
+) -> Result<(Vec<String>, Vec<Duration>)> {
     let mut output = Vec::with_capacity(sources.len());
+    let mut batch_times = Vec::with_capacity(sources.len().div_ceil(batch_size));
     for chunk in sources.chunks(batch_size) {
+        let started = Instant::now();
         let translated = translator
             .translate_batch(chunk, &Default::default(), None)
             .context("translation batch failed")?;
+        batch_times.push(started.elapsed());
         if translated.len() != chunk.len() {
             bail!(
                 "engine returned {} translations for a batch of {} input sentences",
@@ -54,7 +57,7 @@ fn translate_all(
         }
         output.extend(translated.into_iter().map(|(text, _score)| text));
     }
-    Ok(output)
+    Ok((output, batch_times))
 }
 
 fn percentile(samples: &[Duration], percentile: usize) -> Duration {
@@ -119,7 +122,7 @@ fn main() -> Result<()> {
     let model_load = load_started.elapsed();
 
     let first_started = Instant::now();
-    let first_batch = translate_all(&translator, &sources, batch_size)
+    let (first_batch, _) = translate_all(&translator, &sources, batch_size)
         .context("initial translation failed")?;
     let first_inference = first_started.elapsed();
     if first_batch.len() != sources.len() {
@@ -135,7 +138,7 @@ fn main() -> Result<()> {
     }
 
     // Exclude one full-corpus warm-up pass from repeated measurements.
-    let warmup = translate_all(&translator, &sources, batch_size)
+    let (warmup, _) = translate_all(&translator, &sources, batch_size)
         .context("warm-up translation failed")?;
     if warmup.len() != sources.len() {
         bail!(
@@ -146,11 +149,13 @@ fn main() -> Result<()> {
     }
 
     let mut samples = Vec::with_capacity(iterations);
+    let mut batch_samples = Vec::with_capacity(iterations * sources.len().div_ceil(batch_size));
     for iteration in 0..iterations {
         let started = Instant::now();
-        let translated = translate_all(&translator, &sources, batch_size)
+        let (translated, batch_times) = translate_all(&translator, &sources, batch_size)
             .with_context(|| format!("measured iteration {} failed", iteration + 1))?;
         let elapsed = started.elapsed();
+        batch_samples.extend(batch_times);
 
         if translated.len() != sources.len() {
             bail!(
@@ -169,15 +174,20 @@ fn main() -> Result<()> {
     let average_ms = average.as_secs_f64() * 1_000.0;
     let average_per_sentence_ms = average_ms / count as f64;
     let throughput = count as f64 / average.as_secs_f64().max(f64::MIN_POSITIVE);
-    let mut ordered = samples.clone();
-    ordered.sort_unstable();
+    let mut ordered_passes = samples.clone();
+    ordered_passes.sort_unstable();
+    batch_samples.sort_unstable();
+    let batch_total: Duration = batch_samples.iter().copied().sum();
+    let average_batch_ms = batch_total.as_secs_f64() * 1_000.0 / batch_samples.len() as f64;
 
     eprintln!(
-        "stats: compute_type={compute_type_name} batch_size={batch_size} sentences={count} iterations={iterations} model_load_ms={:.3} first_pass_ms={:.3} warmup_passes=1 p50_pass_ms={:.3} p95_pass_ms={:.3} avg_pass_ms={average_ms:.3} avg_ms_per_sentence={average_per_sentence_ms:.3} sentences_per_second={throughput:.2}",
+        "stats: compute_type={compute_type_name} batch_size={batch_size} sentences={count} iterations={iterations} model_load_ms={:.3} first_pass_ms={:.3} warmup_passes=1 p50_batch_ms={:.3} p95_batch_ms={:.3} avg_batch_ms={average_batch_ms:.3} p50_pass_ms={:.3} p95_pass_ms={:.3} avg_pass_ms={average_ms:.3} avg_ms_per_sentence={average_per_sentence_ms:.3} sentences_per_second={throughput:.2}",
         model_load.as_secs_f64() * 1_000.0,
         first_inference.as_secs_f64() * 1_000.0,
-        percentile(&ordered, 50).as_secs_f64() * 1_000.0,
-        percentile(&ordered, 95).as_secs_f64() * 1_000.0,
+        percentile(&batch_samples, 50).as_secs_f64() * 1_000.0,
+        percentile(&batch_samples, 95).as_secs_f64() * 1_000.0,
+        percentile(&ordered_passes, 50).as_secs_f64() * 1_000.0,
+        percentile(&ordered_passes, 95).as_secs_f64() * 1_000.0,
     );
 
     Ok(())
