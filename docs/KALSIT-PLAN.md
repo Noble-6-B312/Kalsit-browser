@@ -1361,3 +1361,57 @@ Tareas:
 - [ ] Evaluar una extracción mínima de primitivas criptográficas compatibles con Kalsit, o implementar un cliente reducido siguiendo la especificación tras revisión.
 - [ ] Definir límites de tamaño, descompresión segura, validación de campos y commit atómico de catálogo/adjuntos.
 - [ ] Verificar registros v2 reales de es↔en y todos sus adjuntos antes de empezar el descargador.
+
+
+### Evaluación de Rustls WebPKI + Ring para verificar Remote Settings
+
+Se compararon las primitivas criptográficas de Mozilla con bibliotecas Rust independientes y se revisaron las APIs públicas de `rustls-webpki` y `ring`.
+
+#### Hallazgos
+
+- `rc_crypto` de Mozilla no es una biblioteca criptográfica autónoma: su `Cargo.toml` depende de `nss-as` y de componentes internos de application-services. Su verificador `contentsignature` usa ECDSA P-384/SHA-384, valida la cadena, comprueba vigencia, ancla raíz y hostname, y exige una firma de colección de 96 bytes.
+- `ring` ofrece `ECDSA_P384_SHA384_FIXED` para la firma de colección Remote Settings (r||s, 96 bytes) y `ECDSA_P384_SHA384_ASN1` para firmas ECDSA dentro de certificados X.509. No se deben intercambiar ambos formatos.
+- `rustls-webpki` proporciona construcción de cadena, validación temporal, comprobación de nombre DNS/SAN y anclas de confianza explícitas. Permite además un validador EKU personalizado y una función de revisión de la ruta ya validada.
+- Hay una limitación que requiere tratamiento explícito: la API documentada de `rustls-webpki` valida Extended Key Usage (EKU), pero no sustituye una comprobación completa de la extensión X.509 Key Usage. La inspección adicional podría realizarse con `x509-parser`, siempre después de validar la ruta y sin relajar las restricciones.
+- El cliente histórico `mozilla-services/remote-settings-client` contiene un `RingVerifier` que combina `ring` y `x509-parser`, pero no debe copiarse como solución actual: su implementación revisada comprueba el CN en lugar del SAN exigido por la especificación actual y no ofrece por sí sola todas las validaciones de restricciones de una ruta PKIX completa.
+- La especificación oficial de Remote Settings desaconseja expresamente crear clientes ad hoc por los costes de seguridad y mantenimiento, y pide consultar al equipo de Remote Settings antes de desplegar otra implementación. Esto debe formar parte de la decisión de arquitectura de Kalsit.
+
+#### Candidato de diseño, aún no aprobado
+
+1. Usar `rustls-webpki` para validar la ruta de certificados contra una raíz explícitamente fijada por SHA-256.
+2. Comprobar SAN contra el `signer_id` esperado; no aceptar CN como sustituto.
+3. Validar vigencia, restricciones de CA, path length, algoritmos permitidos y EKU esperado.
+4. Inspeccionar explícitamente Key Usage y cualquier extensión que el protocolo requiera y la biblioteca no valide.
+5. Usar `ring` con `ECDSA_P384_SHA384_FIXED` para la firma de colección y el formato exacto Canonical JSON + prefijo `Content-Signature:\\x00`.
+6. Mantener rotación de certificados solo cuando al menos una firma de la lista sea válida bajo una cadena aceptada.
+7. Probar con certificados y cambiosets reales de producción, más fixtures negativos para raíz incorrecta, SAN incorrecto, EKU/Key Usage incorrectos, certificado expirado, firma truncada, firma DER en lugar de fixed y contenido canónico alterado.
+
+No añadir dependencias ni implementar el verificador hasta completar esa matriz de pruebas y revisar las licencias/ versiones efectivas.
+
+#### Colección y adjuntos: evidencia nueva y límites
+
+- La raíz pública de Remote Settings v2 se pudo leer y devolvió dinámicamente `capabilities.attachments.base_url`. Kalsit debe obtener esta dirección del documento raíz, no fijarla en código.
+- La documentación actual describe v2 como un despliegue gradual iniciado a finales de 2025 y exige el endpoint `/changeset?_expected=...`; el parámetro `_expected` es obligatorio. También especifica la firma de la colección, la identidad `signer_id` y los metadatos hash/tamaño de adjuntos.
+- Un informe público de Bugzilla muestra a Firefox consultando la colección `translations-models-v2` mediante una ruta API `/v1/...`. Esto vuelve a confirmar que el nombre de la colección `-v2` no debe confundirse con la versión de API utilizada por el runtime.
+- El endpoint de cambioset de producción no se pudo recuperar como JSON legible durante esta revisión. Por tanto, todavía no se conocen ni se han verificado los registros, firmas, IDs y adjuntos actuales es↔en. Los metadatos GCS tampoco se pudieron recuperar directamente en esta sesión.
+
+Fuentes:
+- Remote Settings Client Specifications: https://remote-settings.readthedocs.io/en/main/client-specifications.html
+- rustls-webpki API: https://docs.rs/rustls-webpki/latest/webpki/struct.EndEntityCert.html
+- rustls-webpki KeyUsage: https://docs.rs/rustls-webpki/latest/webpki/struct.KeyUsage.html
+- ring fixed ECDSA signature format: https://docs.rs/ring/latest/ring/signature/static.ECDSA_P384_SHA384_FIXED.html
+- Mozilla rc_crypto: https://github.com/mozilla/application-services/tree/main/components/support/rc_crypto
+- Cliente histórico RingVerifier: https://github.com/mozilla-services/remote-settings-client/blob/2538d6a07c28a3966b996d52596807df8c37130d/src/client/signatures/ring_verifier.rs
+- Bugzilla 2007024, comentario sobre la consulta a `translations-models-v2`: https://bugzilla.mozilla.org/show_bug.cgi?id=2007024
+
+Tareas:
+- [x] Confirmar que `rc_crypto` depende de NSS y de componentes internos de Mozilla.
+- [x] Confirmar el formato fixed de 96 bytes de ECDSA P-384 para la firma de colección.
+- [x] Identificar `rustls-webpki` + `ring` como candidato viable para un prototipo de verificación.
+- [x] Identificar la necesidad de revisar Key Usage además de EKU.
+- [x] Confirmar que la URL base de adjuntos debe obtenerse dinámicamente desde la raíz Remote Settings.
+- [ ] Obtener el changeset real de `translations-models-v2` y sus certificados/firmas.
+- [ ] Validar el candidato con certificados reales de Mozilla y una batería de casos negativos.
+- [ ] Consultar al equipo de Remote Settings antes de adoptar un cliente derivado.
+- [ ] Completar la evaluación de límites de tamaño, adjuntos y commit transaccional antes del descargador.
+- [ ] No implementar todavía el descargador ni aceptar modelos basándose solo en el registro GCS.
