@@ -146,7 +146,7 @@ impl TranslationEnginePayload {
 
 fn validate_asset_path(path: &str) -> Result<(), TranslationError> {
     if !path.starts_with("/translation/")
-        || path.contains(['\\\\', '?', '#', '%'])
+        || path.chars().any(|ch| matches!(ch, '\\' | '?' | '#' | '%'))
         || path.split('/').any(|part| part == "." || part == "..")
     {
         return Err(TranslationError::InvalidEnginePayload);
@@ -385,6 +385,33 @@ mod tests {
         let mut unsafe_payload = payload;
         unsafe_payload.wasm_url = "https://example.invalid/engine.wasm".into();
         assert!(unsafe_payload.validate("es", "en").is_err());
+    }
+
+    #[test]
+    fn initialize_command_serializes_asset_descriptors_without_binary_payloads() {
+        let command = WorkerCommand::Initialize {
+            source_language: "es".into(),
+            target_language: "en".into(),
+            engine_payload: TranslationEnginePayload {
+                wasm_url: "/translation/bergamot-translator.wasm".into(),
+                translation_model_payloads: vec![TranslationModelDescriptor {
+                    source_language: "es".into(),
+                    target_language: "en".into(),
+                    language_model_files: TranslationModelFileUrls {
+                        model: "/translation/models/es-en/model".into(),
+                        lex: "/translation/models/es-en/lex".into(),
+                        vocab: Some("/translation/models/es-en/vocab".into()),
+                        srcvocab: None,
+                        trgvocab: None,
+                        quality_model: None,
+                    },
+                }],
+            },
+        };
+        let json = serde_json::to_value(command).unwrap();
+        assert_eq!(json["type"], "initialize");
+        assert_eq!(json["enginePayload"]["wasmUrl"], "/translation/bergamot-translator.wasm");
+        assert_eq!(json["enginePayload"]["translationModelPayloads"][0]["languageModelFiles"]["model"], "/translation/models/es-en/model");
     }
 
     #[test]
