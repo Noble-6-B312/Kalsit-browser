@@ -284,6 +284,7 @@ mod tests {
         let loaded = BrowserSettings::load_from_path(&path).unwrap();
         assert_eq!(loaded.start_background, "castle");
         assert_eq!(loaded.color_scheme, super::ColorScheme::System);
+        assert_eq!(loaded.color_scheme, super::ColorScheme::System);
         let _ = std::fs::remove_file(&path);
     }
 
