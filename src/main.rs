@@ -232,6 +232,36 @@ fn open_settings_window(
     background_picker.set_hexpand(true);
     content.append(&background_picker);
 
+    let custom_background_heading = gtk::Label::new(Some("Fondos personalizados"));
+    custom_background_heading.set_xalign(0.0);
+    custom_background_heading.add_css_class("heading");
+    content.append(&custom_background_heading);
+    let custom_background_items = Rc::new(RefCell::new(
+        rhovian_browser::start_backgrounds::list().unwrap_or_default()
+    ));
+    let custom_background_labels: Vec<String> = custom_background_items.borrow().iter()
+        .enumerate()
+        .map(|(index, _)| format!("Fondo personalizado {}", index + 1))
+        .collect();
+    let custom_background_label_refs: Vec<&str> = custom_background_labels.iter().map(String::as_str).collect();
+    let custom_background_model = gtk::StringList::new(&custom_background_label_refs);
+    let custom_background_picker = gtk::DropDown::new(Some(custom_background_model), None::<gtk::Expression>);
+    custom_background_picker.set_hexpand(true);
+    custom_background_picker.set_sensitive(!custom_background_items.borrow().is_empty());
+    if let Some(index) = custom_background_items.borrow().iter()
+        .position(|item| item.id == settings.borrow().start_background) {
+        custom_background_picker.set_selected(index as u32);
+    }
+    content.append(&custom_background_picker);
+
+    let custom_background_actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let add_custom_background = gtk::Button::with_label("Añadir imagen…");
+    let remove_custom_background = gtk::Button::with_label("Eliminar seleccionado");
+    remove_custom_background.set_sensitive(!custom_background_items.borrow().is_empty());
+    custom_background_actions.append(&add_custom_background);
+    custom_background_actions.append(&remove_custom_background);
+    content.append(&custom_background_actions);
+
     content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     let privacy_heading = gtk::Label::new(Some("Privacidad y seguridad"));
     privacy_heading.add_css_class("title-2");
@@ -369,6 +399,146 @@ fn open_settings_window(
             return;
         }
         apply_start_background_to_tabs(&tabs_for_background, background);
+    });
+
+    let settings_for_custom_picker = Rc::clone(&settings);
+    let tabs_for_custom_picker = Rc::clone(&tabs);
+    let items_for_custom_picker = Rc::clone(&custom_background_items);
+    let parent_for_custom_picker = window.downgrade();
+    custom_background_picker.connect_selected_notify(move |picker| {
+        let selected = picker.selected() as usize;
+        let Some(item) = items_for_custom_picker.borrow().get(selected).cloned() else { return };
+        let previous = settings_for_custom_picker.borrow().start_background.clone();
+        if previous == item.id { return; }
+        settings_for_custom_picker.borrow_mut().start_background = item.id.clone();
+        if let Err(error) = settings_for_custom_picker.borrow_mut().save() {
+            settings_for_custom_picker.borrow_mut().start_background = previous.clone();
+            if let Some(parent) = parent_for_custom_picker.upgrade() {
+                show_alert(Some(&parent), "No se pudo guardar el fondo", &error);
+            }
+            return;
+        }
+        apply_start_background_to_tabs(&tabs_for_custom_picker, &item.id);
+    });
+
+    let settings_for_import = Rc::clone(&settings);
+    let tabs_for_import = Rc::clone(&tabs);
+    let items_for_import = Rc::clone(&custom_background_items);
+    let picker_for_import = custom_background_picker.clone();
+    let remove_for_import = remove_custom_background.clone();
+    let parent_for_import = window.downgrade();
+    add_custom_background.connect_clicked(move |button| {
+        let Some(parent) = button.root().and_then(|root| root.downcast::<gtk::Window>().ok()) else { return };
+        let chooser = gtk::FileChooserNative::new(
+            Some("Añadir fondo a Kalsit"),
+            Some(&parent),
+            gtk::FileChooserAction::Open,
+            Some("Añadir"),
+            Some("Cancelar"),
+        );
+        let filter = gtk::FileFilter::new();
+        filter.set_name(Some("Imágenes JPEG, PNG y WebP"));
+        filter.add_mime_type("image/jpeg");
+        filter.add_mime_type("image/png");
+        filter.add_mime_type("image/webp");
+        chooser.add_filter(&filter);
+        let settings_for_response = Rc::clone(&settings_for_import);
+        let tabs_for_response = Rc::clone(&tabs_for_import);
+        let items_for_response = Rc::clone(&items_for_import);
+        let picker_for_response = picker_for_import.clone();
+        let remove_for_response = remove_for_import.clone();
+        let parent_for_response = parent_for_import.clone();
+        chooser.connect_response(move |dialog, response| {
+            if response != gtk::ResponseType::Accept { return; }
+            let Some(path) = dialog.file().and_then(|file| file.path()) else {
+                if let Some(parent) = parent_for_response.upgrade() {
+                    show_alert(Some(&parent), "No se pudo importar la imagen", "No se pudo obtener la ruta del archivo.");
+                }
+                return;
+            };
+            let imported = match rhovian_browser::start_backgrounds::import_image(&path) {
+                Ok(item) => item,
+                Err(error) => {
+                    if let Some(parent) = parent_for_response.upgrade() {
+                        show_alert(Some(&parent), "No se pudo importar la imagen", &error);
+                    }
+                    return;
+                }
+            };
+            let previous = settings_for_response.borrow().start_background.clone();
+            settings_for_response.borrow_mut().start_background = imported.id.clone();
+            if let Err(error) = settings_for_response.borrow_mut().save() {
+                settings_for_response.borrow_mut().start_background = previous;
+                let _ = rhovian_browser::start_backgrounds::remove(&imported.id);
+                if let Some(parent) = parent_for_response.upgrade() {
+                    show_alert(Some(&parent), "No se pudo guardar el fondo", &error);
+                }
+                return;
+            }
+            items_for_response.borrow_mut().push(imported.clone());
+            items_for_response.borrow_mut().sort_by(|a, b| a.id.cmp(&b.id));
+            let labels: Vec<String> = items_for_response.borrow().iter()
+                .enumerate().map(|(index, _)| format!("Fondo personalizado {}", index + 1)).collect();
+            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+            picker_for_response.set_model(Some(&gtk::StringList::new(&refs)));
+            picker_for_response.set_sensitive(true);
+            remove_for_response.set_sensitive(true);
+            let selected = items_for_response.borrow().iter().position(|item| item.id == imported.id).unwrap_or(0);
+            picker_for_response.set_selected(selected as u32);
+            apply_start_background_to_tabs(&tabs_for_response, &imported.id);
+        });
+        chooser.show();
+    });
+
+    let settings_for_remove = Rc::clone(&settings);
+    let tabs_for_remove = Rc::clone(&tabs);
+    let items_for_remove = Rc::clone(&custom_background_items);
+    let picker_for_remove = custom_background_picker.clone();
+    let remove_parent = window.downgrade();
+    remove_custom_background.connect_clicked(move |_| {
+        let selected = custom_background_picker.selected() as usize;
+        let Some(item) = items_for_remove.borrow().get(selected).cloned() else { return };
+        let Some(parent) = remove_parent.upgrade() else { return };
+        let settings_for_confirm = Rc::clone(&settings_for_remove);
+        let tabs_for_confirm = Rc::clone(&tabs_for_remove);
+        let items_for_confirm = Rc::clone(&items_for_remove);
+        let picker_for_confirm = picker_for_remove.clone();
+        let remove_button_for_confirm = remove_custom_background.clone();
+        choose_alert(
+            Some(&parent),
+            "¿Eliminar este fondo personalizado?",
+            "La imagen se eliminará del almacenamiento de Kalsit. Esta acción no se puede deshacer.",
+            &["Eliminar", "Cancelar"],
+            1,
+            move |response| {
+                if !matches!(response, Ok(0)) { return; }
+                let was_active = settings_for_confirm.borrow().start_background == item.id;
+                if was_active {
+                    settings_for_confirm.borrow_mut().start_background = "castle".to_string();
+                    if let Err(error) = settings_for_confirm.borrow_mut().save() {
+                        settings_for_confirm.borrow_mut().start_background = item.id.clone();
+                        show_alert(None, "No se pudo guardar el fondo", &error);
+                        return;
+                    }
+                    apply_start_background_to_tabs(&tabs_for_confirm, "castle");
+                }
+                forget_custom_background_texture(&item.id);
+                if let Err(error) = rhovian_browser::start_backgrounds::remove(&item.id) {
+                    show_alert(None, "No se pudo eliminar el fondo", &error);
+                    return;
+                }
+                items_for_confirm.borrow_mut().retain(|candidate| candidate.id != item.id);
+                let labels: Vec<String> = items_for_confirm.borrow().iter()
+                    .enumerate().map(|(index, _)| format!("Fondo personalizado {}", index + 1)).collect();
+                let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+                picker_for_confirm.set_model(Some(&gtk::StringList::new(&refs)));
+                picker_for_confirm.set_sensitive(!items_for_confirm.borrow().is_empty());
+                remove_button_for_confirm.set_sensitive(!items_for_confirm.borrow().is_empty());
+                if !items_for_confirm.borrow().is_empty() {
+                    picker_for_confirm.set_selected(0);
+                }
+            },
+        );
     });
 
     window.present();
