@@ -48,28 +48,123 @@ fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
 }
 
 
+fn permission_capability_label(capability: Capability) -> &'static str {
+    match capability {
+        Capability::Camera => "Cámara",
+        Capability::Microphone => "Micrófono",
+        Capability::Geolocation => "Ubicación",
+        Capability::Notifications => "Notificaciones",
+        Capability::Clipboard => "Lectura del portapapeles",
+        Capability::PointerLock => "Bloqueo del puntero",
+        Capability::Fullscreen => "Pantalla completa",
+    }
+}
+
+fn refresh_permission_settings_rows(
+    list: &gtk::Box,
+    manager: &Rc<RefCell<PermissionManager>>,
+    parent: &gtk::glib::WeakRef<gtk::Window>,
+) {
+    while let Some(child) = list.first_child() {
+        list.remove(&child);
+    }
+
+    let entries = manager.borrow().document().entries.clone();
+    if entries.is_empty() {
+        let empty = gtk::Label::new(Some("No hay permisos permanentes guardados. Los sitios deberán volver a solicitar acceso cuando corresponda."));
+        empty.set_xalign(0.0);
+        empty.set_wrap(true);
+        empty.add_css_class("dim-label");
+        list.append(&empty);
+        return;
+    }
+
+    for entry in entries {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        row.set_margin_top(5);
+        row.set_margin_bottom(5);
+
+        let details = gtk::Box::new(gtk::Orientation::Vertical, 3);
+        details.set_hexpand(true);
+        let origin = gtk::Label::new(Some(&entry.origin));
+        origin.set_xalign(0.0);
+        origin.set_selectable(true);
+        origin.set_wrap(true);
+        let decision = match entry.decision {
+            Decision::Allow => "Permitido",
+            Decision::Deny => "Bloqueado",
+            Decision::Ask => "Preguntar",
+        };
+        let description = gtk::Label::new(Some(&format!(
+            "{} · {}",
+            permission_capability_label(entry.capability),
+            decision,
+        )));
+        description.set_xalign(0.0);
+        description.add_css_class("dim-label");
+        details.append(&origin);
+        details.append(&description);
+
+        let revoke = gtk::Button::new();
+        revoke.set_child(Some(&gtk::Image::from_icon_name("edit-delete-symbolic")));
+        revoke.set_tooltip_text(Some("Revocar decisión guardada"));
+        revoke.set_accessible_label("Revocar permiso guardado");
+        revoke.add_css_class("flat");
+
+        let manager_for_revoke = Rc::clone(manager);
+        let list_for_revoke = list.downgrade();
+        let parent_for_revoke = parent.clone();
+        let key = PermissionKey {
+            origin: OriginKey::from_url(&entry.origin)
+                .expect("El almacén valida los orígenes antes de exponerlos"),
+            capability: entry.capability,
+        };
+        revoke.connect_clicked(move |_| {
+            let result = manager_for_revoke
+                .borrow_mut()
+                .set_persistent(key.clone(), Decision::Ask);
+            if let Err(error) = result {
+                if let Some(parent) = parent_for_revoke.upgrade() {
+                    show_alert(Some(&parent), "No se pudo revocar el permiso", &error);
+                }
+                return;
+            }
+            if let Some(list) = list_for_revoke.upgrade() {
+                refresh_permission_settings_rows(&list, &manager_for_revoke, &parent_for_revoke);
+            }
+        });
+
+        row.append(&details);
+        row.append(&revoke);
+        list.append(&row);
+        list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    }
+}
+
 fn open_settings_window(
     parent: &gtk::Window,
     settings: Rc<RefCell<settings::BrowserSettings>>,
     tabs: Tabs,
+    permission_manager: Rc<RefCell<PermissionManager>>,
 ) {
     let window = gtk::Window::new();
     window.set_title(Some("Configuración de Kalsit"));
     window.set_transient_for(Some(parent));
     window.set_modal(true);
-    window.set_default_width(480);
-    window.set_resizable(false);
+    window.set_default_width(540);
+    window.set_default_height(650);
+    window.set_resizable(true);
 
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 14);
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 16);
     content.set_margin_top(20);
     content.set_margin_bottom(20);
     content.set_margin_start(20);
     content.set_margin_end(20);
 
-    let heading = gtk::Label::new(Some("General"));
-    heading.add_css_class("title-2");
-    heading.set_xalign(0.0);
-    content.append(&heading);
+    let general_heading = gtk::Label::new(Some("General"));
+    general_heading.add_css_class("title-2");
+    general_heading.set_xalign(0.0);
+    content.append(&general_heading);
 
     let provider_label = gtk::Label::new(Some("Buscador predeterminado"));
     provider_label.set_xalign(0.0);
@@ -98,13 +193,51 @@ fn open_settings_window(
     background_picker.set_hexpand(true);
     content.append(&background_picker);
 
-    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    actions.set_halign(gtk::Align::End);
-    let close = gtk::Button::with_label("Cerrar");
-    close.add_css_class("suggested-action");
-    actions.append(&close);
-    content.append(&actions);
-    window.set_child(Some(&content));
+    content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    let privacy_heading = gtk::Label::new(Some("Privacidad y seguridad"));
+    privacy_heading.add_css_class("title-2");
+    privacy_heading.set_xalign(0.0);
+    content.append(&privacy_heading);
+
+    let tracking_title = gtk::Label::new(Some("Protección contra el rastreo"));
+    tracking_title.set_xalign(0.0);
+    tracking_title.add_css_class("heading");
+    content.append(&tracking_title);
+    let tracking_status = gtk::Label::new(Some("Activada · sesiones normales y privadas"));
+    tracking_status.set_xalign(0.0);
+    tracking_status.add_css_class("dim-label");
+    content.append(&tracking_status);
+
+    let credentials_title = gtk::Label::new(Some("Almacenamiento de credenciales HTTP"));
+    credentials_title.set_xalign(0.0);
+    credentials_title.add_css_class("heading");
+    content.append(&credentials_title);
+    let credentials_status = gtk::Label::new(Some("Desactivado · Kalsit no solicita a WebKit guardar estas credenciales"));
+    credentials_status.set_xalign(0.0);
+    credentials_status.set_wrap(true);
+    credentials_status.add_css_class("dim-label");
+    content.append(&credentials_status);
+
+    let permissions_title = gtk::Label::new(Some("Permisos guardados por sitio"));
+    permissions_title.set_xalign(0.0);
+    permissions_title.add_css_class("heading");
+    content.append(&permissions_title);
+    let permissions_description = gtk::Label::new(Some("Aquí puedes revisar las decisiones permanentes de cámara, micrófono, ubicación y otros permisos compatibles. Revocar una decisión hará que el sitio vuelva a tener que solicitar acceso."));
+    permissions_description.set_xalign(0.0);
+    permissions_description.set_wrap(true);
+    permissions_description.add_css_class("dim-label");
+    content.append(&permissions_description);
+
+    let permission_rows = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    let parent_weak = window.downgrade();
+    refresh_permission_settings_rows(&permission_rows, &permission_manager, &parent_weak);
+    content.append(&permission_rows);
+
+    let scroll = gtk::ScrolledWindow::new();
+    scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    scroll.set_child(Some(&content));
+    scroll.set_vexpand(true);
+    window.set_child(Some(&scroll));
 
     let settings_for_provider = Rc::clone(&settings);
     let providers_for_picker = providers.clone();
@@ -162,12 +295,6 @@ fn open_settings_window(
         }
     });
 
-    let window_for_close = window.downgrade();
-    close.connect_clicked(move |_| {
-        if let Some(window) = window_for_close.upgrade() {
-            window.close();
-        }
-    });
     window.present();
 }
 
@@ -3325,6 +3452,7 @@ fn main() -> gtk::glib::ExitCode {
 
         let tabs_for_settings = Rc::clone(&tabs);
         let settings_for_dialog = Rc::clone(&settings);
+        let permissions_for_settings = Rc::clone(&permission_manager);
         let menu_for_settings = main_menu.clone();
         menu_settings.connect_clicked(move |button| {
             let Some(parent) = button.root()
@@ -3336,6 +3464,7 @@ fn main() -> gtk::glib::ExitCode {
                 &parent,
                 Rc::clone(&settings_for_dialog),
                 Rc::clone(&tabs_for_settings),
+                Rc::clone(&permissions_for_settings),
             );
         });
 
