@@ -1669,10 +1669,41 @@ pub(crate) fn background_index(background: &str) -> u32 {
     }
 }
 
+thread_local! {
+    static CUSTOM_BACKGROUND_TEXTURES: RefCell<HashMap<String, gtk::gdk::Texture>> =
+        RefCell::new(HashMap::new());
+}
+
+fn custom_background_texture(id: &str) -> Option<gtk::gdk::Texture> {
+    CUSTOM_BACKGROUND_TEXTURES.with(|cache| {
+        if let Some(texture) = cache.borrow().get(id) {
+            return Some(texture.clone());
+        }
+        let item = rhovian_browser::start_backgrounds::list()
+            .ok()?
+            .into_iter()
+            .find(|item| item.id == id)?;
+        let file = gtk::gio::File::for_path(&item.path);
+        let texture = gtk::gdk::Texture::from_file(&file).ok()?;
+        cache.borrow_mut().insert(id.to_string(), texture.clone());
+        Some(texture)
+    })
+}
+
 pub(crate) fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background: &str) {
-    for class in ["kalsit-bg-castle", "kalsit-bg-aurora", "kalsit-bg-dusk", "kalsit-bg-forest", "kalsit-bg-ocean", "kalsit-bg-night"] {
+    for class in ["kalsit-bg-castle", "kalsit-bg-aurora", "kalsit-bg-dusk", "kalsit-bg-forest", "kalsit-bg-ocean", "kalsit-bg-night", "kalsit-bg-custom"] {
         start.remove_css_class(class);
     }
+
+    if let Some(texture) = custom_background_texture(background) {
+        picture.set_paintable(Some(&texture));
+        picture.set_visible(true);
+        start.add_css_class("kalsit-bg-custom");
+        return;
+    }
+
+    let texture = shared_start_background_texture();
+    picture.set_paintable(Some(&texture));
     let class = match background {
         "aurora" => "kalsit-bg-aurora",
         "dusk" => "kalsit-bg-dusk",
