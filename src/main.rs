@@ -1842,7 +1842,7 @@ pub(crate) fn add_search_provider_option(
     menu: &gtk::Box,
     settings: &Rc<RefCell<settings::BrowserSettings>>,
     status: &gtk::Label,
-) {
+) -> gtk::Button {
     let option = gtk::Button::with_label(&provider.name);
     option.set_halign(gtk::Align::Fill);
     option.set_hexpand(true);
@@ -1869,6 +1869,7 @@ pub(crate) fn add_search_provider_option(
         status.set_text(&format!("Buscador cambiado a {}", provider_for_click.name));
     });
     menu.append(&option);
+    option
 }
 
 #[cfg(test)]
@@ -2300,20 +2301,21 @@ fn main() -> gtk::glib::ExitCode {
         search_popover.set_child(Some(&search_options));
         search_menu_button.set_popover(Some(&search_popover));
         let providers = navigation::SearchProvider::built_in_providers();
+        let mut search_provider_options: Vec<(gtk::Button, String)> = Vec::new();
         for provider in providers.iter().cloned() {
-            add_search_provider_option(
-                provider, &search_options, &settings, &status,
+            let option = add_search_provider_option(
+                provider.clone(), &search_options, &settings, &status,
             );
+            search_provider_options.push((option, provider.name.to_lowercase()));
         }
         if !providers.iter().any(|provider| {
             provider.id == settings.borrow().search_provider.id
         }) {
-            add_search_provider_option(
-                settings.borrow().search_provider.clone(),
-                &search_options,
-                &settings,
-                &status,
+            let provider = settings.borrow().search_provider.clone();
+            let option = add_search_provider_option(
+                provider.clone(), &search_options, &settings, &status,
             );
+            search_provider_options.push((option, provider.name.to_lowercase()));
         }
 
         let bookmarks_button = gtk::Button::new();
@@ -2529,6 +2531,7 @@ fn main() -> gtk::glib::ExitCode {
         let rows_tools_separator_for_filter = menu_rows_tools_separator.clone();
         let tools_footer_separator_for_filter = menu_tools_footer_separator.clone();
         let search_provider_for_filter = search_menu_button.clone();
+        let provider_options_for_filter = search_provider_options.clone();
         menu_search.connect_changed(move |entry| {
             let query = entry.text().trim().to_lowercase();
             for (button, label) in &searchable_for_filter {
@@ -2568,6 +2571,9 @@ fn main() -> gtk::glib::ExitCode {
             menu_zoom_row_for_filter.set_visible(show_zoom);
             menu_tools_for_filter.set_visible(show_tools);
             search_provider_for_filter.set_visible(show_provider);
+            for (button, name) in &provider_options_for_filter {
+                button.set_visible(query.is_empty() || name.contains(&query));
+            }
             menu_about_for_filter.set_visible(show_about);
             menu_quit_for_filter.set_visible(show_quit);
             menu_footer_for_filter.set_visible(show_about || show_quit);
