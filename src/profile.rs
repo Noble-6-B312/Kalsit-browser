@@ -141,6 +141,15 @@ pub fn start_shortcuts_path() -> Result<std::path::PathBuf, String> {
     Ok(directory.join("start-shortcuts.json"))
 }
 
+/// Prepare the private directory containing user-imported start-page images.
+pub fn start_backgrounds_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir()
+        .join("rhovian-browser")
+        .join("start-backgrounds");
+    prepare_directory(&directory)?;
+    Ok(directory)
+}
+
 /// Prepare the private directory holding verified, decompressed translation model files.
 pub fn translation_models_path() -> Result<std::path::PathBuf, String> {
     let directory = glib::user_data_dir()
