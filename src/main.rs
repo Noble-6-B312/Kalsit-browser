@@ -108,7 +108,6 @@ fn refresh_permission_settings_rows(
         let revoke = gtk::Button::new();
         revoke.set_child(Some(&gtk::Image::from_icon_name("edit-delete-symbolic")));
         revoke.set_tooltip_text(Some("Revocar decisión guardada"));
-        revoke.set_accessible_label("Revocar permiso guardado");
         revoke.add_css_class("flat");
 
         let manager_for_revoke = Rc::clone(manager);
@@ -250,6 +249,9 @@ fn open_settings_window(
         if previous.id == provider.id {
             return;
         }
+        let previous_index = providers_for_picker.iter()
+            .position(|candidate| candidate.id == previous.id)
+            .unwrap_or(selected_provider);
         settings_for_provider.borrow_mut().search_provider = provider.clone();
         let save_result = { settings_for_provider.borrow_mut().save() };
         if let Err(error) = save_result {
@@ -257,7 +259,7 @@ fn open_settings_window(
             if let Some(parent) = parent_for_provider.upgrade() {
                 show_alert(Some(&parent), "No se pudo guardar la configuración", &error.to_string());
             }
-            picker.set_selected(selected_provider as u32);
+            picker.set_selected(previous_index as u32);
             return;
         }
         refresh_search_provider_buttons(&provider);
