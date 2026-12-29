@@ -55,6 +55,15 @@ impl Default for BrowserSettings {
     }
 }
 
+fn valid_start_background(value: &str) -> bool {
+    if matches!(value, "castle" | "aurora" | "dusk" | "forest" | "ocean" | "night") {
+        return true;
+    }
+    rhovian_browser::start_backgrounds::list()
+        .map(|items| items.iter().any(|item| item.id == value))
+        .unwrap_or(false)
+}
+
 impl BrowserSettings {
     /// Load settings from the user's XDG configuration directory.
     /// A missing file uses defaults; invalid files are reported to the caller.
@@ -120,8 +129,8 @@ impl BrowserSettings {
             .string(SETTINGS_GROUP, "start-background")
             .map(|value| value.to_string())
             .unwrap_or_else(|_| "castle".to_string());
-        if !matches!(start_background.as_str(), "castle" | "aurora" | "dusk" | "forest" | "ocean" | "night") {
-            return Err("El fondo de inicio guardado no es válido.".to_string());
+        if !valid_start_background(start_background.as_str()) {
+            return Err("El fondo de inicio guardado no existe o no es válido.".to_string());
         }
         // Older settings files predate the color-scheme preference.
         let color_scheme_value = key_file.string(SETTINGS_GROUP, "color-scheme");
@@ -151,8 +160,8 @@ impl BrowserSettings {
         self.search_provider
             .build_search_url("validation")
             .map_err(|error| error.to_string())?;
-        if !matches!(self.start_background.as_str(), "castle" | "aurora" | "dusk" | "forest" | "ocean" | "night") {
-            return Err("El fondo de inicio no es válido.".to_string());
+        if !valid_start_background(self.start_background.as_str()) {
+            return Err("El fondo de inicio no existe o no es válido.".to_string());
         }
 
         match fs::symlink_metadata(path) {
