@@ -2374,6 +2374,8 @@ fn main() -> gtk::glib::ExitCode {
         let settings_result = settings::BrowserSettings::load();
         let settings_error = settings_result.as_ref().err().cloned();
         let settings = Rc::new(RefCell::new(settings_result.unwrap_or_default()));
+        let light_style_for_settings = gtk::CssProvider::new();
+        light_style_for_settings.load_from_data(include_str!("../assets/kalsit-light.css"));
         adw::StyleManager::default().set_color_scheme(match settings.borrow().color_scheme {
             settings::ColorScheme::System => adw::ColorScheme::Default,
             settings::ColorScheme::Light => adw::ColorScheme::ForceLight,
@@ -3743,8 +3745,6 @@ fn main() -> gtk::glib::ExitCode {
             popover_for_about.popdown();
         });
 
-        let light_style_for_settings = gtk::CssProvider::new();
-        light_style_for_settings.load_from_data(include_str!("../assets/kalsit-light.css"));
         let style = gtk::CssProvider::new();
         style.load_from_data(
             "tabbar.inline { padding: 0 8px; border-bottom: none; min-height: 42px; }\
