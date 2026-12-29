@@ -1,0 +1,106 @@
+/* Paleta clara de Kalsit. Se registra solo cuando el modo efectivo es claro. */
+.kalsit-titlebar,
+.kalsit-tab-strip-scroll,
+.kalsit-tab-strip,
+.kalsit-toolbar,
+.kalsit-bookmark-scroller,
+.kalsit-bookmark-bar,
+.kalsit-main-menu,
+.kalsit-main-menu contents,
+.kalsit-menu-content,
+.kalsit-menu-footer,
+.kalsit-find-popover,
+.kalsit-find-popover contents,
+.kalsit-panel-popover,
+.kalsit-panel-popover contents,
+.kalsit-data-panel {
+  background-color: #f5f6fa;
+  color: #202638;
+}
+.kalsit-titlebar,
+.kalsit-tab-strip-scroll,
+.kalsit-tab-strip { background-color: #edf0f7; }
+.kalsit-brand-label { color: #30364b; }
+.kalsit-tab-item { color: #414960; }
+.kalsit-tab-item.selected {
+  background-color: #ffffff;
+  color: #202638;
+}
+.kalsit-toolbar,
+.kalsit-bookmark-scroller,
+.kalsit-bookmark-bar { background-color: #ffffff; }
+.kalsit-bookmark-bar { border-bottom-color: #dce1ec; }
+.kalsit-address,
+.kalsit-menu-search,
+.kalsit-panel-search {
+  background-color: #ffffff;
+  color: #202638;
+  border-color: #cbd2e1;
+}
+.kalsit-address:focus,
+.kalsit-menu-search:focus,
+.kalsit-panel-search:focus {
+  background-color: #ffffff;
+  border-color: #7663c8;
+}
+.kalsit-menu-content,
+.kalsit-main-menu,
+.kalsit-main-menu contents { background-color: #f5f6fa; color: #202638; }
+.kalsit-menu-tile,
+.kalsit-menu-zoom-button {
+  background-color: #e9ecf5;
+  color: #252c40;
+  border-color: #d2d8e7;
+}
+.kalsit-menu-tile:hover,
+.kalsit-menu-zoom-button:hover { background-color: #dfe4f2; }
+.kalsit-menu-tile image,
+.kalsit-menu-item image { color: #6654b5; }
+.kalsit-menu-tile-label,
+.kalsit-menu-item,
+.kalsit-menu-item label,
+.kalsit-menu-row-caption { color: #293149; }
+.kalsit-menu-item:hover { background-color: #e8e5f7; }
+.kalsit-menu-section-title { color: #665d83; }
+.kalsit-menu-rows separator,
+.kalsit-menu-content > separator { background-color: #d9deea; }
+.kalsit-menu-footer button { color: #30364b; }
+.kalsit-menu-search { background-color: #ffffff; color: #202638; }
+.kalsit-menu-group { background-color: #e9ecf5; }
+.kalsit-panel-primary { color: #202638; }
+.kalsit-panel-secondary,
+.kalsit-panel-clear { color: #657087; }
+.kalsit-panel-row:hover { background-color: #ece9f8; }
+.kalsit-panel-action:hover { background-color: #e4e0f5; }
+.kalsit-download-status { color: #30364b; background-color: #e9ecf5; }
+.kalsit-download-toast { background-color: #ffffff; border-color: #cfc8ed; }
+.kalsit-search-pill {
+  background-color: rgba(255,255,255,0.94);
+  border-color: #c8cce0;
+}
+.kalsit-search-pill entry,
+.kalsit-search-provider-name { color: #202638; }
+.kalsit-search-pill entry image { color: #59647d; }
+.kalsit-search-pill menubutton > button:hover { background-color: #e9ecf5; }
+button.kalsit-shortcut {
+  background-color: rgba(255,255,255,0.88);
+  color: #252c40;
+  border-color: #cbd2e4;
+}
+button.kalsit-shortcut:hover {
+  background-color: #f0edfb;
+  border-color: #9b8bd8;
+}
+.kalsit-shortcut-label { color: #252c40; }
+.kalsit-background-label { color: #59647d; }
+.kalsit-background-picker {
+  background-color: #ffffff;
+  color: #252c40;
+  border-color: #cbd2e4;
+}
+.kalsit-start-brand { color: #ffffff; }
+.kalsit-start-subtitle { color: #f6f5ff; }
+.kalsit-start-logo-backing {
+  background-color: rgba(28,32,48,0.82);
+  border-color: rgba(255,255,255,0.62);
+}
