@@ -74,11 +74,15 @@ fn open_settings_window(
     let provider_label = gtk::Label::new(Some("Buscador predeterminado"));
     provider_label.set_xalign(0.0);
     content.append(&provider_label);
-    let providers = navigation::SearchProvider::built_in_providers();
+    let mut providers = navigation::SearchProvider::built_in_providers();
+    let current_provider = settings.borrow().search_provider.clone();
+    if !providers.iter().any(|provider| provider.id == current_provider.id) {
+        providers.push(current_provider.clone());
+    }
     let provider_names: Vec<&str> = providers.iter().map(|provider| provider.name.as_str()).collect();
     let provider_picker = gtk::DropDown::from_strings(&provider_names);
     let selected_provider = providers.iter()
-        .position(|provider| provider.id == settings.borrow().search_provider.id)
+        .position(|provider| provider.id == current_provider.id)
         .unwrap_or(0);
     provider_picker.set_selected(selected_provider as u32);
     provider_picker.set_hexpand(true);
@@ -114,7 +118,8 @@ fn open_settings_window(
             return;
         }
         settings_for_provider.borrow_mut().search_provider = provider.clone();
-        if let Err(error) = settings_for_provider.borrow_mut().save() {
+        let save_result = { settings_for_provider.borrow_mut().save() };
+        if let Err(error) = save_result {
             settings_for_provider.borrow_mut().search_provider = previous;
             if let Some(parent) = parent_for_provider.upgrade() {
                 show_alert(Some(&parent), "No se pudo guardar la configuración", &error.to_string());
@@ -135,7 +140,8 @@ fn open_settings_window(
             return;
         }
         settings_for_background.borrow_mut().start_background = background.to_string();
-        if let Err(error) = settings_for_background.borrow_mut().save() {
+        let save_result = { settings_for_background.borrow_mut().save() };
+        if let Err(error) = save_result {
             settings_for_background.borrow_mut().start_background = previous.clone();
             if let Some(parent) = parent_for_background.upgrade() {
                 show_alert(Some(&parent), "No se pudo guardar la configuración", &error.to_string());
