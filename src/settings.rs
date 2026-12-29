@@ -10,12 +10,39 @@ use crate::profile;
 
 const MAX_SETTINGS_BYTES: u64 = 16 * 1024;
 const SETTINGS_GROUP: &str = "search";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorScheme {
+    System,
+    Light,
+    Dark,
+}
+
+impl ColorScheme {
+    fn from_setting(value: &str) -> Option<Self> {
+        match value {
+            "system" => Some(Self::System),
+            "light" => Some(Self::Light),
+            "dark" => Some(Self::Dark),
+            _ => None,
+        }
+    }
+
+    pub fn as_setting(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+}
 static SETTINGS_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BrowserSettings {
     pub search_provider: SearchProvider,
     pub start_background: String,
+    pub color_scheme: ColorScheme,
 }
 
 impl Default for BrowserSettings {
@@ -23,6 +50,7 @@ impl Default for BrowserSettings {
         Self {
             search_provider: SearchProvider::duckduckgo(),
             start_background: "castle".to_string(),
+            color_scheme: ColorScheme::System,
         }
     }
 }
@@ -95,6 +123,13 @@ impl BrowserSettings {
         if !matches!(start_background.as_str(), "castle" | "aurora" | "dusk" | "forest" | "ocean" | "night") {
             return Err("El fondo de inicio guardado no es válido.".to_string());
         }
+        // Older settings files predate the color-scheme preference.
+        let color_scheme_value = key_file.string(SETTINGS_GROUP, "color-scheme");
+        let color_scheme = match color_scheme_value {
+            Ok(value) => ColorScheme::from_setting(value.as_str())
+                .ok_or_else(|| "El modo de color guardado no es válido.".to_string())?,
+            Err(_) => ColorScheme::System,
+        };
 
         provider
             .build_search_url("validation")
@@ -103,6 +138,7 @@ impl BrowserSettings {
         Ok(Self {
             search_provider: provider,
             start_background,
+            color_scheme,
         })
     }
 
@@ -143,6 +179,7 @@ impl BrowserSettings {
             &self.search_provider.template,
         );
         key_file.set_string(SETTINGS_GROUP, "start-background", &self.start_background);
+        key_file.set_string(SETTINGS_GROUP, "color-scheme", self.color_scheme.as_setting());
         write_settings_atomically(path, key_file.to_data().as_bytes())
     }
 }
@@ -226,6 +263,7 @@ mod tests {
                 "https://search.example/find?q=%s",
             ),
             start_background: "forest".to_string(),
+            color_scheme: super::ColorScheme::Dark,
         };
 
         settings.save_to_path(&path).unwrap();
@@ -245,6 +283,7 @@ mod tests {
 
         let loaded = BrowserSettings::load_from_path(&path).unwrap();
         assert_eq!(loaded.start_background, "castle");
+        assert_eq!(loaded.color_scheme, super::ColorScheme::System);
         let _ = std::fs::remove_file(&path);
     }
 
@@ -280,6 +319,7 @@ mod tests {
                 "https://www.google.com/search?q=%s",
             ),
             start_background: "aurora".to_string(),
+            color_scheme: super::ColorScheme::System,
         };
         assert!(replacement.save_to_path(&path).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), original);
