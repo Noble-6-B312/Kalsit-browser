@@ -391,6 +391,7 @@ mod tests {
                 "http://search.example/?q=%s",
             ),
             start_background: "aurora".to_string(),
+            color_scheme: super::ColorScheme::System,
         };
 
         assert!(invalid.save_to_path(&path).is_err());
