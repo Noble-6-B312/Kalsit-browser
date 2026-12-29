@@ -29,6 +29,30 @@ use webkit6::LoadEvent;
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_TITLE: &str = "Nueva pestaña";
 
+fn apply_color_scheme(
+    display: &gtk::gdk::Display,
+    scheme: settings::ColorScheme,
+    light_style: &gtk::CssProvider,
+) {
+    let manager = adw::StyleManager::default();
+    let color_scheme = match scheme {
+        settings::ColorScheme::System => adw::ColorScheme::Default,
+        settings::ColorScheme::Light => adw::ColorScheme::ForceLight,
+        settings::ColorScheme::Dark => adw::ColorScheme::ForceDark,
+    };
+    manager.set_color_scheme(color_scheme);
+    gtk::style_context_remove_provider_for_display(display, light_style);
+    if scheme == settings::ColorScheme::Light
+        || (scheme == settings::ColorScheme::System && !manager.is_dark())
+    {
+        gtk::style_context_add_provider_for_display(
+            display,
+            light_style,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 2,
+        );
+    }
+}
+
 fn icon_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     let button = gtk::Button::new();
     button.set_child(Some(&gtk::Image::from_icon_name(icon_name)));
@@ -146,6 +170,8 @@ fn open_settings_window(
     tabs: Tabs,
     permission_manager: Rc<RefCell<PermissionManager>>,
     clear_data_action: gtk::Button,
+    display: gtk::gdk::Display,
+    light_style: gtk::CssProvider,
 ) {
     let window = gtk::Window::new();
     window.set_title(Some("Configuración de Kalsit"));
@@ -182,6 +208,19 @@ fn open_settings_window(
     provider_picker.set_selected(selected_provider as u32);
     provider_picker.set_hexpand(true);
     content.append(&provider_picker);
+
+    let theme_label = gtk::Label::new(Some("Apariencia"));
+    theme_label.set_xalign(0.0);
+    content.append(&theme_label);
+    let theme_picker = gtk::DropDown::from_strings(&["Automático (sistema)", "Claro", "Oscuro"]);
+    let current_theme_index = match settings.borrow().color_scheme {
+        settings::ColorScheme::System => 0,
+        settings::ColorScheme::Light => 1,
+        settings::ColorScheme::Dark => 2,
+    };
+    theme_picker.set_selected(current_theme_index);
+    theme_picker.set_hexpand(true);
+    content.append(&theme_picker);
 
     let background_label = gtk::Label::new(Some("Fondo de la página de inicio"));
     background_label.set_xalign(0.0);
@@ -276,6 +315,38 @@ fn open_settings_window(
             return;
         }
         refresh_search_provider_buttons(&provider);
+    });
+
+    let settings_for_theme = Rc::clone(&settings);
+    let display_for_theme = display.clone();
+    let light_style_for_theme = light_style.clone();
+    let parent_for_theme = window.downgrade();
+    theme_picker.connect_selected_notify(move |picker| {
+        let scheme = match picker.selected() {
+            0 => settings::ColorScheme::System,
+            1 => settings::ColorScheme::Light,
+            2 => settings::ColorScheme::Dark,
+            _ => return,
+        };
+        let previous = settings_for_theme.borrow().color_scheme;
+        if previous == scheme {
+            return;
+        }
+        settings_for_theme.borrow_mut().color_scheme = scheme;
+        let save_result = { settings_for_theme.borrow_mut().save() };
+        if let Err(error) = save_result {
+            settings_for_theme.borrow_mut().color_scheme = previous;
+            if let Some(parent) = parent_for_theme.upgrade() {
+                show_alert(Some(&parent), "No se pudo guardar la apariencia", &error);
+            }
+            picker.set_selected(match previous {
+                settings::ColorScheme::System => 0,
+                settings::ColorScheme::Light => 1,
+                settings::ColorScheme::Dark => 2,
+            });
+            return;
+        }
+        apply_color_scheme(&display_for_theme, scheme, &light_style_for_theme);
     });
 
     let settings_for_background = Rc::clone(&settings);
@@ -2195,8 +2266,7 @@ fn main() -> gtk::glib::ExitCode {
         } else {
             // Use libadwaita's supported API instead of the deprecated
             // GtkSettings:gtk-application-prefer-dark-theme setting.
-            adw::StyleManager::default()
-                .set_color_scheme(adw::ColorScheme::PreferDark);
+            // The persisted preference is applied after loading BrowserSettings.
         }
         if let Some(display) = gtk::gdk::Display::default() {
             let icon_theme = gtk::IconTheme::for_display(&display);
@@ -2304,6 +2374,11 @@ fn main() -> gtk::glib::ExitCode {
         let settings_result = settings::BrowserSettings::load();
         let settings_error = settings_result.as_ref().err().cloned();
         let settings = Rc::new(RefCell::new(settings_result.unwrap_or_default()));
+        adw::StyleManager::default().set_color_scheme(match settings.borrow().color_scheme {
+            settings::ColorScheme::System => adw::ColorScheme::Default,
+            settings::ColorScheme::Light => adw::ColorScheme::ForceLight,
+            settings::ColorScheme::Dark => adw::ColorScheme::ForceDark,
+        });
         let tabs: Tabs = Rc::new(RefCell::new(HashMap::new()));
         let active_id = Rc::new(Cell::new(0_u32));
         let next_id = Rc::new(Cell::new(1_u32));
@@ -3482,6 +3557,8 @@ fn main() -> gtk::glib::ExitCode {
                 Rc::clone(&tabs_for_settings),
                 Rc::clone(&permissions_for_settings),
                 clear_data_for_settings.clone(),
+                gtk::prelude::WidgetExt::display(&parent),
+                light_style_for_settings.clone(),
             );
         });
 
@@ -3666,6 +3743,8 @@ fn main() -> gtk::glib::ExitCode {
             popover_for_about.popdown();
         });
 
+        let light_style_for_settings = gtk::CssProvider::new();
+        light_style_for_settings.load_from_data(include_str!("../assets/kalsit-light.css"));
         let style = gtk::CssProvider::new();
         style.load_from_data(
             "tabbar.inline { padding: 0 8px; border-bottom: none; min-height: 42px; }\
@@ -3789,6 +3868,25 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
             &start_page_style,
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
         );
+        let display_for_theme = gtk::prelude::WidgetExt::display(&window);
+        let scheme_for_theme = Rc::clone(&settings);
+        apply_color_scheme(&display_for_theme, scheme_for_theme.borrow().color_scheme, &light_style_for_settings);
+        let manager_for_theme = adw::StyleManager::default();
+        let display_for_system_theme = display_for_theme.clone();
+        let light_style_for_system_theme = light_style_for_settings.clone();
+        let settings_for_system_theme = Rc::clone(&settings);
+        manager_for_theme.connect_dark_notify(move |manager| {
+            if settings_for_system_theme.borrow().color_scheme == settings::ColorScheme::System {
+                gtk::style_context_remove_provider_for_display(&display_for_system_theme, &light_style_for_system_theme);
+                if !manager.is_dark() {
+                    gtk::style_context_add_provider_for_display(
+                        &display_for_system_theme,
+                        &light_style_for_system_theme,
+                        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 2,
+                    );
+                }
+            }
+        });
 
         // Browser-standard shortcuts: keep them on the window so they work
         // whether focus is in the page or in the toolbar.
