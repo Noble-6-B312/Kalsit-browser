@@ -233,14 +233,40 @@ Primero se comprobará qué ofrece actualmente Kalsit y qué puede resolver WebK
 - [ ] Separar autocompletado de formularios de la gestión de contraseñas.
 - [ ] Asegurar que el usuario pueda revisar, editar y desactivar los datos.
 
-## Extensiones
+## Extensiones — investigación y decisión provisional (29-12-2026)
 
-- [?] Investigar los límites reales de WebKitGTK y el estado de soporte de WebExtensions.
-- [ ] Revisar la implementación de Orion y Epiphany sin asumir compatibilidad directa.
-- [ ] Estudiar permisos, aislamiento, instalación, actualización y desinstalación.
-- [ ] Decidir si es viable una API compatible o si conviene un sistema más limitado.
+### Qué ofrece cada proyecto
 
-**Dirección inicial:** no anunciar soporte general de extensiones hasta demostrar que existe una base segura y mantenible.
+- **WebKitGTK:** su API `WebKitWebExtension` permite cargar una biblioteca en el proceso web, acceder al DOM y cooperar con la aplicación mediante los canales IPC de WebKit. Es una base de integración de bajo nivel, **no** una implementación automática del estándar WebExtensions de Chrome/Firefox. Deben revisarse además las APIs de contenido, permisos y ciclo de vida disponibles en la versión de WebKitGTK objetivo.
+- **GNOME Web / Epiphany:** ha explorado soporte parcial de WebExtensions. La experiencia histórica del proyecto advierte que las extensiones antiguas acopladas a internals eran frágiles; su dirección preferida ha sido el estándar WebExtensions. La documentación técnica pública de la implementación parcial describe APIs como `runtime`, `storage`, `tabs`, `windows`, `downloads`, `menus` y `notifications`, pero también ausencias importantes (por ejemplo, `webRequest` en aquella implementación) y advierte que no todas las extensiones funcionarán. No tomar esa cobertura histórica como garantía de la versión actual.
+- **Orion para Linux:** el repositorio abierto en octubre de 2026 documenta un motor WebExtensions propio que acepta formatos de manifiesto de Chrome y Firefox. Incluye instalación desde disco de extensiones empaquetadas y descomprimidas, gestor, permisos, botones y APIs parciales. La arquitectura separa UI GTK de un core C++20, una base SQLite y un puente WebKit propio; además usa un WebKit construido desde un submódulo. Es la referencia más completa para estudiar una experiencia de extensiones sobre WebKit, pero no es una biblioteca pequeña lista para enlazar.
+- **Chrome / Firefox:** sirven como referencia de UX y del modelo de permisos: permisos declarados, permisos opcionales solicitados al usarse, revisión de permisos, habilitar/deshabilitar, actualizar y desinstalar. La compatibilidad real depende de las APIs que implemente el navegador; compartir el formato de manifiesto no garantiza compatibilidad.
+
+### Decisión provisional para Kalsit
+
+**No integrar el motor completo de Orion ni prometer compatibilidad general con Chrome/Firefox.** Su diseño es valioso como referencia, pero su core C++20, puente RPC, modelo de perfiles, almacenamiento, WebKit modificado y runtime de extensiones forman un conjunto con alto coste de adaptación y mantenimiento para la base Rust + WebKitGTK de Kalsit.
+
+La vía recomendada es incremental:
+
+1. Diseñar primero un **gestor de extensiones propio de Kalsit**: catálogo local de extensiones instaladas, manifiestos validados, estado, permisos concedidos, habilitar/deshabilitar, actualizar y desinstalar. Mantener el control de archivos y rutas desde Rust.
+2. Usar `WebKitWebExtension` y los mecanismos oficiales de WebKitGTK para el código que deba ejecutarse en el proceso web; no confundir esa API nativa con WebExtensions.
+3. Definir una capa de compatibilidad WebExtensions pequeña y explícita, comenzando por APIs de menor riesgo y demanda demostrable (por ejemplo, `runtime`, `storage`, `tabs`, `action` y `contextMenus`). No declarar una API como soportada hasta tener pruebas de comportamiento y seguridad.
+4. Mantener aislados los permisos sensibles: acceso a todos los sitios, lectura/modificación de páginas, cookies, historial, descargas, solicitudes de red, portapapeles y datos privados. Solicitar permisos opcionales en el momento de uso y mostrar origen, alcance y motivo.
+5. Instalar primero desde paquetes locales verificables; un catálogo remoto requiere firma, hashes, revisión de procedencia, actualización segura y mecanismo de revocación. No descargar/ejecutar extensiones arbitrarias silenciosamente.
+6. Evaluar la necesidad de APIs de interceptación de red antes de decidir compatibilidad con bloqueadores como uBlock Origin. No prometer que una extensión de Chrome o Firefox funcionará solo porque su manifiesto se pueda leer.
+
+### Tareas pendientes
+
+- [ ] Auditar la versión exacta de WebKitGTK usada por Kalsit y las APIs disponibles en sus bindings Rust.
+- [ ] Inspeccionar en Orion los límites reales de su motor, tracker de compatibilidad, tests, licencias de terceros y dependencias del WebKit modificado.
+- [ ] Contrastar la implementación de Epiphany con la versión actual del proyecto, no solo con documentación histórica.
+- [ ] Elaborar matriz API por API: disponible en WebKitGTK, implementada en Orion/Epiphany, necesaria para extensiones prioritarias y coste/seguridad de adaptación.
+- [ ] Elegir un primer conjunto pequeño de extensiones objetivo y probarlas de verdad antes de ampliar compatibilidad.
+- [ ] Diseñar permisos, aislamiento entre perfiles/ventanas privadas, almacenamiento, firma/actualizaciones, desinstalación y recuperación ante fallos.
+- [ ] Decidir si el runtime requiere un componente separado en C/C++ o puede mantenerse con Rust + biblioteca nativa mínima; justificar cualquier puente.
+- [ ] Definir política de distribución y revisión de extensiones antes de habilitar instalación desde Internet.
+
+**Estado:** investigación documental inicial; no se ha implementado un gestor ni runtime en Kalsit.
 
 ## Grupos de pestañas
 
@@ -362,32 +388,70 @@ Diseño acordado:
 
 ## Menú principal
 
-**Decisión vigente:** conservar los tres accesos grandes superiores del rediseño moderno de Chrome. No eliminarlos: forman parte de la referencia visual que se decidió imitar.
+### Referencia visual aprobada: menú de Chrome compartido el 29-12-2026
 
-Accesos superiores:
+La captura real compartida por el usuario es la referencia estructural principal. Kalsit debe conservar **la amplitud, jerarquía y densidad funcional** de ese menú: no reducirlo a cuatro accesos ni convertirlo en una lista mínima. La adaptación debe sentirse como Kalsit, no como una copia literal de Chrome.
 
-1. Nueva pestaña.
-2. Nueva ventana.
-3. Nueva ventana privada/incógnito.
+Estructura objetivo:
 
-Resto del menú, en una vista compacta:
+1. **Aviso contextual superior (condicional):** una franja de seguridad/notificación cuando exista un aviso real que requiera atención. Ejemplo de referencia: contraseñas comprometidas. No mostrar contadores, alertas ni análisis de credenciales hasta que Kalsit tenga un servicio real que los respalde.
+2. **Tres accesos grandes:** Nueva pestaña, Nueva ventana y Nueva ventana privada/incógnito.
+3. **Sección «Tu Kalsit»:**
+   - Perfil activo y selector/gestión de perfiles cuando el aislamiento de perfiles esté implementado.
+   - Contraseñas y autocompletar, cuando exista una integración segura real.
+   - Historial.
+   - Descargas.
+   - Marcadores y listas.
+   - Grupos de pestañas, cuando exista backend.
+   - Extensiones y permisos, cuando exista un gestor funcional.
+   - Eliminar datos de navegación.
+4. **Sección «Herramientas y acciones»:**
+   - Control de zoom (−, porcentaje, +) y pantalla completa.
+   - Imprimir.
+   - Traducir, solo cuando el motor y el flujo estén integrados.
+   - Buscar en esta pestaña.
+   - Buscar y editar, si las funciones correspondientes existen.
+   - Enviar, guardar y compartir, solo para acciones implementadas.
+   - Más herramientas, para agrupar utilidades reales que no deban ocupar el primer nivel.
+5. **Pie del menú:** Salir, Configuración y Ayuda. «Acerca de Kalsit» estará accesible desde Ayuda o Configuración, sin perder su contenido propio.
+6. **Estado de administración:** no mostrar «Gestionado por tu organización» salvo que Kalsit implemente políticas de administración y el navegador esté realmente bajo una política activa.
 
-- Historial.
-- Descargas.
-- Marcadores y listas.
-- Mostrar/ocultar barra de marcadores.
-- Acciones de página y herramientas que tengan backend real.
-- Acerca de Kalsit.
-- Salir.
+### Identidad visual de Kalsit
 
-Herramientas previstas según backend disponible:
+- Mantener la jerarquía de bloques, separadores, filas, accesos superiores y controles compactos de la referencia.
+- Usar el lenguaje visual existente de Kalsit: superficies oscuras sobrias, acentos azul/violeta, foco visible y espaciado coherente.
+- Incorporar el símbolo/dragón de Kalsit de forma discreta en un punto de identidad (por ejemplo, cabecera o Acerca de), sin sustituir iconos funcionales por decoración.
+- Adaptar nombres, iconografía, textos y detalles de interacción; no copiar logotipos, ilustraciones, marca ni textos propios de Chrome.
+- Mantener el menú completo y navegable en ventanas pequeñas; permitir desplazamiento interno si hace falta, sin recortar opciones.
+- El buscador debe filtrar **todas** las acciones y destinos visibles, incluidos zoom, pantalla completa, configuración, ayuda, Acerca de, perfiles y proveedores de búsqueda. Los contenedores/separadores vacíos deben desaparecer durante el filtrado.
+- Los submenús se reservan para grupos que realmente necesitan una segunda capa (por ejemplo, perfiles, extensiones, compartir/guardar y más herramientas); no crear submenús solo por imitación.
 
-- Zoom −, porcentaje y +.
-- Pantalla completa.
-- Buscar en la página.
-- Imprimir.
-- Guardar página.
-- Copiar enlace.
+### Reglas funcionales
+
+- No mostrar acciones ficticias. Las funciones previstas pueden figurar en este plan, pero solo aparecen activas en el menú cuando tienen un recorrido real y probado.
+- Las opciones futuras no deben presentarse como si ya estuvieran disponibles.
+- No duplicar acciones que ya estén claramente disponibles en la barra superior.
+- Quitar Recargar y Detener del menú; conservarlos en la barra superior.
+- Conservar los tres accesos grandes superiores.
+- La búsqueda del menú es una función esencial, no un adorno.
+
+### Estado conocido de la implementación
+
+La revisión estática del 29-12-2026 encontró el buscador parcial: no filtraba zoom, pantalla completa, Acerca de ni Salir; tampoco indexaba individualmente los proveedores del selector de búsqueda y podía dejar separadores vacíos. También encontró Recargar/Detener duplicados en el menú. Acerca de era un diálogo genérico y aún no existía una ventana de Configuración completa. Estos hallazgos deben volver a comprobarse en la rama antes de modificar código.
+
+- [ ] Ajustar el menú implementado a esta estructura y a la referencia visual.
+- [ ] Completar el índice de búsqueda para cada acción y destino.
+- [ ] Corregir el desplazamiento/recorte y ocultar categorías vacías.
+- [ ] Implementar una ventana de Configuración completa y funcional.
+- [ ] Completar «Acerca de Kalsit» con versión, descripción, créditos, licencia, enlaces y un guiño visual discreto a Arknights, sin placeholders.
+- [ ] Añadir funciones avanzadas solo después de validar sus backends.
+
+## Submenús y organización
+
+- [~] La referencia visual confirma que algunos submenús son útiles para secciones específicas; estudiar su patrón sin replicar toda la organización de Chrome.
+- [ ] Antes de refactorizar, comparar los submenús de Chrome, Firefox, Brave y GNOME Web.
+- [ ] Decidir qué secciones de Kalsit necesitan segundo nivel según volumen y acciones disponibles.
+- [ ] Mantener accesibles las acciones frecuentes en el primer nivel y evitar profundidad innecesaria.
 - Eliminar datos de navegación, con selección clara y confirmación.
 - Búsqueda de acciones del menú.
 
@@ -450,7 +514,7 @@ Esta etapa se realiza antes de cerrar el diseño definitivo de todas las opcione
 - [~] Evaluar traducción local mediante la prueba aislada `experiments/translation-ct2rs/`; CTranslate2/OPUS-MT es candidato experimental, no decisión de integración. Mantener el catálogo/distribución de modelos propios de Kalsit y no reproducir Remote Settings.
 - [ ] Evaluar bloqueo de contenido: WebKitGTK y adblock-rust.
 - [ ] Evaluar contraseñas/autocompletado: KeePassXC, Secret Service/libsecret y capacidades del motor.
-- [ ] Evaluar perfiles, permisos, grupos de pestañas y extensiones.
+- [~] Investigación inicial de extensiones: WebKitGTK aporta la API de proceso web, Epiphany tiene cobertura parcial histórica y Orion documenta un motor WebExtensions propio; falta matriz API/licencias/dependencias y prueba de concepto.
 - [ ] Elaborar una matriz por función con lenguaje, licencia, dependencias, integración, consumo, mantenimiento, riesgos y recomendación.
 - [ ] Separar las funciones en: reutilizar directamente, adaptar, integrar como servicio opcional, implementar en Rust, solo tomar el patrón o descartar.
 - [ ] Actualizar el diseño del menú y ajustes con las funciones que hayan superado la evaluación.
@@ -2392,3 +2456,14 @@ Commits: `9c18db2e15795950b3730cae04ef08d6c77ab4d3`, `05e9abf824d94304db6a124fe2
 
 - Ajuste posterior de trazabilidad: los comandos `hf download` ahora incluyen `generation_config.json`, y `record_model_manifest.py` exige ese archivo en el snapshot y registra su SHA-256. El README aclara que el manifiesto cubre ese parámetro upstream.
 - Commits adicionales: `0e3915d34774640bae38d8facd47bd2b61ccc783`, `ce1f1123e8c12a9a087999e3e38c92e0bbd72745`, `dff08c0ff32ff9cfc61232491f9a78d019197bde`.
+
+
+## 29-12-2026 — Referencia de menú y evaluación inicial de extensiones
+
+- Se incorporó al plan la captura real del menú de Chrome compartida por el usuario como referencia estructural aprobada: aviso contextual, tres accesos principales, bloque de perfil/servicios, herramientas y acciones, y pie con Salir/Configuración/Ayuda. La propuesta conserva esa amplitud sin copiar marca ni textos.
+- Se definió identidad propia de Kalsit mediante su paleta azul/violeta, superficies sobrias y símbolo/dragón discreto. Las alertas de seguridad, perfiles, contraseñas y demás elementos solo se mostrarán cuando exista un backend real; no se inventarán contadores ni controles.
+- Se especificó que la búsqueda debe indexar todas las acciones y destinos visibles y ocultar separadores vacíos; Configuración y Acerca de pasan a ser objetivos completos, no placeholders.
+- Investigación de extensiones: WebKitWebExtension es una API de proceso web/DOM/IPC, no el estándar WebExtensions. Epiphany documenta una implementación parcial con APIs faltantes. Orion para Linux publicó un motor propio de compatibilidad Chrome/Firefox, pero está acoplado a un core C++20, puente WebKit, almacenamiento y WebKit modificado.
+- Decisión provisional: no importar el motor completo de Orion. Usarlo como referencia de arquitectura y comportamiento; evaluar una capa de compatibilidad acotada de Kalsit sobre las APIs nativas de WebKitGTK, con gestor propio, permisos granulares y pruebas por API. No prometer compatibilidad amplia hasta verificar extensiones reales.
+- Fuentes de investigación: [WebKitWebExtension](https://webkitgtk.org/reference/webkit2gtk/2.24.1/WebKitWebExtension.html), [GNOME Web/Epiphany](https://wiki.gnome.org/Apps/Web/Docs/FrequentlyAskedQuestions), [implementación parcial de WebExtensions en Epiphany](https://blog.tingping.se/2022/06/29/WebExtensions-Epiphany.html), [repositorio archivado de Orion Linux](https://github.com/kagisearch/orion-linux) y [anuncio de archivo de Orion](https://blog.kagi.com/update-orion-linux-windows).
+- **Estado:** solo documentación y revisión de fuentes. No se modificó la UI ni el runtime de extensiones; no se compiló ni se ejecutaron pruebas. Sin cambios en `main`, PR o Actions.
