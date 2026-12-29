@@ -288,6 +288,18 @@ mod tests {
     }
 
     #[test]
+    fn invalid_persisted_color_scheme_is_rejected() {
+        let path = temporary_path();
+        std::fs::write(
+            &path,
+            "[search]\nprovider-id=duckduckgo\nprovider-name=DuckDuckGo\nprovider-template=https://duckduckgo.com/?q=%s\ncolor-scheme=neon\n",
+        ).unwrap();
+
+        assert!(BrowserSettings::load_from_path(&path).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
     fn invalid_background_is_rejected_on_save() {
         let path = temporary_path();
         let mut settings = BrowserSettings::default();
