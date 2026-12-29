@@ -2548,8 +2548,9 @@ fn main() -> gtk::glib::ExitCode {
                     "eliminar datos de navegación"]
                     .iter().any(|label| label.contains(&query));
             let show_zoom = query.is_empty()
-                || "zoom".contains(&query)
-                || "pantalla completa".contains(&query);
+                || ["zoom", "pantalla completa", "aumentar zoom", "reducir zoom",
+                    "restablecer zoom", "100%"]
+                    .iter().any(|label| label.contains(&query));
             let show_provider = query.is_empty()
                 || "buscador motor de búsqueda".contains(&query);
             let show_tools = query.is_empty()
