@@ -446,7 +446,7 @@ La revisión estática del 29-12-2026 encontró el buscador parcial: no filtraba
 - [ ] Implementar una ventana de Configuración completa y funcional.
 - [ ] Completar «Acerca de Kalsit» con versión, descripción, créditos, licencia, enlaces y un guiño visual discreto a Arknights, sin placeholders.
 - [ ] Añadir funciones avanzadas solo después de validar sus backends.
-- [ ] El botón **Extensiones** puede mostrarse desde ahora como acceso pendiente, pero debe permanecer desactivado hasta completar y validar su implementación.
+- [ ] Incorporar la fila **Extensiones** al menú como acceso visible pero desactivado (estilo GTK insensitive, sin callback ni ventana falsa). Mantenerla desactivada hasta que el gestor y runtime estén implementados, aislados y probados. No eliminarla ni habilitarla por tener solo un manifiesto o prototipo.
 
 ## Submenús y organización
 
@@ -2459,6 +2459,12 @@ Commits: `9c18db2e15795950b3730cae04ef08d6c77ab4d3`, `05e9abf824d94304db6a124fe2
 - Ajuste posterior de trazabilidad: los comandos `hf download` ahora incluyen `generation_config.json`, y `record_model_manifest.py` exige ese archivo en el snapshot y registra su SHA-256. El README aclara que el manifiesto cubre ese parámetro upstream.
 - Commits adicionales: `0e3915d34774640bae38d8facd47bd2b61ccc783`, `ce1f1123e8c12a9a087999e3e38c92e0bbd72745`, `dff08c0ff32ff9cfc61232491f9a78d019197bde`.
 
+
+## 29-12-2026 — Estado real del acceso Extensiones
+
+- La inspección de `src/main.rs` en `ui/pestanas-propias` confirma que el menú actual todavía no contiene una fila **Extensiones**. No se debe confundir la decisión de diseño con una función ya implementada.
+- Decisión solicitada: cuando se incorpore la fila durante el cierre del menú, debe quedar visible y desactivada; sin callback, gestor ficticio ni promesa de compatibilidad. Se habilitará únicamente después de implementar y validar el gestor/runtime.
+- No se modificó código de interfaz en esta revisión. El cambio requiere validación local antes de subir UI.
 
 ## 29-12-2026 — Referencia de menú y evaluación inicial de extensiones
 
