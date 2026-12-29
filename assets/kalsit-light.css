@@ -57,11 +57,25 @@
 .kalsit-menu-tile image,
 .kalsit-menu-item image { color: #6654b5; }
 .kalsit-menu-tile-label,
+.kalsit-menu-row-caption,
 .kalsit-menu-item,
 .kalsit-menu-item label,
 .kalsit-menu-row-caption { color: #293149; }
 .kalsit-menu-item:hover { background-color: #e8e5f7; }
 .kalsit-menu-section-title { color: #665d83; }
+.kalsit-menu-provider { color: #293149; }
+.kalsit-menu-trigger { color: #30364b; }
+.kalsit-new-tab { color: #30364b; }
+.kalsit-tab-select { color: #293149; }
+.kalsit-tab-close { color: #59647d; }
+.kalsit-window-controls { color: #30364b; }
+.kalsit-status { color: #657087; border-top-color: #dce1ec; }
+.kalsit-menu-rows { background-color: transparent; }
+.kalsit-menu-rows separator,
+.kalsit-menu-content > separator { background-color: #d9deea; }
+.kalsit-zoom-row { color: #293149; }
+.kalsit-menu-footer button { background-color: transparent; }
+.kalsit-menu-footer button:hover { background-color: #e8e5f7; }
 .kalsit-menu-rows separator,
 .kalsit-menu-content > separator { background-color: #d9deea; }
 .kalsit-menu-footer button { color: #30364b; }
@@ -104,3 +118,58 @@ button.kalsit-shortcut:hover {
   background-color: rgba(28,32,48,0.82);
   border-color: rgba(255,255,255,0.62);
 }
+
+/* Sobrescreve os tons fixos herdados da folha da nova aba. */
+.kalsit-start {
+  background-color: #e9edf5;
+  color: #202638;
+}
+.kalsit-start-shade { background: rgba(238,241,248,0.16); }
+.kalsit-start-search,
+.kalsit-search-pill {
+  background: rgba(255,255,255,0.94);
+  color: #202638;
+  border: 1px solid #c8cfe0;
+}
+.kalsit-start-search:focus,
+.kalsit-search-pill:focus-within { border-color: #7663c8; }
+.kalsit-search-pill entry { color: #202638; }
+.kalsit-search-pill entry image { color: #59647d; }
+.kalsit-search-pill menubutton > button:hover { background: #e9ecf5; }
+.kalsit-search-provider-name { color: #30364b; }
+button.kalsit-shortcut {
+  background: rgba(255,255,255,0.90);
+  color: #252c40;
+  border: 1px solid #cbd2e4;
+}
+button.kalsit-shortcut:hover {
+  background: #f0edfb;
+  border-color: #9b8bd8;
+}
+.kalsit-shortcut-icon-tile {
+  background: #e9ecf5;
+  color: #6654b5;
+  border-color: #d2d8e7;
+}
+.kalsit-shortcut-label { color: #252c40; }
+.kalsit-background-label { color: #59647d; }
+.kalsit-background-picker {
+  background: #ffffff;
+  color: #252c40;
+  border-color: #cbd2e4;
+}
+.kalsit-start-brand {
+  color: #30364b;
+  text-shadow: none;
+}
+.kalsit-start-subtitle {
+  color: #4b5670;
+  text-shadow: none;
+}
+.kalsit-start-logo-backing {
+  background: rgba(255,255,255,0.88);
+  border-color: rgba(91,79,151,0.34);
+}
+.kalsit-menu-group { background: #e9ecf5; }
+.kalsit-menu-pending,
+.kalsit-menu-pending:disabled { opacity: 0.45; }
