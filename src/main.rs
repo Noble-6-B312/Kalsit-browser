@@ -145,6 +145,7 @@ fn open_settings_window(
     settings: Rc<RefCell<settings::BrowserSettings>>,
     tabs: Tabs,
     permission_manager: Rc<RefCell<PermissionManager>>,
+    clear_data_action: gtk::Button,
 ) {
     let window = gtk::Window::new();
     window.set_title(Some("Configuración de Kalsit"));
@@ -226,6 +227,18 @@ fn open_settings_window(
     permissions_description.set_wrap(true);
     permissions_description.add_css_class("dim-label");
     content.append(&permissions_description);
+
+    let clear_data = gtk::Button::with_label("Eliminar datos de navegación…");
+    clear_data.set_halign(gtk::Align::Start);
+    clear_data.set_tooltip_text(Some("Eliminar cookies, caché, datos de sitios e historial."));
+    let settings_window_for_clear = window.downgrade();
+    clear_data.connect_clicked(move |_| {
+        if let Some(window) = settings_window_for_clear.upgrade() {
+            window.close();
+        }
+        clear_data_action.emit_clicked();
+    });
+    content.append(&clear_data);
 
     let permission_rows = gtk::Box::new(gtk::Orientation::Vertical, 4);
     let parent_weak = window.downgrade();
@@ -3455,6 +3468,7 @@ fn main() -> gtk::glib::ExitCode {
         let tabs_for_settings = Rc::clone(&tabs);
         let settings_for_dialog = Rc::clone(&settings);
         let permissions_for_settings = Rc::clone(&permission_manager);
+        let clear_data_for_settings = menu_clear_data.clone();
         let menu_for_settings = main_menu.clone();
         menu_settings.connect_clicked(move |button| {
             let Some(parent) = button.root()
@@ -3467,6 +3481,7 @@ fn main() -> gtk::glib::ExitCode {
                 Rc::clone(&settings_for_dialog),
                 Rc::clone(&tabs_for_settings),
                 Rc::clone(&permissions_for_settings),
+                clear_data_for_settings.clone(),
             );
         });
 
