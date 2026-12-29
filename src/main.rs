@@ -368,17 +368,7 @@ fn open_settings_window(
             picker.set_selected(background_index(previous.as_str()));
             return;
         }
-        for tab in tabs_for_background.borrow().values() {
-            let Some(start) = tab.stack.child_by_name("start")
-                .and_then(|child| child.downcast::<gtk::Overlay>().ok()) else {
-                continue;
-            };
-            let Some(picture) = start.child()
-                .and_then(|child| child.downcast::<gtk::Picture>().ok()) else {
-                continue;
-            };
-            set_start_background(&start, &picture, background);
-        }
+        apply_start_background_to_tabs(&tabs_for_background, background);
     });
 
     window.present();
@@ -1688,6 +1678,26 @@ fn custom_background_texture(id: &str) -> Option<gtk::gdk::Texture> {
         cache.borrow_mut().insert(id.to_string(), texture.clone());
         Some(texture)
     })
+}
+
+fn apply_start_background_to_tabs(tabs: &Tabs, background: &str) {
+    for tab in tabs.borrow().values() {
+        let Some(start) = tab.stack.child_by_name("start")
+            .and_then(|child| child.downcast::<gtk::Overlay>().ok()) else {
+            continue;
+        };
+        let Some(picture) = start.child()
+            .and_then(|child| child.downcast::<gtk::Picture>().ok()) else {
+            continue;
+        };
+        set_start_background(&start, &picture, background);
+    }
+}
+
+fn forget_custom_background_texture(id: &str) {
+    CUSTOM_BACKGROUND_TEXTURES.with(|cache| {
+        cache.borrow_mut().remove(id);
+    });
 }
 
 pub(crate) fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background: &str) {
