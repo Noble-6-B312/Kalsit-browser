@@ -1,45 +1,40 @@
 # Fondos fotográficos para la página de inicio
 
-Estado: selección de referencias; los archivos todavía no están incorporados al repositorio.
+El fondo **Castillo** actual se conserva y sigue siendo el predeterminado
+(`castle`). Su imagen integrada es `data/kalsit-night-landscape.jpg`.
 
-El fondo **Castillo** actual se conserva como predeterminado. El archivo existente
-`data/kalsit-night-landscape.jpg` muestra un castillo fantástico iluminado bajo
-un cielo nocturno y una luna anillada. No se sustituye.
+Se seleccionaron cinco fotografías de Wikimedia Commons con licencias abiertas
+verificadas en sus páginas de archivo. Son candidatas para sustituir los
+degradados CSS de las opciones actuales:
 
-## Candidatos seleccionados
+| Opción Kalsit | Imagen | Autor | Licencia | Página de origen |
+|---|---|---|---|---|
+| Aurora | Aurora boreal sobre el lago McDonald, Glacier National Park | NPS / Jacob W. Frank | Dominio público (obra NPS) | https://commons.wikimedia.org/wiki/File:Aurora_Borealis_at_Glacier_National_Park_(26368504193).jpg |
+| Atardecer | Lago de montaña al atardecer en Colorado | 420 Photography | CC0 1.0 | https://commons.wikimedia.org/wiki/File:Mountain_Lake_Sunset.jpg |
+| Bosque | Luz filtrándose entre árboles y vegetación | SpessiG | CC0 1.0 | https://commons.wikimedia.org/wiki/File:Landscape_of_a_wild_forest.jpg |
+| Océano | Playa y oleaje de Cape Hatteras | National Park Service | Dominio público (obra NPS) | https://commons.wikimedia.org/wiki/File:Cape_Hatteras_Ocean_and_Beach_(5d06d311-1dd8-b71c-07c1-6b410d6900bf).jpg |
+| Noche | Vía Láctea sobre Rocky Mountain National Park | NPS / Jeremy M. White | Dominio público (obra NPS) | https://commons.wikimedia.org/wiki/File:Milky_Way_Over_Rocky_Mountain_National_Park_(26367177284).jpg |
 
-Las páginas de Unsplash indican que estas fotografías se pueden usar bajo la
-Unsplash License. Se recomienda conservar atribución en Acerca de Kalsit aunque
-la licencia no la exige.
+Las páginas de origen documentan las imágenes, autores y licencias. Las obras
+NPS se consideran de dominio público en Estados Unidos por ser trabajos de
+empleados federales en el ejercicio de sus funciones; CC0 permite reutilización
+y adaptación sin exigir atribución. Kalsit conservará los créditos como buena
+práctica.
 
-| Opción | Fotografía | Autor | Referencia |
-|---|---|---|---|
-| Aurora | Aurora boreal verde sobre montañas oscuras de Islandia | Tomasz Kotarski | https://unsplash.com/photos/green-aurora-borealis-over-a-dark-mountainous-landscape-YDz3yWWMcQs |
-| Atardecer | Lago alpino reflejando la luz dorada del ocaso | Marc Wieland | https://unsplash.com/photos/sunset-over-a-serene-mountain-lake-1Kcgpq1ap9E |
-| Bosque | Bosque montañoso con niebla y árboles altos | SOHAM BANERJEE | https://unsplash.com/photos/misty-forest-landscape-with-tall-trees-and-mountains-y-kS36V97xY |
-| Océano | Oleaje turquesa sobre una playa de Australia Occidental | Rod Long | https://unsplash.com/photos/turquoise-ocean-waves-gently-crash-on-a-sandy-beach-YLMnqzvXyhU |
-| Noche | Cielo estrellado sobre paisaje montañoso nevado | Florian Schindler | https://unsplash.com/photos/starry-night-sky-over-a-snowy-mountain-landscape-I3VWe-dSHKY |
+## Integración prevista
 
-Licencia y condiciones: https://unsplash.com/license
+- Guardar las imágenes localmente en `data/backgrounds/`; no depender de URLs
+  externas ni hacer descargas durante la navegación.
+- Preparar variantes panorámicas optimizadas (objetivo 1920 px de ancho máximo,
+  JPEG con calidad razonable) para limitar el tamaño del paquete.
+- Mantener `castle` como valor predeterminado y no alterar preferencias ya guardadas.
+- Reutilizar una textura GDK por imagen y compartirla entre pestañas.
+- Mantener una capa de contraste común para legibilidad del buscador, marca y accesos.
 
-## Requisitos de integración
+## Estado
 
-- Descargar y almacenar los JPEG dentro de `data/backgrounds/`; no cargar
-  imágenes desde Internet durante la navegación.
-- Usar versiones optimizadas para pantalla panorámica, con un límite de tamaño
-  razonable por archivo y sin resolución 4K innecesaria.
-- Mantener el selector actual y el valor predeterminado `castle`.
-- Mostrar cada fotografía mediante el mismo `Gtk.Picture` compartido por pestaña;
-  evitar decodificar una copia por cada pestaña.
-- Mantener una capa de contraste sobre la fotografía para que el buscador, el
-  logotipo y los accesos sigan siendo legibles en temas claro y oscuro.
-- Registrar autores y enlaces en los créditos de Acerca de Kalsit.
-- No sustituir los fondos por URL remotas ni hacer peticiones de red en segundo plano.
-
-## Bloqueo de esta fase
-
-El entorno de trabajo remoto disponible no pudo descargar los binarios de
-Unsplash (resolución de red externa no disponible). Por eso estas referencias
-no se presentan como fondos ya instalados. Se integrarán cuando los archivos
-puedan descargarse y verificarse localmente; no se añadieron imágenes falsas,
-copias duplicadas ni enlaces remotos como sustituto.
+Las cinco referencias y sus licencias están verificadas. Los binarios no se han
+incorporado todavía: el entorno remoto no logró descargarlos desde Wikimedia
+Commons, así que no se modificó el código para apuntar a archivos inexistentes
+ni se declaró terminada la integración. La hoja CSS todavía conserva colores
+de reserva para esas opciones hasta que los JPEG estén dentro del repositorio.
