@@ -263,6 +263,7 @@ La vía recomendada es incremental:
 - [ ] Elaborar matriz API por API: disponible en WebKitGTK, implementada en Orion/Epiphany, necesaria para extensiones prioritarias y coste/seguridad de adaptación.
 - [ ] Elegir un primer conjunto pequeño de extensiones objetivo y probarlas de verdad antes de ampliar compatibilidad.
 - [ ] Diseñar permisos, aislamiento entre perfiles/ventanas privadas, almacenamiento, firma/actualizaciones, desinstalación y recuperación ante fallos.
+- [ ] Mantener visible el acceso **Extensiones**, pero desactivado hasta que exista un gestor y runtime funcionales, seguros y probados. No eliminarlo ni simular que está disponible.
 - [ ] Decidir si el runtime requiere un componente separado en C/C++ o puede mantenerse con Rust + biblioteca nativa mínima; justificar cualquier puente.
 - [ ] Definir política de distribución y revisión de extensiones antes de habilitar instalación desde Internet.
 
@@ -445,6 +446,7 @@ La revisión estática del 29-12-2026 encontró el buscador parcial: no filtraba
 - [ ] Implementar una ventana de Configuración completa y funcional.
 - [ ] Completar «Acerca de Kalsit» con versión, descripción, créditos, licencia, enlaces y un guiño visual discreto a Arknights, sin placeholders.
 - [ ] Añadir funciones avanzadas solo después de validar sus backends.
+- [ ] El botón **Extensiones** puede mostrarse desde ahora como acceso pendiente, pero debe permanecer desactivado hasta completar y validar su implementación.
 
 ## Submenús y organización
 
