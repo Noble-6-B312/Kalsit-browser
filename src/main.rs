@@ -534,9 +534,10 @@ fn open_settings_window(
                 picker_for_confirm.set_model(Some(&gtk::StringList::new(&refs)));
                 picker_for_confirm.set_sensitive(!items_for_confirm.borrow().is_empty());
                 remove_button_for_confirm.set_sensitive(!items_for_confirm.borrow().is_empty());
-                if !items_for_confirm.borrow().is_empty() {
-                    picker_for_confirm.set_selected(0);
-                }
+                let active_id = settings_for_confirm.borrow().start_background.clone();
+                let active_index = items_for_confirm.borrow().iter()
+                    .position(|candidate| candidate.id == active_id);
+                picker_for_confirm.set_selected(active_index.map(|index| index as u32).unwrap_or(u32::MAX));
             },
         );
     });
