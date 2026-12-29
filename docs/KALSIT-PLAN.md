@@ -2460,6 +2460,46 @@ Commits: `9c18db2e15795950b3730cae04ef08d6c77ab4d3`, `05e9abf824d94304db6a124fe2
 - Commits adicionales: `0e3915d34774640bae38d8facd47bd2b61ccc783`, `ce1f1123e8c12a9a087999e3e38c92e0bbd72745`, `dff08c0ff32ff9cfc61232491f9a78d019197bde`.
 
 
+## 29-12-2026 — Auditoría concreta de menú y Configuración
+
+### Menú: comprobaciones en el código actual
+
+- `src/main.rs` crea el menú directamente en la ventana principal; `src/ui/menu.rs` solo aporta botones auxiliares. Evitar extraer el menú a otro módulo hasta separar claramente sus dependencias de pestañas, sesión, historial y estado de ventana.
+- La búsqueda actual filtra las filas registradas en `searchable_menu_buttons`, los tres mosaicos y el botón del buscador. No filtra el zoom, pantalla completa, Acerca de ni Salir; tampoco indexa cada proveedor individual. El comentario del código que dice que filtra todas las acciones es incorrecto.
+- Los separadores se añaden como widgets independientes, así que el filtrado puede dejar líneas y huecos sin contenido. La corrección debe agrupar filas por sección y controlar la visibilidad de cada sección/separador a partir de sus resultados.
+- Recargar y Detener se crean como filas del menú y tienen callbacks, aunque ya están disponibles en la barra superior. Retirarlos del menú y mantener la barra superior como único acceso.
+- El acceso **Extensiones** todavía no existe en la UI. Añadirlo como fila visible pero desactivada (`sensitive=false`), sin callback ni panel. No confundir visibilidad con disponibilidad.
+- Los tres mosaicos superiores ya tienen callbacks y deben conservarse.
+
+### Configuración: capacidades reales y límites
+
+- `BrowserSettings` (`src/settings.rs`) actualmente persiste únicamente el proveedor de búsqueda y el fondo de la página de inicio. El archivo se valida, se guarda atómicamente y usa permisos privados en Linux.
+- No existe todavía una ventana/página de Configuración ni un modelo general de preferencias.
+- `src/profile.rs` ya separa directorios XDG de datos, caché y configuración; crea sesiones WebKit persistentes y efímeras, activa ITP y desactiva el almacenamiento persistente de credenciales HTTP.
+- Los directorios actuales todavía usan el identificador histórico `rhovian-browser`. No cambiarlo como parte de una tarea de UI: cualquier cambio futuro necesita migración explícita para no perder acceso a perfiles, marcadores, historial, descargas y configuración existentes.
+
+### Alcance funcional recomendado para la primera ventana de Configuración
+
+1. **General:** buscador predeterminado (selector con proveedores disponibles) y página/fondo de inicio. Persistir cambios con la validación actual.
+2. **Privacidad y seguridad:** mostrar el estado real de la protección contra rastreo de WebKit y explicar qué hace; accesos a borrar datos y gestionar permisos existentes. No presentar toggles si aún no controlan la sesión real.
+3. **Apariencia:** tema del sistema/claro/oscuro solo si el soporte de GTK/libadwaita y el CSS permiten aplicarlo de forma coherente; conservar las opciones actuales de fondo.
+4. **Descargas:** carpeta y comportamiento solo después de verificar el flujo de descargas y su persistencia.
+5. **Acerca de:** versión del paquete, descripción propia, créditos y licencias reales, enlaces oficiales y símbolo de Kalsit; guiño visual sutil a Arknights sin usar recursos protegidos ni contenido de relleno.
+
+No crear una pantalla con controles decorativos. Cada ajuste visible debe leer su valor actual, validarlo, persistirlo y aplicarse a la sesión/ventana correspondiente; si aún no puede hacerlo, se deja fuera o se presenta claramente como no disponible.
+
+### Orden de implementación para evitar cambios inseguros
+
+- [ ] Corregir el buscador global y los separadores de sección.
+- [ ] Quitar Recargar/Detener del menú; mantener sus controles de toolbar.
+- [ ] Añadir Extensiones visible y desactivado, sin acción.
+- [ ] Verificar navegación por teclado, foco, accesibilidad y tamaño estrecho del popover.
+- [ ] Crear Configuración General funcional reutilizando `BrowserSettings`; ampliar el modelo solo al añadir preferencias reales.
+- [ ] Completar Acerca de con metadatos verificados.
+- [ ] Añadir secciones de privacidad, apariencia y descargas únicamente cuando cada ajuste tenga backend completo.
+
+**Restricción de entrega:** estos cambios afectan UI. Preparar y validar el cambio localmente antes de subirlo; no afirmar compilación ni pruebas si no se ejecutaron. No usar GitHub Actions.
+
 ## 29-12-2026 — Estado real del acceso Extensiones
 
 - La inspección de `src/main.rs` en `ui/pestanas-propias` confirma que el menú actual todavía no contiene una fila **Extensiones**. No se debe confundir la decisión de diseño con una función ya implementada.
