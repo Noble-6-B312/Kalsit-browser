@@ -2438,22 +2438,23 @@ fn main() -> gtk::glib::ExitCode {
             button.add_css_class("kalsit-menu-item");
             button.set_hexpand(true);
         };
-        let menu_reload = ui::menu::action_button("view-refresh-symbolic", "Recargar", "Ctrl+R");
-        let menu_stop = ui::menu::action_button("process-stop-symbolic", "Detener", "Esc");
         flat_row(&history_button, "document-open-recent-symbolic", "Historial", "Ctrl+H");
         flat_row(&downloads_button, "folder-download-symbolic", "Descargas", "Ctrl+J");
-        add_menu_row(&menu_reload, "Recargar", &menu_rows, &mut searchable_menu_buttons);
-        add_menu_row(&menu_stop, "Detener", &menu_rows, &mut searchable_menu_buttons);
         add_menu_row(&history_button, "Historial", &menu_rows, &mut searchable_menu_buttons);
         add_menu_row(&downloads_button, "Descargas", &menu_rows, &mut searchable_menu_buttons);
         add_menu_row(&bookmarks_button, "Marcadores y listas", &menu_rows, &mut searchable_menu_buttons);
 
+        let menu_extensions = ui::menu::action_button("application-x-addon-symbolic", "Extensiones", "");
+        menu_extensions.set_sensitive(false);
+        menu_extensions.set_tooltip_text(Some("Las extensiones todavía no están disponibles."));
+        add_menu_row(&menu_extensions, "Extensiones", &menu_rows, &mut searchable_menu_buttons);
+
         let menu_clear_data = ui::menu::action_button("edit-clear-symbolic", "Eliminar datos de navegación", "");
         add_menu_row(&menu_clear_data, "Eliminar datos de navegación", &menu_rows, &mut searchable_menu_buttons);
 
-        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         menu_content.append(&menu_rows);
-        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        let menu_rows_tools_separator = gtk::Separator::new(gtk::Orientation::Horizontal);
+        menu_content.append(&menu_rows_tools_separator);
 
         // Herramientas y acciones de la página activa.
         let menu_tools = gtk::Box::new(gtk::Orientation::Vertical, 1);
@@ -2500,7 +2501,8 @@ fn main() -> gtk::glib::ExitCode {
         search_menu_button.set_hexpand(true);
         menu_tools.append(&search_menu_button);
         menu_content.append(&menu_tools);
-        menu_content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        let menu_tools_footer_separator = gtk::Separator::new(gtk::Orientation::Horizontal);
+        menu_content.append(&menu_tools_footer_separator);
 
         let menu_footer = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         menu_footer.add_css_class("kalsit-menu-footer");
@@ -2512,18 +2514,27 @@ fn main() -> gtk::glib::ExitCode {
         }
         menu_content.append(&menu_footer);
 
-        // El filtro actúa sobre todas las acciones visibles del menú.
+        // El filtro contempla las acciones, secciones y accesos del menú.
         let searchable_for_filter = searchable_menu_buttons.clone();
         let menu_new_tab_for_filter = menu_new_tab.clone();
         let menu_new_window_for_filter = menu_new_window.clone();
         let menu_incognito_for_filter = menu_incognito.clone();
         let menu_tiles_for_filter = menu_tiles.clone();
+        let menu_rows_for_filter = menu_rows.clone();
+        let menu_tools_for_filter = menu_tools.clone();
+        let menu_zoom_row_for_filter = menu_zoom_row.clone();
+        let menu_footer_for_filter = menu_footer.clone();
+        let menu_about_for_filter = menu_about.clone();
+        let menu_quit_for_filter = menu_quit.clone();
+        let rows_tools_separator_for_filter = menu_rows_tools_separator.clone();
+        let tools_footer_separator_for_filter = menu_tools_footer_separator.clone();
         let search_provider_for_filter = search_menu_button.clone();
         menu_search.connect_changed(move |entry| {
             let query = entry.text().trim().to_lowercase();
             for (button, label) in &searchable_for_filter {
                 button.set_visible(query.is_empty() || label.contains(&query));
             }
+
             let show_new_tab = query.is_empty() || "nueva pestaña".contains(&query);
             let show_new_window = query.is_empty() || "nueva ventana".contains(&query);
             let show_incognito = query.is_empty() || "incógnito pestaña privada".contains(&query);
@@ -2531,9 +2542,37 @@ fn main() -> gtk::glib::ExitCode {
             menu_new_window_for_filter.set_visible(show_new_window);
             menu_incognito_for_filter.set_visible(show_incognito);
             menu_tiles_for_filter.set_visible(show_new_tab || show_new_window || show_incognito);
-            search_provider_for_filter.set_visible(
-                query.is_empty() || "buscador motor de búsqueda".contains(&query)
-            );
+
+            let show_library = query.is_empty()
+                || ["historial", "descargas", "marcadores y listas", "extensiones",
+                    "eliminar datos de navegación"]
+                    .iter().any(|label| label.contains(&query));
+            let show_zoom = query.is_empty()
+                || "zoom".contains(&query)
+                || "pantalla completa".contains(&query);
+            let show_provider = query.is_empty()
+                || "buscador motor de búsqueda".contains(&query);
+            let show_tools = query.is_empty()
+                || show_zoom
+                || show_provider
+                || ["buscar en la página", "imprimir", "guardar página como",
+                    "copiar enlace", "mostrar u ocultar barra de marcadores"]
+                    .iter().any(|label| label.contains(&query));
+            let show_about = query.is_empty()
+                || ["acerca de kalsit", "ayuda", "información"].iter().any(|label| label.contains(&query));
+            let show_quit = query.is_empty()
+                || ["salir", "cerrar navegador"].iter().any(|label| label.contains(&query));
+
+            menu_rows_for_filter.set_visible(show_library);
+            menu_zoom_row_for_filter.set_visible(show_zoom);
+            menu_tools_for_filter.set_visible(show_tools);
+            search_provider_for_filter.set_visible(show_provider);
+            menu_about_for_filter.set_visible(show_about);
+            menu_quit_for_filter.set_visible(show_quit);
+            menu_footer_for_filter.set_visible(show_about || show_quit);
+
+            rows_tools_separator_for_filter.set_visible(show_library && show_tools);
+            tools_footer_separator_for_filter.set_visible(show_tools && (show_about || show_quit));
         });
 
         main_menu.set_child(Some(&menu_content));
@@ -2575,25 +2614,6 @@ fn main() -> gtk::glib::ExitCode {
             if let Some(view) = active_view(&tabs_for_find_closed, &active_for_find_closed) {
                 if let Some(controller) = view.find_controller() { controller.search_finish(); }
             }
-        });
-
-        let tabs_for_menu_reload = Rc::clone(&tabs);
-        let active_for_menu_reload = Rc::clone(&active_id);
-        let menu_for_reload = main_menu.clone();
-        menu_reload.connect_clicked(move |_| {
-            if let Some(view) = active_view(&tabs_for_menu_reload, &active_for_menu_reload) {
-                view.reload();
-            }
-            menu_for_reload.popdown();
-        });
-        let tabs_for_menu_stop = Rc::clone(&tabs);
-        let active_for_menu_stop = Rc::clone(&active_id);
-        let menu_for_stop = main_menu.clone();
-        menu_stop.connect_clicked(move |_| {
-            if let Some(view) = active_view(&tabs_for_menu_stop, &active_for_menu_stop) {
-                view.stop_loading();
-            }
-            menu_for_stop.popdown();
         });
 
         let menu_for_history_row = main_menu.downgrade();
