@@ -47,6 +47,124 @@ fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
         .show(parent);
 }
 
+
+fn open_settings_window(
+    parent: &gtk::Window,
+    settings: Rc<RefCell<settings::BrowserSettings>>,
+    tabs: Tabs,
+) {
+    let window = gtk::Window::new();
+    window.set_title(Some("Configuración de Kalsit"));
+    window.set_transient_for(Some(parent));
+    window.set_modal(true);
+    window.set_default_width(480);
+    window.set_resizable(false);
+
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 14);
+    content.set_margin_top(20);
+    content.set_margin_bottom(20);
+    content.set_margin_start(20);
+    content.set_margin_end(20);
+
+    let heading = gtk::Label::new(Some("General"));
+    heading.add_css_class("title-2");
+    heading.set_xalign(0.0);
+    content.append(&heading);
+
+    let provider_label = gtk::Label::new(Some("Buscador predeterminado"));
+    provider_label.set_xalign(0.0);
+    content.append(&provider_label);
+    let providers = navigation::SearchProvider::built_in_providers();
+    let provider_names: Vec<&str> = providers.iter().map(|provider| provider.name.as_str()).collect();
+    let provider_picker = gtk::DropDown::from_strings(&provider_names);
+    let selected_provider = providers.iter()
+        .position(|provider| provider.id == settings.borrow().search_provider.id)
+        .unwrap_or(0);
+    provider_picker.set_selected(selected_provider as u32);
+    provider_picker.set_hexpand(true);
+    content.append(&provider_picker);
+
+    let background_label = gtk::Label::new(Some("Fondo de la página de inicio"));
+    background_label.set_xalign(0.0);
+    content.append(&background_label);
+    let background_picker = gtk::DropDown::from_strings(&[
+        "Castillo lunar", "Aurora", "Atardecer", "Bosque", "Océano", "Noche",
+    ]);
+    background_picker.set_selected(background_index(settings.borrow().start_background.as_str()));
+    background_picker.set_hexpand(true);
+    content.append(&background_picker);
+
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    actions.set_halign(gtk::Align::End);
+    let close = gtk::Button::with_label("Cerrar");
+    close.add_css_class("suggested-action");
+    actions.append(&close);
+    content.append(&actions);
+    window.set_child(Some(&content));
+
+    let settings_for_provider = Rc::clone(&settings);
+    let providers_for_picker = providers.clone();
+    let parent_for_provider = window.downgrade();
+    provider_picker.connect_selected_notify(move |picker| {
+        let Some(provider) = providers_for_picker.get(picker.selected() as usize).cloned() else {
+            return;
+        };
+        let previous = settings_for_provider.borrow().search_provider.clone();
+        if previous.id == provider.id {
+            return;
+        }
+        settings_for_provider.borrow_mut().search_provider = provider.clone();
+        if let Err(error) = settings_for_provider.borrow_mut().save() {
+            settings_for_provider.borrow_mut().search_provider = previous;
+            if let Some(parent) = parent_for_provider.upgrade() {
+                show_alert(Some(&parent), "No se pudo guardar la configuración", &error.to_string());
+            }
+            picker.set_selected(selected_provider as u32);
+            return;
+        }
+        refresh_search_provider_buttons(&provider);
+    });
+
+    let settings_for_background = Rc::clone(&settings);
+    let tabs_for_background = Rc::clone(&tabs);
+    let parent_for_background = window.downgrade();
+    background_picker.connect_selected_notify(move |picker| {
+        let Some(background) = background_id(picker.selected()) else { return };
+        let previous = settings_for_background.borrow().start_background.clone();
+        if previous == background {
+            return;
+        }
+        settings_for_background.borrow_mut().start_background = background.to_string();
+        if let Err(error) = settings_for_background.borrow_mut().save() {
+            settings_for_background.borrow_mut().start_background = previous.clone();
+            if let Some(parent) = parent_for_background.upgrade() {
+                show_alert(Some(&parent), "No se pudo guardar la configuración", &error.to_string());
+            }
+            picker.set_selected(background_index(previous.as_str()));
+            return;
+        }
+        for tab in tabs_for_background.borrow().values() {
+            let Some(start) = tab.stack.child_by_name("start")
+                .and_then(|child| child.downcast::<gtk::Overlay>().ok()) else {
+                continue;
+            };
+            let Some(picture) = start.child()
+                .and_then(|child| child.downcast::<gtk::Picture>().ok()) else {
+                continue;
+            };
+            set_start_background(&start, &picture, background);
+        }
+    });
+
+    let window_for_close = window.downgrade();
+    close.connect_clicked(move |_| {
+        if let Some(window) = window_for_close.upgrade() {
+            window.close();
+        }
+    });
+    window.present();
+}
+
 fn choose_alert(
     parent: Option<&gtk::Window>,
     message: &str,
@@ -2508,9 +2626,10 @@ fn main() -> gtk::glib::ExitCode {
 
         let menu_footer = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         menu_footer.add_css_class("kalsit-menu-footer");
+        let menu_settings = ui::menu::action_button("emblem-system-symbolic", "Configuración", "");
         let menu_about = ui::menu::action_button("help-about-symbolic", "Acerca de Kalsit", "");
         let menu_quit = ui::menu::action_button("application-exit-symbolic", "Salir", "Ctrl+Q");
-        for button in [&menu_about, &menu_quit] {
+        for button in [&menu_settings, &menu_about, &menu_quit] {
             button.set_hexpand(true);
             menu_footer.append(button);
         }
@@ -2526,6 +2645,7 @@ fn main() -> gtk::glib::ExitCode {
         let menu_tools_for_filter = menu_tools.clone();
         let menu_zoom_row_for_filter = menu_zoom_row.clone();
         let menu_footer_for_filter = menu_footer.clone();
+        let menu_settings_for_filter = menu_settings.clone();
         let menu_about_for_filter = menu_about.clone();
         let menu_quit_for_filter = menu_quit.clone();
         let rows_tools_separator_for_filter = menu_rows_tools_separator.clone();
@@ -2562,6 +2682,8 @@ fn main() -> gtk::glib::ExitCode {
                 || ["buscar en la página", "imprimir", "guardar página como",
                     "copiar enlace", "mostrar u ocultar barra de marcadores"]
                     .iter().any(|label| label.contains(&query));
+            let show_settings = query.is_empty()
+                || ["configuración", "ajustes", "preferencias"].iter().any(|label| label.contains(&query));
             let show_about = query.is_empty()
                 || ["acerca de kalsit", "ayuda", "información"].iter().any(|label| label.contains(&query));
             let show_quit = query.is_empty()
@@ -2574,12 +2696,13 @@ fn main() -> gtk::glib::ExitCode {
             for (button, name) in &provider_options_for_filter {
                 button.set_visible(query.is_empty() || name.contains(&query));
             }
+            menu_settings_for_filter.set_visible(show_settings);
             menu_about_for_filter.set_visible(show_about);
             menu_quit_for_filter.set_visible(show_quit);
-            menu_footer_for_filter.set_visible(show_about || show_quit);
+            menu_footer_for_filter.set_visible(show_settings || show_about || show_quit);
 
             rows_tools_separator_for_filter.set_visible(show_library && show_tools);
-            tools_footer_separator_for_filter.set_visible(show_tools && (show_about || show_quit));
+            tools_footer_separator_for_filter.set_visible(show_tools && (show_settings || show_about || show_quit));
         });
 
         main_menu.set_child(Some(&menu_content));
@@ -3191,6 +3314,22 @@ fn main() -> gtk::glib::ExitCode {
                     }
                     menu.popdown();
                 },
+            );
+        });
+
+        let tabs_for_settings = Rc::clone(&tabs);
+        let settings_for_dialog = Rc::clone(&settings);
+        let menu_for_settings = main_menu.clone();
+        menu_settings.connect_clicked(move |button| {
+            let Some(parent) = button.root()
+                .and_then(|root| root.downcast::<gtk::Window>().ok()) else {
+                return;
+            };
+            menu_for_settings.popdown();
+            open_settings_window(
+                &parent,
+                Rc::clone(&settings_for_dialog),
+                Rc::clone(&tabs_for_settings),
             );
         });
 
