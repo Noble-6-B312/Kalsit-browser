@@ -173,3 +173,68 @@ button.kalsit-shortcut:hover {
 .kalsit-menu-group { background: #e9ecf5; }
 .kalsit-menu-pending,
 .kalsit-menu-pending:disabled { opacity: 0.45; }
+
+/* Controles y paneles secundarios: contraste coherente en tema claro. */
+.kalsit-nav-button {
+  color: #4b5670;
+  background: transparent;
+}
+.kalsit-nav-button:hover,
+.kalsit-nav-button:checked {
+  color: #403477;
+  background: #e8e5f7;
+}
+.kalsit-panel-scroll,
+.kalsit-menu-tiles,
+.kalsit-tabs-compact {
+  background: transparent;
+}
+.kalsit-bookmark-item {
+  color: #30364b;
+  background: transparent;
+}
+.kalsit-bookmark-item:hover,
+.kalsit-bookmark-item:focus {
+  color: #252c40;
+  background: #ece9f8;
+}
+.kalsit-tab-select {
+  background: #ffffff;
+  border-color: #d7dceb;
+}
+.kalsit-tab-select:hover {
+  background: #e9ecf5;
+}
+.kalsit-tab-close:hover {
+  color: #342b65;
+  background: #e4e0f5;
+}
+.kalsit-panel-popover,
+.kalsit-find-popover {
+  border: 1px solid #d9deea;
+  color: #202638;
+}
+.kalsit-panel-search,
+.kalsit-menu-search,
+.kalsit-address {
+  caret-color: #6654b5;
+}
+.kalsit-panel-row,
+.kalsit-panel-action {
+  color: #30364b;
+}
+.kalsit-panel-row:selected,
+.kalsit-panel-action:active {
+  background: #e4e0f5;
+  color: #252044;
+}
+.kalsit-panel-clear {
+  color: #6a5261;
+}
+.kalsit-download-toast {
+  color: #202638;
+  box-shadow: 0 4px 18px rgba(30,36,56,0.14);
+}
+.kalsit-status {
+  background-color: #f5f6fa;
+}
