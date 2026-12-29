@@ -50,3 +50,22 @@ de reserva para esas opciones hasta que los JPEG estén dentro del repositorio.
 Para integrar, conviene usar las miniaturas de 1,280 px cuando estén disponibles,
 o generar variantes JPEG de 1,920 px como máximo; no incluir originales de varios
 megabytes si no aportan una mejora visible en la pantalla de inicio.
+
+
+## Fondos personalizados (implementación en curso)
+
+La biblioteca de imágenes personalizadas ya dispone de almacenamiento privado
+bajo el directorio de datos de Kalsit y controles de configuración para añadir
+y eliminar fondos. Formatos admitidos: JPEG, PNG y WebP; límite de importación:
+20 MiB por archivo. Los nombres originales no se usan como rutas de destino y
+la eliminación solo acepta identificadores internos `custom-...`.
+
+La selección personalizada se persiste en la configuración y las imágenes
+importadas se cargan desde el disco local. La interfaz y el código se han subido
+a la rama de trabajo, pero todavía no se han compilado ni probado. No considerar
+la función validada hasta comprobar importación, reinicio, selección entre
+pestañas, eliminación del fondo activo y rechazo de archivos inválidos.
+
+Los fondos fotográficos integrados (Aurora, Atardecer, Bosque, Océano y Noche)
+siguen pendientes de incorporar como recursos locales; Castillo sigue siendo
+el predeterminado.
