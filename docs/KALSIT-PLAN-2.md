@@ -50,8 +50,8 @@
 
 ### Pendientes de CI
 
-- [ ] Quitar del workflow el auto-commit de correcciones de `rustfmt`. El formato debe aplicarse en cambios controlados; CI debe verificar, no reescribir el código.
-- [ ] Revisar y limitar permisos de escritura del workflow.
+- [x] Quitar del workflow el auto-commit de correcciones de `rustfmt`. El formato se aplica en cambios controlados; CI verifica sin reescribir el código.
+- [x] Limitar permisos del workflow a `contents: read`.
 - [ ] Investigar `rust-version = "1.85"` en `Cargo.toml`: las dependencias GTK usadas en CI requirieron un toolchain estable posterior. Determinar el MSRV mínimo real y actualizar la declaración solo con evidencia.
 - [ ] Mantener formato, compilación, tests y Clippy como verificaciones automáticas.
 
@@ -59,7 +59,7 @@
 
 - Commit del workflow: `4abaedad9aadb6c9343c086a25fb97e7c5ba8657` elimina el autoformato y el auto-commit. CI ahora ejecuta `cargo fmt --all -- --check`, compilación, pruebas y Clippy sin reescribir archivos.
 - Commit: `6ff63efe803ff92e816deec8fa35c3d981c5272c` reduce permisos del token a `contents: read`, omite ejecuciones por cambios exclusivamente documentales y configura cancelación de ejecuciones obsoletas de la misma rama.
-- Ejecución más reciente al registrar: [CI #485](https://github.com/Noble-6-B312/Kalsit-browser/actions/runs/53006898311), todavía en curso. No declarar aprobado hasta obtener su conclusión.
+- Ejecución: [CI #485](https://github.com/Noble-6-B312/Kalsit-browser/actions/runs/53006898311), concluida correctamente. Formato, compilación, pruebas y Clippy aprobados para `6ff63efe803ff92e816deec8fa35c3d981c5272c`.
 - Se comprobó que `Cargo.lock` no está versionado en `fix/compilacion`. Para una aplicación ejecutable conviene mantenerlo en el repositorio y usar `cargo check --locked` / `cargo test --locked` en CI una vez generado y revisado localmente.
 - `Cargo.toml` declara `rust-version = "1.85"`, pero una ejecución anterior con Rust 1.85 falló porque las dependencias GTK seleccionadas requerían una versión posterior. La CI ya usa Rust estable; no se cambia aún el MSRV hasta identificar y comprobar el mínimo real.
 - [ ] Generar y revisar `Cargo.lock` en el árbol local del usuario; no inventar ni fabricar el archivo desde una revisión remota.
@@ -90,9 +90,44 @@
 
 **Siguiente trabajo**
 - [ ] Documentar ciclo de vida por tipo de permiso, origen y perfil.
-- [ ] Conectar decisiones temporales y persistentes.
+- [ ] Diseñar una atribución de origen segura antes de ofrecer recordar permisos.
+- [ ] Conectar decisiones temporales y persistentes solo cuando el origen del solicitante sea fiable.
 - [ ] Probar revocación, expiración y limpieza al cerrar pestañas.
 - [ ] Probar aislamiento entre perfiles normales e incógnito.
+
+
+### 3.1.1 Revisión detallada del flujo WebKit — 31-12-2026
+
+**Puntos confirmados en `src/main.rs` y los módulos de permisos**
+- `attach_permission_policy` está conectado a cada `WebView` y recibe `connect_permission_request`.
+- Los tipos de solicitud conocidos se muestran con etiquetas específicas. Los tipos desconocidos se deniegan por defecto.
+- La respuesta del diálogo es de una sola solicitud. Además, se invalida si la pestaña inicia otra navegación antes de que el usuario responda.
+- Al cerrar una pestaña se ejecuta `PermissionManager::clear_tab` y se detiene la captura multimedia de esa vista.
+- El almacén persistente rechaza symlinks, archivos no regulares, documentos demasiado grandes, JSON inválido y esquemas/orígenes no válidos. La escritura usa archivo temporal y reemplazo atómico.
+- La navegación privada crea un `PermissionManager::ephemeral` sin ruta de disco.
+- La consulta de estado de permisos usa `query.security_origin()` y consulta el modelo por origen/capacidad; no usa el URI de la pestaña para responder esa consulta.
+- Las notificaciones persistentes se configuran al inicializar cada proceso WebKit mediante `connect_initialize_notification_permissions`.
+
+**Límite crítico que permanece**
+- El diálogo genérico muestra `view.uri()` como «Pestaña», pero el propio mensaje advierte que WebKit no expone a `WebKitPermissionRequest` un origen fiable del frame solicitante.
+- Por tanto, no se puede convertir esa etiqueta en una clave persistente o temporal. En páginas con iframes, la solicitud podría proceder de un tercero.
+- No se encontró una llamada desde el diálogo a `set_temporary` ni a `set_persistent` para conceder permisos. El uso actual de `set_persistent` en Settings es para revocar (decisión `Ask`).
+- La API de consulta de estado sí puede recibir un `security_origin` explícito, pero no resuelve por sí sola la atribución del evento genérico de solicitud.
+
+**Decisión**
+- Mantener el diálogo actual como aprobación/denegación puntual y no añadir «recordar» todavía.
+- No cambiar la política de origen ni asociar solicitudes a `view.uri()`.
+- Antes de implementar persistencia, investigar si cada clase concreta de solicitud expone un origen verificable o si WebKit ofrece un mecanismo de permisos por origen más específico. Si no existe, la persistencia debe quedar deshabilitada para ese tipo.
+- Las notificaciones requieren tratamiento separado por su API de inicialización a nivel de `WebContext`/proceso.
+
+**Pruebas pendientes**
+- [ ] Permiso solicitado desde un iframe del mismo origen.
+- [ ] Permiso solicitado desde un iframe de origen distinto.
+- [ ] Navegación mientras el diálogo está abierto: la respuesta antigua debe denegarse.
+- [ ] Cierre de pestaña con diálogo abierto y con captura activa.
+- [ ] Incógnito: ninguna decisión debe sobrevivir al cierre de sesión.
+- [ ] Notificaciones: allow/deny persistente aplicado antes de crear procesos WebKit.
+- [ ] Archivo corrupto o inseguro: el navegador no debe sustituirlo por una política vacía.
 
 ### 3.2 Protección contra sitios peligrosos — [~] módulos presentes, integración pendiente
 
@@ -273,3 +308,13 @@
 - Auditoría incorporada temporalmente al Plan 1 y luego separada en este documento.
 - El Plan 1 conserva únicamente un enlace a este Plan 2.
 - Los commits de esta reorganización documental se encuentran en la historia de `fix/compilacion`; no implican cambios de código funcional.
+
+### 31-12-2026 — Auditoría detallada de permisos y CI
+
+- Revisados `src/main.rs`, `src/permissions.rs` y `src/permission_store.rs` en `fix/compilacion`.
+- Confirmado: solicitudes conocidas muestran diálogo, desconocidas se deniegan, la navegación invalida respuestas pendientes y el cierre de pestaña limpia decisiones temporales y detiene captura.
+- Confirmado: incógnito usa almacenamiento efímero; persistencia valida el archivo y realiza escritura atómica; notificaciones se aplican al inicializar procesos WebKit.
+- Riesgo pendiente: no hay origen verificable del frame en el evento genérico de solicitud. No conectar decisiones recordadas con el URI de la pestaña.
+- No se modificó código funcional. La tanda fue auditoría estática.
+- CI #485 terminó con éxito: formato, compilación, tests y Clippy aprobados en el commit `6ff63efe803ff92e816deec8fa35c3d981c5272c`.
+- Próximo paso: investigar las APIs específicas de WebKit para atribución de origen y completar pruebas de ciclo de vida; después, pasar a la integración de protección contra sitios peligrosos.
