@@ -145,6 +145,38 @@
 - [ ] Probar URLs permitidas, bloqueadas, desconocidas y fallos de red.
 - [ ] No bloquear navegación hasta validar la clasificación y la política de fallos.
 
+### 3.2.1 Auditoría de protección de navegación — 31-12-2026
+
+**Estado confirmado en `fix/compilacion`**
+- `threat_guard::classify_uri` clasifica solo HTTP/HTTPS, omite URLs malformadas o con credenciales y compara el hostname exacto normalizado.
+- La coincidencia exacta evita falsos positivos por sufijos y subdominios compartidos. No hereda coincidencias a subdominios porque todavía no hay política PSL.
+- `threat_service::start_threat_service_async` carga la caché y actualiza cuando corresponde en un hilo dedicado; ante fallo de red conserva la caché verificada previa. Es una operación de una sola ejecución: el llamador debe iniciarla y consumir su canal.
+- `threat_state` valida checksum local, tamaño, metadatos y frescura. Una caché caducada o con desfase de reloj se conserva como dato, pero el llamador debe tratar su frescura explícitamente.
+- `threat_update` limita HTTPS al catálogo/feed Primary, desactiva redirecciones y compresión, impone límites de tiempo/tamaño y valida el SHA-256 anunciado por el proveedor antes de instalar.
+- `threat_store` instala snapshots verificados de forma atómica y conserva el snapshot anterior ante errores.
+- `main.rs` declara los módulos, pero la revisión completa no encontró llamadas a `start_threat_service_async` ni a `classify_uri`. Por tanto, la lista y el clasificador no protegen actualmente la navegación real.
+- La política actual intercepta `NavigationAction` y `NewWindowAction` en `attach_navigation_policy`, valida esquemas/credenciales y es el punto natural para integrar la decisión local sin crear un segundo interceptor.
+
+**Riesgos y decisiones antes de activar**
+- El SHA-256 se obtiene del catálogo del mismo proveedor mediante HTTPS; detecta corrupción/inconsistencia, pero no equivale a una firma independiente del proveedor. No llamarlo verificación criptográfica de autoría.
+- No tratar ausencia de caché, error de lectura o caché caducada como «sitio seguro». La UI debe distinguir protección activa, lista caducada, lista no disponible y actualización.
+- La decisión de bloqueo debe aplicarse tanto a navegación normal como a ventanas nuevas, y cubrir redirecciones mediante cada nueva decisión de navegación.
+- No bloquear recursos/subrecursos en esta primera fase: el clasificador actual es para destinos de navegación, no un filtro de red completo.
+- No añadir PSL ni otra dependencia hasta definir y probar una política de coincidencia. La coincidencia exacta es conservadora y puede no detectar subdominios de dominios listados.
+- No realizar I/O ni red en el callback GTK. Iniciar el servicio fuera del callback y entregar el resultado al hilo GTK mediante el canal o mecanismo equivalente seguro.
+
+**Diseño de integración recomendado (aún no implementado)**
+1. Crear rutas privadas y estables de caché/estado dentro del directorio de datos del perfil normal; decidir expresamente si incógnito comparte la lista verificada de solo lectura o se mantiene sin servicio. No duplicar descargas por perfil.
+2. Iniciar una sola instancia del servicio al arrancar la aplicación normal y consumir el resultado en el hilo GTK sin bloquearlo.
+3. Mantener el snapshot verificado en estado compartido inmutable y compartirlo con cada `WebView`.
+4. Extender el `connect_decide_policy` existente: si hay coincidencia exacta, ignorar la navegación y mostrar advertencia clara con hostname; si no hay lista o está caducada, aplicar la política explícita de disponibilidad, sin fingir que la comprobación fue positiva.
+5. Añadir controles para continuar una vez o volver atrás solo después de definir el modelo de excepciones, su duración y almacenamiento. No crear una lista blanca persistente implícita.
+6. Añadir pruebas unitarias de decisión/estado y pruebas manuales de navegación, nueva ventana, redirección, caché ausente/caducada y fallo de actualización.
+
+**No realizado en esta tanda**
+- No se modificó código funcional, no se activó el bloqueo y no se afirmó protección en tiempo real.
+- No se añadieron crates ni se ejecutó compilación local. CI #485 continúa siendo la última verificación exitosa conocida del código funcional.
+
 ### 3.3 Traducción del navegador — [~] integración incompleta
 
 **Lo que existe**
@@ -318,3 +350,12 @@
 - No se modificó código funcional. La tanda fue auditoría estática.
 - CI #485 terminó con éxito: formato, compilación, tests y Clippy aprobados en el commit `6ff63efe803ff92e816deec8fa35c3d981c5272c`.
 - Próximo paso: investigar las APIs específicas de WebKit para atribución de origen y completar pruebas de ciclo de vida; después, pasar a la integración de protección contra sitios peligrosos.
+
+### 31-12-2026 — Auditoría de protección de navegación
+
+- Revisados `threat_guard.rs`, `threat_list.rs`, `threat_metadata.rs`, `threat_store.rs`, `threat_state.rs`, `threat_update.rs`, `threat_worker.rs`, `threat_service.rs` y `attach_navigation_policy` de `main.rs`.
+- Confirmado: los módulos de lista, integridad, actualización, caché y clasificación existen; no se encontró integración de `start_threat_service_async` ni `classify_uri` en el navegador.
+- Decisión: reutilizar el interceptor de navegación actual; no añadir otro callback paralelo ni dependencias todavía.
+- Se documentó el límite de SHA-256 servido por el mismo proveedor HTTPS: no es firma independiente. También se registró política de caché caducada/no disponible y la necesidad de no bloquear el hilo GTK.
+- No se modificó código funcional. Auditoría estática únicamente.
+- Siguiente paso: definir e implementar estado de protección y arranque único del servicio; después conectar la clasificación al interceptor existente y ejecutar CI.
