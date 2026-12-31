@@ -2,12 +2,12 @@
 
 > **Documento único de seguimiento.** Este archivo sustituye los planes anteriores de Kalsit; no mantener hojas de ruta paralelas.
 >
-> - Rama de trabajo: `ui/pestanas-propias`
+> - Rama activa de integración: `fix/compilacion` (derivada de `ui/pestanas-propias`).
 > - Repositorio: `Noble-6-B312/Kalsit-browser`
 > - Plataforma de desarrollo/prueba principal: Debian 13, KDE, Wayland.
 > - Editor habitual: Zed.
 > - Compilación y pruebas locales: las ejecuta el usuario.
-> - Restricciones: no modificar `main`, no crear PR ni fusionar ramas sin petición expresa y no usar ni depender de GitHub Actions.
+> - Restricciones: no modificar `main`, no crear PR ni fusionar ramas sin petición expresa. GitHub Actions se usa como verificación complementaria; no sustituye las pruebas locales del usuario.
 
 ## Cómo mantener este plan
 
@@ -94,7 +94,7 @@ Este estado refleja los datos comunicados y las revisiones anteriores; debe actu
 - [x] Proyecto Rust con GTK4/libadwaita y WebKitGTK.
 - [x] Rama de trabajo definida: `ui/pestanas-propias`.
 - [x] Política de no tocar `main`.
-- [x] Política de no depender de GitHub Actions.
+- [x] CI complementario en GitHub Actions; las pruebas locales siguen siendo responsabilidad del usuario.
 - [x] El usuario realiza la compilación y las pruebas en Debian.
 - [ ] Documentar con precisión las versiones efectivas de Rust, GTK, WebKitGTK y dependencias del entorno de compilación.
 - [ ] Revisar dependencias directas y transitivas, licencias, mantenimiento y superficie de ataque.
@@ -2516,3 +2516,90 @@ No crear una pantalla con controles decorativos. Cada ajuste visible debe leer s
 - Decisión provisional: no importar el motor completo de Orion. Usarlo como referencia de arquitectura y comportamiento; evaluar una capa de compatibilidad acotada de Kalsit sobre las APIs nativas de WebKitGTK, con gestor propio, permisos granulares y pruebas por API. No prometer compatibilidad amplia hasta verificar extensiones reales.
 - Fuentes de investigación: [WebKitWebExtension](https://webkitgtk.org/reference/webkit2gtk/2.24.1/WebKitWebExtension.html), [GNOME Web/Epiphany](https://wiki.gnome.org/Apps/Web/Docs/FrequentlyAskedQuestions), [implementación parcial de WebExtensions en Epiphany](https://blog.tingping.se/2022/06/29/WebExtensions-Epiphany.html), [repositorio archivado de Orion Linux](https://github.com/kagisearch/orion-linux) y [anuncio de archivo de Orion](https://blog.kagi.com/update-orion-linux-windows).
 - **Estado:** solo documentación y revisión de fuentes. No se modificó la UI ni el runtime de extensiones; no se compiló ni se ejecutaron pruebas. Sin cambios en `main`, PR o Actions.
+
+
+---
+
+# Registro de auditoría y consolidación — 31-12-2026
+
+Este registro añade el estado de la rama de integración y la auditoría estática realizada el 31-12-2026. No sustituye las decisiones técnicas anteriores. Los hallazgos marcados como revisión estática no equivalen a pruebas de ejecución.
+
+## Rama de integración y CI
+
+- Rama activa propuesta: `fix/compilacion`, derivada directamente de `ui/pestanas-propias`.
+- Comparación confirmada: `fix/compilacion` está 19 commits por delante y 0 por detrás de `ui/pestanas-propias`.
+- No se ha modificado `main`, no se ha creado PR ni se ha realizado merge.
+- CI #477, commit `4e0ddec165a472c39b3962cf9b6a3babb84e6cb6`: formato, compilación, pruebas y Clippy aprobados. Resultado de pruebas: 138/138.
+- La compilación y las pruebas de CI no certifican el comportamiento manual de las funciones ni la integración completa con WebKit.
+- El workflow aplica rustfmt y puede guardar automáticamente correcciones en la rama. Debe simplificarse: los cambios de formato deben llegar en commits controlados y CI debe verificar, no reescribir el código. Revisar también permisos de escritura del workflow.
+- `Cargo.toml` conserva `rust-version = "1.85"`, mientras las dependencias GTK usadas por el CI requirieron un toolchain estable más reciente. Investigar y corregir el MSRV declarado con una versión mínima realmente comprobada; no adivinarla.
+
+## Auditoría funcional estática
+
+### Permisos por sitio — [~] incompletos
+
+- Existen módulos de permisos y almacenamiento, validación de origen, decisiones temporales/persistentes y pruebas unitarias.
+- La integración visible en `main.rs` no completa todavía el ciclo de decisión: solicitar, permitir temporalmente, recordar, revocar y limpiar al cerrar pestañas/sesiones.
+- El diálogo actual permite o deniega la solicitud, pero la revisión no encontró conectado el guardado de decisiones persistentes ni el flujo temporal completo desde la UI.
+- Siguiente trabajo: documentar el ciclo de vida por tipo de permiso, origen y perfil; conectar los controles solo después de definir dónde se guardan y cuándo se eliminan. Añadir pruebas de aislamiento entre perfiles persistentes e incógnito.
+
+### Protección contra sitios peligrosos — [~] módulos presentes, integración pendiente
+
+- Hay módulos separados para listas, metadatos, almacenamiento, estado, actualización, worker y servicio.
+- La revisión de `main.rs` no encontró la llamada que clasifica cada URI durante la navegación ni el arranque del servicio de protección. Por tanto, la presencia de esos módulos no demuestra que la navegación esté protegida.
+- Siguiente trabajo: definir el punto único de intercepción de navegación, comprobar actualización/antigüedad de listas, política de fallos, falsos positivos y avisos; probar URLs permitidas, bloqueadas, desconocidas y fallos de red. No bloquear navegación hasta verificar que la lista y la clasificación están disponibles y son correctas.
+
+### Traducción — [~] extracción de página presente; motor e integración incompletos
+
+- `translation.rs` y `translation_page.rs` contienen estructuras de trabajo y adaptación de contenido.
+- La revisión de `main.rs` de `fix/compilacion` no encontró integración completa del worker/motor ni del enrutador por pestaña.
+- Existe un archivo `translation_router.rs` en otra línea de desarrollo, pero no está conectado al `main.rs` revisado. Debe recuperarse y auditarse antes de integrarlo.
+- La POC local `experiments/translation-ct2rs` permanece separada y no debe reemplazarse ni sincronizarse automáticamente desde ramas remotas.
+- Siguiente trabajo: primero integrar y probar el ciclo de vida por pestaña/generación; después conectar el motor local cuando la POC haya superado sus pruebas de calidad, rendimiento y empaquetado. No incorporar CTranslate2 al `Cargo.toml` principal antes de esa decisión.
+
+### Perfiles — [~] base existente; migración de identidad pendiente
+
+- Hay separación entre almacenamiento persistente y sesiones privadas, con directorios XDG y configuración de WebKit.
+- Los identificadores y rutas históricas aún incluyen `rhovian-browser` / `dev.rhovian.Browser`.
+- No cambiar rutas ni App ID sin diseñar migración y compatibilidad con datos existentes (marcadores, historial, descargas, cookies, configuración y perfiles).
+
+### Descargas e historial — [~] requieren pruebas funcionales
+
+- Los módulos tienen lógica propia y pruebas, y la rama pasó CI.
+- Falta una validación manual documentada del flujo completo: descarga normal, cancelación, nombre duplicado, destino no disponible, errores, persistencia y apertura del archivo; y para historial, registro, navegación privada, borrado y persistencia.
+
+## Estado de ramas y política de consolidación
+
+- `fix/compilacion`: rama de integración activa recomendada; mantenerla como destino de los siguientes cambios revisados.
+- `ui/pestanas-propias`: base inmediata de `fix/compilacion`; conservar como referencia hasta cerrar la consolidación.
+- `ui/tab-strip-separation`: conserva cambios exclusivos en `src/tab_strip.rs` y `src/main.rs`. Revisar esos cambios en diff y recuperar solo lo compatible; no fusionar la rama completa.
+- `ui/kalsit-browser-chrome`, `ui/new-tab-experience` y `ui/adw-tab-view`: ramas históricas de UI. Mantener sin borrar hasta verificar que sus cambios útiles están representados en la rama activa.
+- `poc/conversion-marian`: mantener aislada. Su diferencia exclusiva detectada incluye `experiments/translation-ct2rs/README.md` y `convert_checkpoint.py`; comparar con la POC local antes de cualquier recuperación.
+- No borrar, renombrar ni fusionar ramas como parte de la limpieza inicial. Primero inventariar commits y archivos exclusivos, recuperar cambios útiles con commits pequeños y volver a comparar.
+- No sincronizar el árbol local del usuario desde GitHub ni sobrescribir la POC local. La fuente local de la POC sigue siendo la referencia de trabajo.
+
+## Propuesta de organización
+
+Mantener un único documento maestro: este `docs/KALSIT-PLAN.md`. Mantener una sola rama activa de integración (`fix/compilacion`) y conservar `main` como estable. Las ramas antiguas pasan a ser referencias históricas, no destinos de desarrollo paralelo. La POC de traducción continúa separada por su ciclo experimental.
+
+Cada tanda que se cierre debe registrar aquí:
+1. objetivo y alcance;
+2. archivos y commits afectados;
+3. revisión estática y riesgos;
+4. resultado real de CI y pruebas locales (sin confundirlos);
+5. limitaciones conocidas;
+6. siguiente tarea concreta.
+
+## Orden de consolidación acordado
+
+1. [ ] Auditar los cambios exclusivos de `ui/tab-strip-separation` y recuperar de forma selectiva `src/tab_strip.rs` y los cambios relacionados de `src/main.rs`.
+2. [ ] Comparar los commits que existen en `main` y no en `fix/compilacion`; recuperar selectivamente los recursos de marca y el enrutador de traducción si siguen siendo necesarios. No fusionar `main`.
+3. [ ] Corregir el workflow para que CI solo verifique formato, compilación, tests y Clippy; eliminar el auto-commit de rustfmt.
+4. [ ] Alinear el MSRV declarado con las dependencias y el toolchain mínimo realmente comprobado.
+5. [ ] Completar el ciclo de permisos por sitio y sus pruebas.
+6. [ ] Integrar la protección de navegación con una política segura ante fallos.
+7. [ ] Integrar traducción por pestaña y después evaluar el motor CT2RS sin mezclar la POC con el navegador.
+8. [ ] Probar manualmente descargas, historial, perfiles e incógnito.
+9. [ ] Solo después de revisar diferencias y obtener autorización explícita, proponer una consolidación hacia `main`.
+
+**Estado de esta auditoría:** revisión estática remota de GitHub y consulta del resultado CI #477. No se ejecutó el navegador, no se hicieron pruebas manuales, no se compiló en el equipo del usuario y no se modificó código funcional durante esta auditoría.
