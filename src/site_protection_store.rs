@@ -5,8 +5,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rhovian_browser::permissions::OriginKey;
 use crate::site_protection::{Protection, SiteProtectionDocument};
+use rhovian_browser::permissions::OriginKey;
 
 const MAX_DOCUMENT_BYTES: u64 = 256 * 1024;
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
