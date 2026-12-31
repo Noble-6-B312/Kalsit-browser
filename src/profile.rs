@@ -238,3 +238,10 @@ mod tests {
         fs::remove_dir_all(root).expect("temporary directory removed");
     }
 }
+
+/// Prepare the private directory and return the separate site-protection preferences path.
+pub fn site_protection_store_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir().join("rhovian-browser").join("site-protection");
+    prepare_directory(&directory)?;
+    Ok(directory.join("preferences.json"))
+}

@@ -7,6 +7,8 @@ pub mod threat_guard;
 pub mod threat_list;
 pub mod threat_metadata;
 pub mod threat_runtime;
+pub mod site_protection;
+pub mod site_protection_store;
 pub mod threat_service;
 pub mod threat_state;
 pub mod threat_store;

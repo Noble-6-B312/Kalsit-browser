@@ -509,3 +509,15 @@
 - Incógnito: instancia efímera del modelo/overlay en memoria, no carga ni escribe el almacén persistente; al cerrar la sesión privada desaparecen sus cambios. No reutilizar el ID de pestaña como identidad de origen ni permitir herencia a subdominios.
 - Antes de implementar: decidir catálogo/IDs estables y versión del esquema; definir migración/rechazo de versiones futuras; añadir pruebas para normalización IDN, puertos, HTTP frente a HTTPS, subdominios, origen inválido, precedencia global/sitio, corrupción, escritura fallida y aislamiento privado.
 - Esta nota es diseño/auditoría; no introduce aún código ni controles operativos. La CI del panel sigue siendo el bloqueo previo.
+
+
+### Primera implementación — modelo y almacén de preferencias del centro de protección (31-12-2026)
+
+- CI del panel: ejecución `53014268225` completada con éxito en Debian; formato, compilación, pruebas y Clippy aprobados.
+- Se incorporan `site_protection` y `site_protection_store`, independientes de `permissions` y `permission_store`.
+- Catálogo tipado: sitios peligrosos, rastreadores, anuncios, cookies de terceros, huella digital, scripts y actualización HTTPS.
+- Precedencia: override del origen exacto → valor global → valor predeterminado de preferencia. Los valores son intención guardada, no prueba de que exista un motor activo.
+- Los orígenes se validan con `OriginKey`; no hay herencia a subdominios. Se rechazan esquemas no HTTP(S), credenciales y serializaciones no canónicas.
+- El almacén es JSON versionado, límite 256 KiB, rechazo de symlinks/archivos no regulares/corrupción/campos desconocidos, escritura temporal atómica y permisos Unix 0600. Incógnito usa `SiteProtectionStore::ephemeral()` sin ruta ni escritura en disco.
+- Ruta persistente separada: `~/.local/share/rhovian-browser/site-protection/preferences.json` (XDG real a través de GLib).
+- Esta tanda implementa modelo y persistencia; no conecta aún los toggles del panel ni afirma que rastreadores/anuncios/huella/scripts/HTTPS estén protegidos. Integración con motores y UI queda pendiente tras CI.
