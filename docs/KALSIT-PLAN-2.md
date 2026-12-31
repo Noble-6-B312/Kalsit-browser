@@ -177,6 +177,42 @@
 - No se modificó código funcional, no se activó el bloqueo y no se afirmó protección en tiempo real.
 - No se añadieron crates ni se ejecutó compilación local. CI #485 continúa siendo la última verificación exitosa conocida del código funcional.
 
+
+### 3.2.2 Preparación de integración y revisión de duplicación — 31-12-2026
+
+**Ciclo de vida confirmado**
+- La aplicación construye el perfil persistente dentro de `app.connect_activate`, después de evitar crear una segunda ventana si ya existe `BrowserController`.
+- `profile::threat_cache_paths()` prepara un directorio privado `rhovian-browser/threats` con rutas `primary.json` y `state.json`; el estado versión 2 puede apuntar a un snapshot inmutable `primary-<sha256>.json` dentro del mismo directorio.
+- Las pestañas normales y las pestañas relacionadas comparten la sesión/contexto de la ventana. Incógnito crea una sesión efímera y un `PermissionManager` efímero; la protección de amenazas no debe crear una descarga por pestaña ni por perfil.
+- `append_tab` es el punto común de creación de WebViews normales y relacionadas. El interceptor actual está conectado allí; no hace falta añadir otro interceptor.
+- `BrowserController` controla la ventana y su ciclo de vida. El servicio debe iniciarse una vez por activación de ventana principal y el estado compartido debe vivir al menos tanto como las WebViews.
+
+**Duplicación detectada para resolver antes de implementar**
+- `threat_service::start_threat_service_async` ya implementa carga de caché + política de actualización + resultado único.
+- `threat_worker::load_cache_async` y `threat_worker::refresh_async` exponen caminos alternativos de carga/actualización que no aparecen conectados al UI; `threat_service` ya reutiliza `threat_worker::refresh_versioned_snapshot` internamente.
+- Decisión provisional: usar `threat_service` como orquestador único y mantener en `threat_worker` solo las primitivas internas de I/O/versionado necesarias. No borrar todavía las APIs alternativas: confirmar todas sus referencias en una revisión completa y añadir tests antes de retirar código.
+
+**Diseño de integración refinado**
+- Crear un único estado de protección compartido por ventana, con estado explícito `Loading`, `ReadyFresh`, `ReadyStale`, `Unavailable` y `UpdateFailed`; el snapshot utilizable se conserva separado del estado de actualización.
+- Arrancar `start_threat_service_async` una sola vez tras preparar las rutas del perfil persistente. No arrancar en `append_tab`, en callbacks de navegación ni para cada pestaña.
+- Sondear el `Receiver` desde el main loop GTK con un timeout breve/no bloqueante y detener el sondeo cuando llegue el resultado; no bloquear esperando `recv()` en el hilo GTK.
+- Pasar una referencia compartida al estado de protección al contexto de creación de pestañas (o agruparlo en el contexto de ventana) para que todas las WebViews usen el mismo snapshot.
+- Incógnito: reutilizar solo el snapshot verificado ya cargado en memoria, si la política y el aislamiento de privacidad lo permiten; nunca iniciar una descarga separada ni persistir decisiones/excepciones desde una sesión privada. Si no se puede garantizar esa separación, dejar la protección explícitamente no disponible en incógnito hasta definirlo.
+- Para una coincidencia, interceptar tanto navegación como nueva ventana, ignorar la decisión y presentar una página/diálogo de advertencia que no exponga query strings ni credenciales. No añadir bypass persistente en esta fase.
+- Antes de declarar «protección activa», mostrar claramente si el snapshot está fresco, caducado o ausente. Un fallo de actualización conserva el último snapshot verificado; no lo convierte en fresco.
+
+**Próxima tanda de implementación**
+1. Añadir el estado de runtime de protección y sus pruebas unitarias, sin tocar todavía el comportamiento de navegación.
+2. Integrar el arranque único del servicio y el sondeo no bloqueante en la activación de la ventana.
+3. Compartir el estado con `append_tab` y sus llamadas de creación relacionadas.
+4. Conectar la clasificación al interceptor existente y añadir pruebas de regresión de navegación y nueva ventana.
+5. Ejecutar CI completo; revisar diff y errores antes de continuar.
+
+**Límites de esta revisión**
+- Revisión estática de GitHub; no se compiló localmente ni se ejecutó la aplicación.
+- No se modificó código funcional ni se añadieron dependencias.
+- Las referencias globales de `load_cache_async` y `refresh_async` deben confirmarse en el árbol completo antes de retirar o consolidar esas funciones.
+
 ### 3.3 Traducción del navegador — [~] integración incompleta
 
 **Lo que existe**
@@ -359,3 +395,11 @@
 - Se documentó el límite de SHA-256 servido por el mismo proveedor HTTPS: no es firma independiente. También se registró política de caché caducada/no disponible y la necesidad de no bloquear el hilo GTK.
 - No se modificó código funcional. Auditoría estática únicamente.
 - Siguiente paso: definir e implementar estado de protección y arranque único del servicio; después conectar la clasificación al interceptor existente y ejecutar CI.
+
+### 31-12-2026 — Preparación del runtime de protección
+
+- Revisados el ciclo de activación de la ventana, `BrowserController`, `append_tab`, `profile::threat_cache_paths`, `threat_service` y `threat_worker`.
+- Confirmado: existe ruta privada única para caché y estado; las pestañas normales/relacionadas comparten contexto y el servicio debe ser por ventana, no por pestaña.
+- Detectadas APIs alternativas de carga/actualización en `threat_worker`; se propone `threat_service` como único orquestador y mantener primitivas internas hasta verificar referencias completas.
+- Se especificó estado runtime fresco/caducado/no disponible, sondeo no bloqueante del canal y política explícita para incógnito.
+- No se modificó código funcional. Próxima tanda: implementar estado runtime y pruebas unitarias antes de conectar el interceptor.
