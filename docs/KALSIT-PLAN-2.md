@@ -413,3 +413,10 @@
 - Añadidas siete pruebas unitarias para estado inicial, caché fresca/caducada, fallo de actualización con caché, ausencia de caché, snapshot compartido y re-verificación fallida.
 - Registrado el módulo en `main.rs`, pero aún no está conectado a la activación de ventana ni al interceptor de navegación.
 - No se ejecutó compilación ni tests: los cambios son remotos en GitHub. Requieren verificación CI antes de conectar el runtime.
+
+### 31-12-2026 — Corrección de formato del runtime
+
+- La primera ejecución CI #488 falló únicamente en `cargo fmt --all -- --check`; compilación, tests y Clippy quedaron omitidos por la secuencia del workflow.
+- El diff indicó dos ajustes de formato en `src/threat_runtime.rs` (variante `Unavailable` y estructura del `match`).
+- Corregidos ambos ajustes en el commit `380e178e33d489104fc46b53bb8ef161e054e964`; CI #489 quedó en cola al registrar esta nota.
+- No hay evidencia todavía de compilación ni de ejecución de las siete pruebas. No conectar el runtime a navegación hasta obtener CI completo satisfactorio.
