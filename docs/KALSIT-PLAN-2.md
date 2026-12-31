@@ -77,8 +77,16 @@
 - Pruebas unitarias de componentes.
 
 **Hallazgo**
-- La integración visible en `main.rs` no completa el ciclo de solicitar, permitir temporalmente, recordar, revocar y limpiar al cerrar pestañas/sesiones.
-- El diálogo actual permite o deniega la solicitud, pero la revisión no encontró conectado el guardado de decisiones persistentes ni el flujo temporal completo desde la UI.
+- El diálogo actual permite o deniega la solicitud presente. El propio texto del diálogo advierte que todavía no se guarda una preferencia temporal ni permanente.
+- `PermissionManager::set_temporary` existe, pero no se usa desde el flujo de UI revisado. `set_persistent` se utiliza en el panel para revocar una entrada a `Ask`, pero no se encontró un camino de concesión persistente desde el diálogo.
+- La UI de ajustes puede mostrar y revocar entradas persistentes; al no haber flujo de concesión conectado, la lista puede estar vacía en el uso normal.
+- El almacén de permisos sí implementa validación, escritura atómica, permisos de archivo restrictivos y rechazo de archivos corruptos/symlinks.
+- El manejador usa el URI de la pestaña como contexto visible, pero WebKit no expone un origen del frame solicitante en la interfaz genérica `WebKitPermissionRequest`; la API de `UserMediaPermissionRequest` expone los indicadores de audio/vídeo, no un método de origen. Por ello, una solicitud podría proceder de un iframe de otro origen. No se debe guardar una decisión bajo el origen de la pestaña sin una forma fiable de atribuir el solicitante.
+
+**Decisión de seguridad**
+- Mantener el comportamiento actual de resolver solo la solicitud actual hasta confirmar una atribución fiable del origen.
+- No conectar `set_temporary` ni `set_persistent` usando automáticamente `view.uri()`: eso podría conceder a un sitio principal un permiso solicitado por contenido incrustado de terceros.
+- Diseñar la futura UI de permisos por tipo de capacidad y con origen verificable; si WebKit no lo proporciona, conservar el permiso de una sola solicitud o denegar el recuerdo persistente.
 
 **Siguiente trabajo**
 - [ ] Documentar ciclo de vida por tipo de permiso, origen y perfil.
