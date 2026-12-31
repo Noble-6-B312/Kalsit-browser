@@ -55,6 +55,17 @@
 - [ ] Investigar `rust-version = "1.85"` en `Cargo.toml`: las dependencias GTK usadas en CI requirieron un toolchain estable posterior. Determinar el MSRV mínimo real y actualizar la declaración solo con evidencia.
 - [ ] Mantener formato, compilación, tests y Clippy como verificaciones automáticas.
 
+## 2.1 Ajustes de CI y reproducibilidad — 31-12-2026
+
+- Commit del workflow: `4abaedad9aadb6c9343c086a25fb97e7c5ba8657` elimina el autoformato y el auto-commit. CI ahora ejecuta `cargo fmt --all -- --check`, compilación, pruebas y Clippy sin reescribir archivos.
+- Commit: `6ff63efe803ff92e816deec8fa35c3d981c5272c` reduce permisos del token a `contents: read`, omite ejecuciones por cambios exclusivamente documentales y configura cancelación de ejecuciones obsoletas de la misma rama.
+- Ejecución más reciente al registrar: [CI #485](https://github.com/Noble-6-B312/Kalsit-browser/actions/runs/53006898311), todavía en curso. No declarar aprobado hasta obtener su conclusión.
+- Se comprobó que `Cargo.lock` no está versionado en `fix/compilacion`. Para una aplicación ejecutable conviene mantenerlo en el repositorio y usar `cargo check --locked` / `cargo test --locked` en CI una vez generado y revisado localmente.
+- `Cargo.toml` declara `rust-version = "1.85"`, pero una ejecución anterior con Rust 1.85 falló porque las dependencias GTK seleccionadas requerían una versión posterior. La CI ya usa Rust estable; no se cambia aún el MSRV hasta identificar y comprobar el mínimo real.
+- [ ] Generar y revisar `Cargo.lock` en el árbol local del usuario; no inventar ni fabricar el archivo desde una revisión remota.
+- [ ] Determinar el MSRV real y alinear `rust-version`.
+- [ ] Tras añadir el lockfile, usar flags `--locked` en CI para impedir resolución silenciosa de dependencias.
+
 ## 3. Auditoría funcional
 
 ### 3.1 Permisos por sitio — [~] incompletos
