@@ -3935,6 +3935,7 @@ fn main() -> gtk::glib::ExitCode {
         let permissions_for_new_window = Rc::clone(&permission_manager);
         let history_for_new_window = Rc::clone(&history);
         let history_list_for_new_window = history_list.clone();
+        let threat_runtime_for_new_window = Rc::clone(&threat_runtime);
         let menu_for_new_window = main_menu.clone();
         menu_new_window.connect_clicked(move |_| {
             open_secondary_window(
@@ -3945,7 +3946,7 @@ fn main() -> gtk::glib::ExitCode {
                 Rc::clone(&permissions_for_new_window),
                 Rc::clone(&history_for_new_window),
                 &history_list_for_new_window,
-                Rc::clone(&threat_runtime),
+                Rc::clone(&threat_runtime_for_new_window),
             );
             menu_for_new_window.popdown();
         });
