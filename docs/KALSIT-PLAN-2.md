@@ -176,6 +176,31 @@
 - [ ] Comparar contra el árbol local de la POC antes de cualquier recuperación.
 - No copiar archivos remotos encima del trabajo local.
 
+## 4.1 Revisión de cambios exclusivos de `main`
+
+**Comparación registrada**
+- Base de comparación: `a1bf1a3b51d8cca4ef5995c969ffea17c5780fac`.
+- La comparación remota indicó cuatro commits exclusivos de `main` frente a `fix/compilacion`; la historia general sigue divergida.
+- No se hizo merge ni se copiaron archivos.
+
+**Enrutador de traducción**
+- Commit revisado: [`7ba42e2`](https://github.com/Noble-6-B312/Kalsit-browser/commit/7ba42e2093605973ef84d41e8b806bd07e620263).
+- Añade `src/translation_router.rs`: asignación de lotes a pestaña/generación, cancelación de trabajo obsoleto, límite global de 16 lotes y tres pruebas unitarias.
+- La implementación parece una pieza útil para el diseño de traducción compartida, pero no está conectada a `main.rs`, no hay llamadas a `reserve`/`route` ni integración del worker en la rama activa.
+- **Decisión:** no copiar un módulo aislado que no presta servicio todavía. Recuperarlo cuando se implemente el flujo real del worker por pestaña; adaptar y probar en conjunto con `translation.rs` y el ciclo de vida de las páginas.
+
+**Recursos gráficos**
+- Se revisaron los SVG sociales Discord, GitHub, Steam y YouTube. Son archivos sueltos; no se encontraron referencias a esos nombres en el `main.rs` antiguo ni en el código activo revisado.
+- El SVG del dragón también existe en la rama activa, aunque su blob difiere del que está en `main`; no reemplazar la identidad visual activa sin comparación visual y aprobación.
+- Los archivos `1798245470604.jpg` y `kalsit-fondo.png` son recursos binarios. La consulta de texto no permite verificar su contenido visual ni su uso.
+- **Decisión:** no importar recursos sin referencia funcional o validación visual. Si se decide usarlos en «Acerca de Kalsit» o fondos, revisar licencia, procedencia, dimensiones y propósito primero.
+
+**Dependencias**
+- Ninguno de estos cambios justifica añadir una dependencia nueva. El router usa la biblioteca estándar de Rust y tipos ya existentes.
+
+**Resultado**
+- No hay un cambio funcional listo para recuperar de forma aislada. Se conserva `main` intacta y se difiere el router hasta integrar el motor de traducción.
+
 ## 5. Organización objetivo
 
 - Un documento general: `docs/KALSIT-PLAN.md`.
@@ -199,6 +224,13 @@
 10. [ ] Solo con autorización explícita, preparar una propuesta de consolidación hacia `main`.
 
 ## 7. Registro de tandas
+
+### 31-12-2026 — Revisión de cambios exclusivos de main
+
+- Se comparó `main` con `fix/compilacion` y se inspeccionaron los cambios exclusivos visibles.
+- Se evaluó el router de traducción; tiene pruebas aisladas, pero no está conectado al worker ni al navegador.
+- Los SVG sociales no tienen referencias detectadas; los fondos binarios no pudieron validarse visualmente mediante la revisión de texto.
+- Decisión: no copiar código ni recursos huérfanos. Mantener `main` intacta y posponer el router hasta integrar el motor de traducción.
 
 ### 31-12-2026 — Revisión de ui/tab-strip-separation
 
