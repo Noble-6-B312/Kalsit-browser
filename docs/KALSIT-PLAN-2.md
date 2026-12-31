@@ -403,3 +403,13 @@
 - Detectadas APIs alternativas de carga/actualización en `threat_worker`; se propone `threat_service` como único orquestador y mantener primitivas internas hasta verificar referencias completas.
 - Se especificó estado runtime fresco/caducado/no disponible, sondeo no bloqueante del canal y política explícita para incógnito.
 - No se modificó código funcional. Próxima tanda: implementar estado runtime y pruebas unitarias antes de conectar el interceptor.
+
+### 31-12-2026 — Primer estado runtime de protección
+
+- Creado `src/threat_runtime.rs` como capa de estado en memoria, sin GTK, filesystem ni red.
+- El runtime distingue `Loading`, `ActiveFresh`, `ActiveStale`, `Unavailable` y `UpdateFailed` (conservando la frescura de la caché anterior).
+- El snapshot verificado se conserva mediante `Arc<CachedThreatList>` para compartirlo entre pestañas sin copiar la lista ni iniciar trabajadores duplicados.
+- `classify()` devuelve `None` si no hay caché verificada; no convierte la ausencia de datos en `NoMatch` ni en una afirmación de seguridad.
+- Añadidas siete pruebas unitarias para estado inicial, caché fresca/caducada, fallo de actualización con caché, ausencia de caché, snapshot compartido y re-verificación fallida.
+- Registrado el módulo en `main.rs`, pero aún no está conectado a la activación de ventana ni al interceptor de navegación.
+- No se ejecutó compilación ni tests: los cambios son remotos en GitHub. Requieren verificación CI antes de conectar el runtime.
