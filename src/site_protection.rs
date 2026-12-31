@@ -111,7 +111,11 @@ impl SiteProtectionDocument {
 
     pub fn set_site(&mut self, origin: OriginKey, protection: Protection, enabled: bool) {
         let inherited_value = self.global_value(protection);
-        let site = match self.sites.iter_mut().find(|site| site.origin == origin.as_str()) {
+        let site = match self
+            .sites
+            .iter_mut()
+            .find(|site| site.origin == origin.as_str())
+        {
             Some(site) => site,
             None => {
                 self.sites.push(SiteProtectionOverride {
@@ -226,7 +230,10 @@ mod tests {
         );
         document.sites.clear();
         document.schema_version += 1;
-        assert_eq!(document.validate(), Err(SiteProtectionDocumentError::UnsupportedVersion));
+        assert_eq!(
+            document.validate(),
+            Err(SiteProtectionDocumentError::UnsupportedVersion)
+        );
     }
 
     #[test]
