@@ -494,3 +494,7 @@
 - Se muestran rastreadores, anuncios, cookies de terceros, huella digital, scripts y política HTTPS como pendientes explícitos; no se presentan interruptores falsos ni se afirma que esos motores ya existan.
 - **Alcance aún incompleto:** el escudo/panel es la primera fase visual y de lectura. Todavía no hay toggles operativos, preferencias globales/por sitio, persistencia de excepciones, ni controles efímeros de incógnito. La protección contra sitios peligrosos sigue siendo la política de navegación ya integrada y no tiene un switch de desactivación desde el panel.
 - CI del nuevo commit `b9f7a1c` lanzada como run `53014016881`; se encontraba en cola al registrar esta nota. Código todavía no verificado por esa ejecución.
+
+
+- Seguimiento CI del panel: la primera ejecución `53014016881` falló únicamente en `cargo fmt --all -- --check`; no llegó a compilación, pruebas ni Clippy. El log identificó diferencias de formato en el nuevo helper `refresh_threat_panel`, no un error de compilación.
+- Se aplicó el formato exacto indicado por rustfmt en commit `e942fe819b43200cf5ed48ecb87cac1e8ca87b69`. La validación completa del panel queda pendiente de la siguiente CI; no declarar el cambio validado hasta que finalicen compilación, tests y Clippy.
