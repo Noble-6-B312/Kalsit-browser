@@ -110,6 +110,7 @@ impl SiteProtectionDocument {
     }
 
     pub fn set_site(&mut self, origin: OriginKey, protection: Protection, enabled: bool) {
+        let inherited_value = self.global_value(protection);
         let site = match self.sites.iter_mut().find(|site| site.origin == origin.as_str()) {
             Some(site) => site,
             None => {
@@ -122,7 +123,7 @@ impl SiteProtectionDocument {
                     .expect("site override was just inserted")
             }
         };
-        if enabled == self.global_value(protection) {
+        if enabled == inherited_value {
             site.values.remove(&protection);
         } else {
             site.values.insert(protection, enabled);

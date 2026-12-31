@@ -143,7 +143,9 @@ pub fn save(document: &SiteProtectionDocument, destination: &Path) -> Result<(),
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
             return Err("Se rechazó el destino porque no es un archivo regular".into());
         }
-        Ok(_) => load(destination)?,
+        Ok(_) => {
+            load(destination)?;
+        }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => {
             return Err(format!("No se pudo inspeccionar el destino: {error}"));
