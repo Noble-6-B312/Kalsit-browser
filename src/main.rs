@@ -1558,6 +1558,7 @@ fn refresh_bookmark_bar(
     }
 }
 
+#[allow(clippy::too_many_arguments)] // Mantiene explícitas las dependencias GTK del diálogo.
 fn show_rename_bookmark_dialog(
     parent: Option<&gtk::Window>,
     current_title: &str,
@@ -2128,7 +2129,7 @@ pub(crate) fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture,
 }
 
 thread_local! {
-    pub(crate) static START_SHORTCUTS: std::cell::OnceCell<Option<Rc<RefCell<bookmarks::BookmarkStore>>>> = std::cell::OnceCell::new();
+    pub(crate) static START_SHORTCUTS: std::cell::OnceCell<Option<Rc<RefCell<bookmarks::BookmarkStore>>>> = const { std::cell::OnceCell::new() };
 }
 thread_local! {
     static SEARCH_PROVIDER_BUTTONS: RefCell<Vec<gtk::glib::WeakRef<gtk::MenuButton>>> = const { RefCell::new(Vec::new()) };
@@ -2290,6 +2291,7 @@ pub(crate) fn append_removable_start_shortcut(
     button.add_controller(gesture);
 }
 
+#[allow(clippy::too_many_arguments)] // Contexto de creación de pestaña: se agrupará en una estructura en una refactorización dedicada.
 fn append_tab(
     tab_view: &adw::TabView,
     tabs: &Tabs,
@@ -2724,6 +2726,7 @@ pub(crate) fn add_search_provider_option(
 }
 
 #[cfg(test)]
+#[allow(clippy::items_after_test_module)] // El binario conserva main al final; los tests verifican funciones auxiliares anteriores.
 mod permission_tests {
     use super::{permission_label, permission_origin};
 
@@ -2794,6 +2797,7 @@ mod permission_tests {
     }
 }
 
+#[allow(deprecated)] // FileChooserNative sigue siendo la ruta compatible hasta migrar ambos flujos a GtkFileDialog.
 fn main() -> gtk::glib::ExitCode {
     let app = gtk::Application::builder()
         .application_id(APP_ID)
