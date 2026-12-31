@@ -15,7 +15,9 @@ pub enum ThreatRuntimeStatus {
     Loading,
     ActiveFresh,
     ActiveStale,
-    Unavailable { reason: String },
+    Unavailable {
+        reason: String,
+    },
     UpdateFailed {
         reason: String,
         cache_freshness: CacheFreshness,
@@ -55,19 +57,16 @@ impl ThreatRuntime {
         self.cache = cache.map(Arc::new);
 
         self.status = match update {
-            ThreatUpdateStatus::NotNeeded | ThreatUpdateStatus::Updated(_) => {
-                match freshness {
-                    Some(CacheFreshness::Fresh) => ThreatRuntimeStatus::ActiveFresh,
-                    Some(CacheFreshness::Stale | CacheFreshness::ClockSkew) => {
-                        ThreatRuntimeStatus::ActiveStale
-                    }
-                    None => ThreatRuntimeStatus::Unavailable {
-                        reason: cache_error.unwrap_or_else(|| {
-                            "No hay una lista verificada disponible".to_string()
-                        }),
-                    },
+            ThreatUpdateStatus::NotNeeded | ThreatUpdateStatus::Updated(_) => match freshness {
+                Some(CacheFreshness::Fresh) => ThreatRuntimeStatus::ActiveFresh,
+                Some(CacheFreshness::Stale | CacheFreshness::ClockSkew) => {
+                    ThreatRuntimeStatus::ActiveStale
                 }
-            }
+                None => ThreatRuntimeStatus::Unavailable {
+                    reason: cache_error
+                        .unwrap_or_else(|| "No hay una lista verificada disponible".to_string()),
+                },
+            },
             ThreatUpdateStatus::Failed(reason) => match freshness {
                 Some(cache_freshness) => ThreatRuntimeStatus::UpdateFailed {
                     reason,
