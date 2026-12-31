@@ -42,10 +42,17 @@ pub struct PageSnapshot {
 
 impl PageSnapshot {
     pub fn validate(&self) -> Result<(), &'static str> {
-        if !self.ok || self.token.is_empty() || self.token.len() > 128
-            || !self.token.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.'))
-            || self.count > MAX_PAGE_NODES || self.bytes > MAX_PAGE_SNAPSHOT_BYTES
-            || ((self.count == 0) != (self.bytes == 0)) {
+        if !self.ok
+            || self.token.is_empty()
+            || self.token.len() > 128
+            || !self
+                .token
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.'))
+            || self.count > MAX_PAGE_NODES
+            || self.bytes > MAX_PAGE_SNAPSHOT_BYTES
+            || ((self.count == 0) != (self.bytes == 0))
+        {
             return Err("El documento devolvió una sesión de traducción no válida");
         }
         Ok(())
@@ -69,11 +76,19 @@ pub struct PageTextBatch {
 }
 
 impl PageTextBatch {
-    pub fn validate(&self, snapshot: &PageSnapshot, expected_offset: usize) -> Result<(), &'static str> {
-        if !self.ok || self.token != snapshot.token || self.items.len() > MAX_PAGE_BATCH_NODES
-            || expected_offset > snapshot.count || self.next_offset < expected_offset
+    pub fn validate(
+        &self,
+        snapshot: &PageSnapshot,
+        expected_offset: usize,
+    ) -> Result<(), &'static str> {
+        if !self.ok
+            || self.token != snapshot.token
+            || self.items.len() > MAX_PAGE_BATCH_NODES
+            || expected_offset > snapshot.count
+            || self.next_offset < expected_offset
             || self.next_offset > snapshot.count
-            || self.next_offset - expected_offset != self.items.len() {
+            || self.next_offset - expected_offset != self.items.len()
+        {
             return Err("El lote de texto no corresponde al documento activo");
         }
 
@@ -81,11 +96,14 @@ impl PageTextBatch {
         let mut bytes = 0usize;
         for item in &self.items {
             if item.id as usize != expected_offset + ids.len() + 1
-                || !ids.insert(item.id) || item.text.trim().is_empty()
-                || item.text.contains('\0') {
+                || !ids.insert(item.id)
+                || item.text.trim().is_empty()
+                || item.text.contains('\0')
+            {
                 return Err("El lote contiene texto o identificadores no válidos");
             }
-            bytes = bytes.checked_add(item.text.len())
+            bytes = bytes
+                .checked_add(item.text.len())
                 .ok_or("El tamaño del lote no es válido")?;
             if bytes > MAX_PAGE_BATCH_BYTES {
                 return Err("El lote supera el límite de memoria permitido");
@@ -113,7 +131,9 @@ pub fn get_batch_call(token: &str, offset: usize) -> Result<String, String> {
         return Err("El cursor de traducción no es válido".into());
     }
     let token = serde_json::to_string(token).map_err(|error| error.to_string())?;
-    Ok(format!("window.{PAGE_ADAPTER_GLOBAL}.getBatch({token}, {offset});"))
+    Ok(format!(
+        "window.{PAGE_ADAPTER_GLOBAL}.getBatch({token}, {offset});"
+    ))
 }
 
 /// Build a JSON-safe call into the page-local adapter. The page never receives
@@ -128,14 +148,18 @@ pub fn apply_call(token: &str, translations: &[PageTranslation]) -> Result<Strin
         if item.id == 0 || !ids.insert(item.id) || item.text.contains('\0') {
             return Err("La respuesta contiene datos no válidos".into());
         }
-        bytes = bytes.checked_add(item.text.len()).ok_or("Tamaño de respuesta no válido")?;
+        bytes = bytes
+            .checked_add(item.text.len())
+            .ok_or("Tamaño de respuesta no válido")?;
         if bytes > MAX_PAGE_BATCH_BYTES {
             return Err("La respuesta supera el límite del lote".into());
         }
     }
     let token = serde_json::to_string(token).map_err(|error| error.to_string())?;
     let values = serde_json::to_string(translations).map_err(|error| error.to_string())?;
-    Ok(format!("window.{PAGE_ADAPTER_GLOBAL}.apply({token}, {values});"))
+    Ok(format!(
+        "window.{PAGE_ADAPTER_GLOBAL}.apply({token}, {values});"
+    ))
 }
 
 pub fn restore_call(token: &str) -> Result<String, String> {
@@ -186,8 +210,14 @@ mod tests {
             ok: true,
             token: "document-token-1".into(),
             items: vec![
-                PageTextItem { id: 1, text: "Hola".into() },
-                PageTextItem { id: 2, text: "mundo".into() },
+                PageTextItem {
+                    id: 1,
+                    text: "Hola".into(),
+                },
+                PageTextItem {
+                    id: 2,
+                    text: "mundo".into(),
+                },
             ],
             next_offset: 2,
             done: true,
@@ -205,8 +235,14 @@ mod tests {
             ok: true,
             token: "document-token-1".into(),
             items: vec![
-                PageTextItem { id: 2, text: "segundo".into() },
-                PageTextItem { id: 1, text: "primero".into() },
+                PageTextItem {
+                    id: 2,
+                    text: "segundo".into(),
+                },
+                PageTextItem {
+                    id: 1,
+                    text: "primero".into(),
+                },
             ],
             next_offset: 2,
             done: true,
@@ -216,10 +252,14 @@ mod tests {
 
     #[test]
     fn builds_json_escaped_apply_call() {
-        let call = apply_call("document-token-1", &[PageTranslation {
-            id: 7,
-            text: "Texto \"traducido\"".into(),
-        }]).unwrap();
+        let call = apply_call(
+            "document-token-1",
+            &[PageTranslation {
+                id: 7,
+                text: "Texto \"traducido\"".into(),
+            }],
+        )
+        .unwrap();
         assert!(call.contains("\\\"traducido\\\""));
         assert!(call.contains("document-token-1"));
     }
@@ -227,15 +267,23 @@ mod tests {
     #[test]
     fn rejects_duplicate_or_oversized_page_translations() {
         let duplicate = vec![
-            PageTranslation { id: 1, text: "uno".into() },
-            PageTranslation { id: 1, text: "dos".into() },
+            PageTranslation {
+                id: 1,
+                text: "uno".into(),
+            },
+            PageTranslation {
+                id: 1,
+                text: "dos".into(),
+            },
         ];
         assert!(apply_call("token", &duplicate).is_err());
-        let huge = vec![PageTranslation { id: 1, text: "x".repeat(MAX_PAGE_BATCH_BYTES + 1) }];
+        let huge = vec![PageTranslation {
+            id: 1,
+            text: "x".repeat(MAX_PAGE_BATCH_BYTES + 1),
+        }];
         assert!(apply_call("token", &huge).is_err());
     }
 }
-
 
 /// Coordinates one page's DOM batches with a future translation engine.
 ///
@@ -262,7 +310,9 @@ impl PageTranslationCoordinator {
     /// Invalidate every outstanding result and start a new document session.
     pub fn begin_document(&mut self, snapshot: PageSnapshot) -> Result<u64, &'static str> {
         snapshot.validate()?;
-        self.generation = self.generation.checked_add(1)
+        self.generation = self
+            .generation
+            .checked_add(1)
             .ok_or("Se agotó el contador de documentos de traducción")?;
         self.next_offset = 0;
         self.pending = None;
@@ -283,7 +333,9 @@ impl PageTranslationCoordinator {
     }
 
     pub fn is_done(&self) -> bool {
-        self.snapshot.as_ref().is_some_and(|snapshot| self.next_offset == snapshot.count)
+        self.snapshot
+            .as_ref()
+            .is_some_and(|snapshot| self.next_offset == snapshot.count)
             && self.pending.is_none()
     }
 
@@ -296,7 +348,9 @@ impl PageTranslationCoordinator {
         if batch_id == 0 || self.pending.is_some() {
             return Err("Ya existe un lote pendiente o el identificador no es válido");
         }
-        let snapshot = self.snapshot.as_ref()
+        let snapshot = self
+            .snapshot
+            .as_ref()
             .ok_or("No hay un documento activo para traducir")?;
         batch.validate(snapshot, self.next_offset)?;
         if batch.items.is_empty() {
@@ -308,10 +362,14 @@ impl PageTranslationCoordinator {
             next_offset: batch.next_offset,
             ids: batch.items.iter().map(|item| item.id).collect(),
         };
-        let items = batch.items.iter().map(|item| crate::translation::TranslationBatchItem {
-            id: item.id,
-            text: item.text.clone(),
-        }).collect();
+        let items = batch
+            .items
+            .iter()
+            .map(|item| crate::translation::TranslationBatchItem {
+                id: item.id,
+                text: item.text.clone(),
+            })
+            .collect();
         self.pending = Some(pending);
         Ok(items)
     }
@@ -323,7 +381,9 @@ impl PageTranslationCoordinator {
         batch_id: u64,
         translations: &[crate::translation::TranslatedBatchItem],
     ) -> Result<(String, Vec<PageTranslation>), &'static str> {
-        let pending = self.pending.as_ref()
+        let pending = self
+            .pending
+            .as_ref()
             .ok_or("No hay un lote de traducción pendiente")?;
         if pending.batch_id != batch_id || translations.len() != pending.ids.len() {
             return Err("La respuesta no corresponde al lote pendiente");
@@ -331,23 +391,33 @@ impl PageTranslationCoordinator {
         let mut ids = HashSet::with_capacity(translations.len());
         let mut bytes = 0usize;
         for (translation, expected_id) in translations.iter().zip(&pending.ids) {
-            if translation.id != *expected_id || !ids.insert(translation.id)
-                || translation.text.trim().is_empty() || translation.text.contains('\0') {
+            if translation.id != *expected_id
+                || !ids.insert(translation.id)
+                || translation.text.trim().is_empty()
+                || translation.text.contains('\0')
+            {
                 return Err("La respuesta contiene identificadores o texto no válidos");
             }
-            bytes = bytes.checked_add(translation.text.len())
+            bytes = bytes
+                .checked_add(translation.text.len())
                 .ok_or("El tamaño de la respuesta no es válido")?;
             if bytes > MAX_PAGE_BATCH_BYTES {
                 return Err("La respuesta supera el límite del lote");
             }
         }
 
-        let completed = self.pending.take().expect("pending batch was checked above");
+        let completed = self
+            .pending
+            .take()
+            .expect("pending batch was checked above");
         self.next_offset = completed.next_offset;
-        let values = translations.iter().map(|item| PageTranslation {
-            id: item.id,
-            text: item.text.clone(),
-        }).collect();
+        let values = translations
+            .iter()
+            .map(|item| PageTranslation {
+                id: item.id,
+                text: item.text.clone(),
+            })
+            .collect();
         Ok((completed.token, values))
     }
 
@@ -363,7 +433,6 @@ impl PageTranslationCoordinator {
         }
     }
 }
-
 
 #[cfg(test)]
 mod coordinator_tests {
@@ -385,8 +454,14 @@ mod coordinator_tests {
             ok: true,
             token: "page-token-1".into(),
             items: vec![
-                PageTextItem { id: 1, text: "Hello".into() },
-                PageTextItem { id: 2, text: "world".into() },
+                PageTextItem {
+                    id: 1,
+                    text: "Hello".into(),
+                },
+                PageTextItem {
+                    id: 2,
+                    text: "world".into(),
+                },
             ],
             next_offset: 2,
             done: true,
@@ -404,14 +479,26 @@ mod coordinator_tests {
         assert!(coordinator.reserve_batch(42, &test_batch()).is_err());
 
         let reordered = [
-            TranslatedBatchItem { id: 2, text: "mundo".into() },
-            TranslatedBatchItem { id: 1, text: "hola".into() },
+            TranslatedBatchItem {
+                id: 2,
+                text: "mundo".into(),
+            },
+            TranslatedBatchItem {
+                id: 1,
+                text: "hola".into(),
+            },
         ];
         assert!(coordinator.complete_batch(41, &reordered).is_err());
 
         let translated = [
-            TranslatedBatchItem { id: 1, text: "hola".into() },
-            TranslatedBatchItem { id: 2, text: "mundo".into() },
+            TranslatedBatchItem {
+                id: 1,
+                text: "hola".into(),
+            },
+            TranslatedBatchItem {
+                id: 2,
+                text: "mundo".into(),
+            },
         ];
         let (token, values) = coordinator.complete_batch(41, &translated).unwrap();
         assert_eq!(token, "page-token-1");
@@ -425,14 +512,29 @@ mod coordinator_tests {
         coordinator.begin_document(test_snapshot()).unwrap();
         coordinator.reserve_batch(7, &test_batch()).unwrap();
         coordinator.fail_batch(7).unwrap();
-        assert_eq!(coordinator.reserve_batch(8, &test_batch()).unwrap().len(), 2);
+        assert_eq!(
+            coordinator.reserve_batch(8, &test_batch()).unwrap().len(),
+            2
+        );
 
         coordinator.cancel_document();
-        assert!(coordinator.complete_batch(
-            8,
-            &[TranslatedBatchItem { id: 1, text: "hola".into() },
-              TranslatedBatchItem { id: 2, text: "mundo".into() }]
-        ).is_err());
+        assert!(
+            coordinator
+                .complete_batch(
+                    8,
+                    &[
+                        TranslatedBatchItem {
+                            id: 1,
+                            text: "hola".into()
+                        },
+                        TranslatedBatchItem {
+                            id: 2,
+                            text: "mundo".into()
+                        }
+                    ]
+                )
+                .is_err()
+        );
         assert!(coordinator.reserve_batch(9, &test_batch()).is_err());
     }
 }

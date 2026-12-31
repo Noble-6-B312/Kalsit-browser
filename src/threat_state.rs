@@ -67,11 +67,18 @@ pub fn record_successful_update(
     let bytes = read_regular_file(snapshot_path, MAX_SNAPSHOT_BYTES, "snapshot")?;
     let digest = format!("{:x}", Sha256::digest(&bytes));
     if digest != report.sha256.to_ascii_lowercase() {
-        return Err("El snapshot no coincide con el checksum del informe de actualización".to_string());
+        return Err(
+            "El snapshot no coincide con el checksum del informe de actualización".to_string(),
+        );
     }
     let parsed = parse_primary_feed(&bytes)?;
-    if parsed.len() != report.count || parsed.updated_at != report.updated_at || bytes.len() != report.bytes {
-        return Err("El snapshot no coincide con los datos del informe de actualización".to_string());
+    if parsed.len() != report.count
+        || parsed.updated_at != report.updated_at
+        || bytes.len() != report.bytes
+    {
+        return Err(
+            "El snapshot no coincide con los datos del informe de actualización".to_string(),
+        );
     }
 
     let downloaded_at_unix = SystemTime::now()
@@ -81,10 +88,13 @@ pub fn record_successful_update(
 
     let state = PersistedState {
         version: STATE_VERSION,
-        snapshot_file: Some(snapshot_path.file_name()
-            .and_then(|name| name.to_str())
-            .ok_or_else(|| "El nombre del snapshot no es UTF-8".to_string())?
-            .to_string()),
+        snapshot_file: Some(
+            snapshot_path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .ok_or_else(|| "El nombre del snapshot no es UTF-8".to_string())?
+                .to_string(),
+        ),
         provider: "phishdestroy-primary".to_string(),
         count: report.count,
         updated_at: report.updated_at.clone(),
@@ -124,10 +134,13 @@ fn load_cached_snapshot_at(
     let resolved_snapshot_path = match state.version {
         1 => snapshot_path.to_path_buf(),
         2 => {
-            let filename = state.snapshot_file.as_deref()
+            let filename = state
+                .snapshot_file
+                .as_deref()
                 .ok_or_else(|| "El estado no identifica el snapshot versionado".to_string())?;
             validate_snapshot_filename(filename)?;
-            snapshot_path.parent()
+            snapshot_path
+                .parent()
                 .ok_or_else(|| "La ruta base del snapshot no tiene directorio padre".to_string())?
                 .join(filename)
         }
@@ -174,7 +187,9 @@ fn validate_pair_paths(snapshot_path: &Path, state_path: &Path) -> Result<(), St
         return Err("El snapshot y el estado deben usar rutas distintas".to_string());
     }
     if snapshot_path.parent() != state_path.parent() {
-        return Err("El snapshot y el estado deben estar en el mismo directorio privado".to_string());
+        return Err(
+            "El snapshot y el estado deben estar en el mismo directorio privado".to_string(),
+        );
     }
     Ok(())
 }
@@ -191,7 +206,11 @@ fn validate_state(state: &PersistedState) -> Result<(), String> {
     if state.provider != "phishdestroy-primary" {
         return Err("El proveedor del estado local no está autorizado".to_string());
     }
-    if state.count == 0 || state.count > 1_000_000 || state.bytes == 0 || state.bytes > MAX_SNAPSHOT_BYTES {
+    if state.count == 0
+        || state.count > 1_000_000
+        || state.bytes == 0
+        || state.bytes > MAX_SNAPSHOT_BYTES
+    {
         return Err("Los límites del estado local de amenazas no son válidos".to_string());
     }
     if state.updated_at.trim().is_empty() || state.updated_at.len() > 64 {
@@ -209,7 +228,8 @@ fn validate_snapshot_filename(filename: &str) -> Result<(), String> {
         || filename.len() > 128
         || path.components().count() != 1
         || path.file_name().and_then(|name| name.to_str()) != Some(filename)
-        || filename == "." || filename == ".."
+        || filename == "."
+        || filename == ".."
     {
         return Err("El nombre del snapshot guardado no es válido".to_string());
     }
@@ -226,8 +246,7 @@ fn read_regular_file(path: &Path, maximum: usize, label: &str) -> Result<Vec<u8>
         return Err(format!("{label} supera el límite de tamaño permitido"));
     }
 
-    let file = File::open(path)
-        .map_err(|error| format!("No se pudo abrir {label}: {error}"))?;
+    let file = File::open(path).map_err(|error| format!("No se pudo abrir {label}: {error}"))?;
     let mut bytes = Vec::with_capacity(metadata.len() as usize);
     file.take(maximum as u64 + 1)
         .read_to_end(&mut bytes)
@@ -239,7 +258,8 @@ fn read_regular_file(path: &Path, maximum: usize, label: &str) -> Result<Vec<u8>
 }
 
 fn write_state_atomically(path: &Path, state: &PersistedState) -> Result<(), String> {
-    let parent = path.parent()
+    let parent = path
+        .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .ok_or_else(|| "La ruta del estado no tiene directorio padre".to_string())?;
     if !parent.is_dir() {
@@ -251,7 +271,11 @@ fn write_state_atomically(path: &Path, state: &PersistedState) -> Result<(), Str
         }
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(format!("No se pudo inspeccionar el estado anterior: {error}")),
+        Err(error) => {
+            return Err(format!(
+                "No se pudo inspeccionar el estado anterior: {error}"
+            ));
+        }
     }
 
     let bytes = serde_json::to_vec(state)
@@ -266,7 +290,9 @@ fn write_state_atomically(path: &Path, state: &PersistedState) -> Result<(), Str
         {
             use std::os::unix::fs::PermissionsExt;
             file.set_permissions(fs::Permissions::from_mode(0o600))
-                .map_err(|error| format!("No se pudieron restringir los permisos del estado: {error}"))?;
+                .map_err(|error| {
+                    format!("No se pudieron restringir los permisos del estado: {error}")
+                })?;
         }
         file.write_all(&bytes)
             .map_err(|error| format!("No se pudo escribir el estado temporal: {error}"))?;
@@ -275,9 +301,12 @@ fn write_state_atomically(path: &Path, state: &PersistedState) -> Result<(), Str
         drop(file);
         fs::rename(&temporary, path)
             .map_err(|error| format!("No se pudo instalar el estado local: {error}"))?;
-        let directory = OpenOptions::new().read(true).open(parent)
+        let directory = OpenOptions::new()
+            .read(true)
+            .open(parent)
             .map_err(|error| format!("No se pudo abrir el directorio del estado: {error}"))?;
-        directory.sync_all()
+        directory
+            .sync_all()
             .map_err(|error| format!("No se pudo sincronizar el directorio del estado: {error}"))?;
         Ok(())
     })();
@@ -288,7 +317,10 @@ fn write_state_atomically(path: &Path, state: &PersistedState) -> Result<(), Str
     result
 }
 
-fn create_temporary_file(parent: &Path, filename: Option<&std::ffi::OsStr>) -> Result<(PathBuf, File), String> {
+fn create_temporary_file(
+    parent: &Path,
+    filename: Option<&std::ffi::OsStr>,
+) -> Result<(PathBuf, File), String> {
     let base = filename.unwrap_or_else(|| std::ffi::OsStr::new("threat-state"));
     for _ in 0..32 {
         let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
@@ -315,7 +347,8 @@ mod tests {
             "count": 2,
             "updated_at": "2026-12-24T00:00:00Z",
             "domains": ["phishing-example.invalid", "another-example.invalid"]
-        })).expect("fixture serializes")
+        }))
+        .expect("fixture serializes")
     }
 
     fn report(bytes: &[u8]) -> UpdateReport {
@@ -351,11 +384,14 @@ mod tests {
     fn saves_and_loads_a_fresh_verified_snapshot() {
         let directory = temporary_directory();
         let (snapshot, state) = install_fixture(&directory);
-        let saved: PersistedState = serde_json::from_slice(&fs::read(&state).expect("state read"))
-            .expect("state parses");
+        let saved: PersistedState =
+            serde_json::from_slice(&fs::read(&state).expect("state read")).expect("state parses");
         let loaded = load_cached_snapshot_at(
-            &snapshot, &state, saved.downloaded_at_unix + STALE_AFTER_SECONDS - 1
-        ).expect("snapshot loads");
+            &snapshot,
+            &state,
+            saved.downloaded_at_unix + STALE_AFTER_SECONDS - 1,
+        )
+        .expect("snapshot loads");
         assert_eq!(loaded.count, 2);
         assert_eq!(loaded.freshness, CacheFreshness::Fresh);
         fs::remove_dir_all(directory).expect("directory removed");
@@ -365,11 +401,14 @@ mod tests {
     fn marks_old_snapshots_stale_without_discarding_them() {
         let directory = temporary_directory();
         let (snapshot, state) = install_fixture(&directory);
-        let saved: PersistedState = serde_json::from_slice(&fs::read(&state).expect("state read"))
-            .expect("state parses");
+        let saved: PersistedState =
+            serde_json::from_slice(&fs::read(&state).expect("state read")).expect("state parses");
         let loaded = load_cached_snapshot_at(
-            &snapshot, &state, saved.downloaded_at_unix + STALE_AFTER_SECONDS + 1
-        ).expect("stale snapshot remains loadable");
+            &snapshot,
+            &state,
+            saved.downloaded_at_unix + STALE_AFTER_SECONDS + 1,
+        )
+        .expect("stale snapshot remains loadable");
         assert_eq!(loaded.freshness, CacheFreshness::Stale);
         assert_eq!(loaded.list.len(), 2);
         fs::remove_dir_all(directory).expect("directory removed");
@@ -379,11 +418,14 @@ mod tests {
     fn detects_clock_moving_backwards() {
         let directory = temporary_directory();
         let (snapshot, state) = install_fixture(&directory);
-        let saved: PersistedState = serde_json::from_slice(&fs::read(&state).expect("state read"))
-            .expect("state parses");
+        let saved: PersistedState =
+            serde_json::from_slice(&fs::read(&state).expect("state read")).expect("state parses");
         let loaded = load_cached_snapshot_at(
-            &snapshot, &state, saved.downloaded_at_unix.saturating_sub(1)
-        ).expect("snapshot still loads");
+            &snapshot,
+            &state,
+            saved.downloaded_at_unix.saturating_sub(1),
+        )
+        .expect("snapshot still loads");
         assert_eq!(loaded.freshness, CacheFreshness::ClockSkew);
         fs::remove_dir_all(directory).expect("directory removed");
     }
@@ -412,9 +454,15 @@ mod tests {
         let mut legacy: serde_json::Value =
             serde_json::from_slice(&fs::read(&state).expect("state read")).expect("state parses");
         legacy["version"] = serde_json::json!(1);
-        legacy.as_object_mut().expect("state object").remove("snapshot_file");
-        fs::write(&state, serde_json::to_vec(&legacy).expect("legacy state serializes"))
-            .expect("legacy state written");
+        legacy
+            .as_object_mut()
+            .expect("state object")
+            .remove("snapshot_file");
+        fs::write(
+            &state,
+            serde_json::to_vec(&legacy).expect("legacy state serializes"),
+        )
+        .expect("legacy state written");
         let loaded = load_cached_snapshot(&snapshot, &state).expect("legacy cache loads");
         assert_eq!(loaded.count, 2);
         fs::remove_dir_all(directory).expect("directory removed");

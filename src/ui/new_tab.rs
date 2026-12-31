@@ -32,7 +32,11 @@ pub(crate) fn build(
     shade.set_vexpand(true);
     shade.set_can_target(false);
     start.add_overlay(&shade);
-    set_start_background(&start, &background_picture, settings.borrow().start_background.as_str());
+    set_start_background(
+        &start,
+        &background_picture,
+        settings.borrow().start_background.as_str(),
+    );
     let start_content = gtk::Box::new(gtk::Orientation::Vertical, 24);
     start_content.set_halign(gtk::Align::Fill);
     start_content.set_valign(gtk::Align::Center);
@@ -61,7 +65,10 @@ pub(crate) fn build(
     let search = gtk::Entry::new();
     search.add_css_class("kalsit-start-search");
     search.set_placeholder_text(Some("Buscar en la web..."));
-    search.set_icon_from_icon_name(gtk::EntryIconPosition::Primary, Some("system-search-symbolic"));
+    search.set_icon_from_icon_name(
+        gtk::EntryIconPosition::Primary,
+        Some("system-search-symbolic"),
+    );
     search.set_width_chars(12);
     search.set_max_width_chars(52);
     search.set_halign(gtk::Align::Fill);
@@ -107,8 +114,16 @@ pub(crate) fn build(
         for provider in providers.iter().cloned() {
             add_search_provider_option(provider, &start_search_options, settings, &status);
         }
-        if !providers.iter().any(|provider| provider.id == settings.borrow().search_provider.id) {
-            add_search_provider_option(settings.borrow().search_provider.clone(), &start_search_options, settings, &status);
+        if !providers
+            .iter()
+            .any(|provider| provider.id == settings.borrow().search_provider.id)
+        {
+            add_search_provider_option(
+                settings.borrow().search_provider.clone(),
+                &start_search_options,
+                settings,
+                &status,
+            );
         }
     }
     search_row.append(&search);
@@ -135,16 +150,28 @@ pub(crate) fn build(
         append_start_shortcut(&shortcuts, tabs, id, label, icon_name, uri);
     }
     let start_shortcuts_store = START_SHORTCUTS.with(|cell| {
-        cell.get_or_init(|| match profile::start_shortcuts_path().and_then(bookmarks::BookmarkStore::load_from_path) {
-            Ok(store) => Some(Rc::new(RefCell::new(store))),
-            Err(error) => { eprintln!("No se pudieron cargar los accesos personalizados: {error}"); None }
+        cell.get_or_init(|| {
+            match profile::start_shortcuts_path().and_then(bookmarks::BookmarkStore::load_from_path)
+            {
+                Ok(store) => Some(Rc::new(RefCell::new(store))),
+                Err(error) => {
+                    eprintln!("No se pudieron cargar los accesos personalizados: {error}");
+                    None
+                }
+            }
         })
         .clone()
     });
     if let Some(store) = &start_shortcuts_store {
         for entry in store.borrow().entries().to_vec() {
             append_removable_start_shortcut(
-                &shortcuts, tabs, id, &entry.title, &entry.url, store, &controls.status,
+                &shortcuts,
+                tabs,
+                id,
+                &entry.title,
+                &entry.url,
+                store,
+                &controls.status,
             );
         }
     }
@@ -176,8 +203,15 @@ pub(crate) fn build(
     let tabs_weak = Rc::downgrade(tabs);
     add_shortcut.connect_clicked(move |add_button| {
         let add_button = add_button.clone();
-        let Some(shortcuts) = shortcuts_weak.upgrade() else { return };
-        let Some(parent) = shortcuts.root().and_then(|root| root.downcast::<gtk::Window>().ok()) else { return };
+        let Some(shortcuts) = shortcuts_weak.upgrade() else {
+            return;
+        };
+        let Some(parent) = shortcuts
+            .root()
+            .and_then(|root| root.downcast::<gtk::Window>().ok())
+        else {
+            return;
+        };
         let dialog = gtk::Window::new();
         dialog.set_title(Some("Agregar acceso"));
         dialog.set_transient_for(Some(&parent));
@@ -185,23 +219,32 @@ pub(crate) fn build(
         dialog.set_default_width(360);
         dialog.set_resizable(false);
         let form = gtk::Box::new(gtk::Orientation::Vertical, 10);
-        form.set_margin_top(18); form.set_margin_bottom(18);
-        form.set_margin_start(18); form.set_margin_end(18);
+        form.set_margin_top(18);
+        form.set_margin_bottom(18);
+        form.set_margin_start(18);
+        form.set_margin_end(18);
         let name_entry = gtk::Entry::new();
         name_entry.set_placeholder_text(Some("Nombre del acceso"));
         let url_entry = gtk::Entry::new();
         url_entry.set_placeholder_text(Some("https://ejemplo.com"));
         url_entry.set_input_purpose(gtk::InputPurpose::Url);
-        form.append(&name_entry); form.append(&url_entry);
+        form.append(&name_entry);
+        form.append(&url_entry);
         let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         actions.set_halign(gtk::Align::End);
         let cancel = gtk::Button::with_label("Cancelar");
         let save = gtk::Button::with_label("Guardar");
         save.add_css_class("suggested-action");
-        actions.append(&cancel); actions.append(&save); form.append(&actions);
+        actions.append(&cancel);
+        actions.append(&save);
+        form.append(&actions);
         dialog.set_child(Some(&form));
         let dialog_cancel = dialog.downgrade();
-        cancel.connect_clicked(move |_| { if let Some(d) = dialog_cancel.upgrade() { d.close(); } });
+        cancel.connect_clicked(move |_| {
+            if let Some(d) = dialog_cancel.upgrade() {
+                d.close();
+            }
+        });
         let dialog_save = dialog.downgrade();
         let store_save = store_for_add.clone();
         let status_save = status_for_add.clone();
@@ -212,18 +255,29 @@ pub(crate) fn build(
         let add_save = add_button.clone();
         save.connect_clicked(move |_| {
             let Some(store) = &store_save else {
-                if let Some(status) = status_save.upgrade() { status.set_text("No se pudo abrir el almacenamiento de accesos personalizados."); }
+                if let Some(status) = status_save.upgrade() {
+                    status
+                        .set_text("No se pudo abrir el almacenamiento de accesos personalizados.");
+                }
                 return;
             };
             let title = name_save.text().to_string();
             let url = url_save.text().to_string();
             if let Err(error) = store.borrow_mut().add(&title, &url) {
-                if let Some(status) = status_save.upgrade() { status.set_text(&format!("No se pudo guardar el acceso: {error}")); }
+                if let Some(status) = status_save.upgrade() {
+                    status.set_text(&format!("No se pudo guardar el acceso: {error}"));
+                }
                 return;
             }
             if let (Some(flow), Some(tabs)) = (shortcuts_save.upgrade(), tabs_save.upgrade()) {
                 append_removable_start_shortcut(
-                    &flow, &tabs, id, title.trim(), &url, store, &status_save,
+                    &flow,
+                    &tabs,
+                    id,
+                    title.trim(),
+                    &url,
+                    store,
+                    &status_save,
                 );
                 if let Some(child) = add_save.parent().and_downcast::<gtk::FlowBoxChild>() {
                     child.set_child(None::<&gtk::Widget>);
@@ -231,7 +285,9 @@ pub(crate) fn build(
                     flow.append(&add_save);
                 }
             }
-            if let Some(d) = dialog_save.upgrade() { d.close(); }
+            if let Some(d) = dialog_save.upgrade() {
+                d.close();
+            }
         });
         dialog.present();
     });
@@ -264,9 +320,16 @@ pub(crate) fn build(
     let background_label = gtk::Label::new(Some("Paisaje"));
     background_label.add_css_class("kalsit-background-label");
     let background_picker = gtk::DropDown::from_strings(&[
-        "Castillo lunar", "Aurora", "Atardecer", "Bosque", "Océano", "Noche",
+        "Castillo lunar",
+        "Aurora",
+        "Atardecer",
+        "Bosque",
+        "Océano",
+        "Noche",
     ]);
-    background_picker.set_selected(background_index(settings.borrow().start_background.as_str()));
+    background_picker.set_selected(background_index(
+        settings.borrow().start_background.as_str(),
+    ));
     background_picker.set_tooltip_text(Some("Cambiar el paisaje de la página de inicio"));
     background_picker.add_css_class("kalsit-background-picker");
     let start_for_background = start.downgrade();
@@ -274,9 +337,13 @@ pub(crate) fn build(
     let settings_for_background = Rc::clone(settings);
     let status_for_background = controls.status.clone();
     background_picker.connect_selected_notify(move |picker| {
-        let Some(background) = background_id(picker.selected()) else { return };
+        let Some(background) = background_id(picker.selected()) else {
+            return;
+        };
         let previous = settings_for_background.borrow().start_background.clone();
-        if previous == background { return; }
+        if previous == background {
+            return;
+        }
         settings_for_background.borrow_mut().start_background = background.to_string();
         let save_result = { settings_for_background.borrow().save() };
         if let Err(error) = save_result {
@@ -287,7 +354,10 @@ pub(crate) fn build(
             }
             return;
         }
-        if let (Some(start), Some(picture)) = (start_for_background.upgrade(), picture_for_background.upgrade()) {
+        if let (Some(start), Some(picture)) = (
+            start_for_background.upgrade(),
+            picture_for_background.upgrade(),
+        ) {
             set_start_background(&start, &picture, background);
         }
     });

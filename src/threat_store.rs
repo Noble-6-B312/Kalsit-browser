@@ -35,7 +35,8 @@ pub fn install_verified_snapshot(
     // Parse everything before touching the existing snapshot.
     let parsed = parse_primary_feed(bytes)?;
 
-    let parent = destination.parent()
+    let parent = destination
+        .parent()
         .filter(|path| !path.as_os_str().is_empty())
         .ok_or_else(|| "La ruta de destino no tiene directorio padre".to_string())?;
     if !parent.is_dir() {
@@ -61,7 +62,9 @@ pub fn install_verified_snapshot(
 
 fn decode_sha256(value: &str) -> Result<[u8; 32], String> {
     if value.len() != 64 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err("El SHA-256 esperado debe contener exactamente 64 dígitos hexadecimales".to_string());
+        return Err(
+            "El SHA-256 esperado debe contener exactamente 64 dígitos hexadecimales".to_string(),
+        );
     }
     let mut decoded = [0u8; 32];
     for (index, chunk) in value.as_bytes().chunks_exact(2).enumerate() {
@@ -81,7 +84,10 @@ fn hex_nibble(value: u8) -> Option<u8> {
     }
 }
 
-fn create_temporary_file(parent: &Path, filename: Option<&std::ffi::OsStr>) -> Result<(PathBuf, File), String> {
+fn create_temporary_file(
+    parent: &Path,
+    filename: Option<&std::ffi::OsStr>,
+) -> Result<(PathBuf, File), String> {
     let base = filename.unwrap_or_else(|| std::ffi::OsStr::new("threat-list"));
     for _ in 0..32 {
         let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
@@ -124,9 +130,12 @@ fn write_and_replace(
 
     // Persist the directory entry where supported; failure is reported because
     // claiming a durable update without this step would be misleading.
-    let directory = OpenOptions::new().read(true).open(parent)
+    let directory = OpenOptions::new()
+        .read(true)
+        .open(parent)
         .map_err(|error| format!("No se pudo abrir el directorio del feed: {error}"))?;
-    directory.sync_all()
+    directory
+        .sync_all()
         .map_err(|error| format!("No se pudo sincronizar el directorio del feed: {error}"))?;
     Ok(())
 }
@@ -142,7 +151,8 @@ mod tests {
             "count": 1,
             "updated_at": "2026-12-24T00:00:00Z",
             "domains": ["phishing-example.invalid"]
-        })).expect("fixture serializes")
+        }))
+        .expect("fixture serializes")
     }
 
     fn temporary_directory() -> PathBuf {
@@ -218,7 +228,12 @@ mod tests {
         let result = install_verified_snapshot(&bytes, &checksum(&bytes), &destination);
         assert!(result.is_err());
         assert_eq!(fs::read(&target).expect("target remains"), b"do-not-touch");
-        assert!(fs::symlink_metadata(&destination).expect("symlink remains").file_type().is_symlink());
+        assert!(
+            fs::symlink_metadata(&destination)
+                .expect("symlink remains")
+                .file_type()
+                .is_symlink()
+        );
         fs::remove_dir_all(directory).expect("temporary directory removed");
     }
 

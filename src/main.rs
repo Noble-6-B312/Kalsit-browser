@@ -1,30 +1,30 @@
-pub mod threat_list;
-pub mod threat_metadata;
-pub mod threat_store;
-pub mod threat_state;
-pub mod threat_service;
-pub mod threat_guard;
-pub mod threat_update;
-pub mod threat_worker;
 mod bookmarks;
 mod downloads;
 mod history;
 mod navigation;
 mod settings;
+pub mod threat_guard;
+pub mod threat_list;
+pub mod threat_metadata;
+pub mod threat_service;
+pub mod threat_state;
+pub mod threat_store;
+pub mod threat_update;
+pub mod threat_worker;
 mod ui;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
+use adw::prelude::*;
 use history::VisitHistory;
 use navigation::NavigationTarget;
-use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
 use rhovian_browser::permission_store::PermissionManager;
+use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
 use rhovian_browser::profile;
-use adw::prelude::*;
-use webkit6::{gtk, prelude::*};
 use webkit6::LoadEvent;
+use webkit6::{gtk, prelude::*};
 
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_TITLE: &str = "Nueva pestaña";
@@ -61,7 +61,6 @@ fn icon_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     button
 }
 
-
 fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
     gtk::AlertDialog::builder()
         .message(message)
@@ -70,7 +69,6 @@ fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
         .build()
         .show(parent);
 }
-
 
 fn permission_capability_label(capability: Capability) -> &'static str {
     match capability {
@@ -95,7 +93,9 @@ fn refresh_permission_settings_rows(
 
     let entries = manager.borrow().document().entries.clone();
     if entries.is_empty() {
-        let empty = gtk::Label::new(Some("No hay permisos permanentes guardados. Los sitios deberán volver a solicitar acceso cuando corresponda."));
+        let empty = gtk::Label::new(Some(
+            "No hay permisos permanentes guardados. Los sitios deberán volver a solicitar acceso cuando corresponda.",
+        ));
         empty.set_xalign(0.0);
         empty.set_wrap(true);
         empty.add_css_class("dim-label");
@@ -197,12 +197,19 @@ fn open_settings_window(
     content.append(&provider_label);
     let mut providers = navigation::SearchProvider::built_in_providers();
     let current_provider = settings.borrow().search_provider.clone();
-    if !providers.iter().any(|provider| provider.id == current_provider.id) {
+    if !providers
+        .iter()
+        .any(|provider| provider.id == current_provider.id)
+    {
         providers.push(current_provider.clone());
     }
-    let provider_names: Vec<&str> = providers.iter().map(|provider| provider.name.as_str()).collect();
+    let provider_names: Vec<&str> = providers
+        .iter()
+        .map(|provider| provider.name.as_str())
+        .collect();
     let provider_picker = gtk::DropDown::from_strings(&provider_names);
-    let selected_provider = providers.iter()
+    let selected_provider = providers
+        .iter()
         .position(|provider| provider.id == current_provider.id)
         .unwrap_or(0);
     provider_picker.set_selected(selected_provider as u32);
@@ -226,9 +233,16 @@ fn open_settings_window(
     background_label.set_xalign(0.0);
     content.append(&background_label);
     let background_picker = gtk::DropDown::from_strings(&[
-        "Castillo lunar", "Aurora", "Atardecer", "Bosque", "Océano", "Noche",
+        "Castillo lunar",
+        "Aurora",
+        "Atardecer",
+        "Bosque",
+        "Océano",
+        "Noche",
     ]);
-    background_picker.set_selected(background_index(settings.borrow().start_background.as_str()));
+    background_picker.set_selected(background_index(
+        settings.borrow().start_background.as_str(),
+    ));
     background_picker.set_hexpand(true);
     content.append(&background_picker);
 
@@ -237,19 +251,28 @@ fn open_settings_window(
     custom_background_heading.add_css_class("heading");
     content.append(&custom_background_heading);
     let custom_background_items = Rc::new(RefCell::new(
-        rhovian_browser::start_backgrounds::list().unwrap_or_default()
+        rhovian_browser::start_backgrounds::list().unwrap_or_default(),
     ));
-    let custom_background_labels: Vec<String> = custom_background_items.borrow().iter()
+    let custom_background_labels: Vec<String> = custom_background_items
+        .borrow()
+        .iter()
         .enumerate()
         .map(|(index, _)| format!("Fondo personalizado {}", index + 1))
         .collect();
-    let custom_background_label_refs: Vec<&str> = custom_background_labels.iter().map(String::as_str).collect();
+    let custom_background_label_refs: Vec<&str> = custom_background_labels
+        .iter()
+        .map(String::as_str)
+        .collect();
     let custom_background_model = gtk::StringList::new(&custom_background_label_refs);
-    let custom_background_picker = gtk::DropDown::new(Some(custom_background_model), None::<gtk::Expression>);
+    let custom_background_picker =
+        gtk::DropDown::new(Some(custom_background_model), None::<gtk::Expression>);
     custom_background_picker.set_hexpand(true);
     custom_background_picker.set_sensitive(!custom_background_items.borrow().is_empty());
-    if let Some(index) = custom_background_items.borrow().iter()
-        .position(|item| item.id == settings.borrow().start_background) {
+    if let Some(index) = custom_background_items
+        .borrow()
+        .iter()
+        .position(|item| item.id == settings.borrow().start_background)
+    {
         custom_background_picker.set_selected(index as u32);
     }
     content.append(&custom_background_picker);
@@ -281,7 +304,9 @@ fn open_settings_window(
     credentials_title.set_xalign(0.0);
     credentials_title.add_css_class("heading");
     content.append(&credentials_title);
-    let credentials_status = gtk::Label::new(Some("Desactivado · Kalsit no solicita a WebKit guardar estas credenciales"));
+    let credentials_status = gtk::Label::new(Some(
+        "Desactivado · Kalsit no solicita a WebKit guardar estas credenciales",
+    ));
     credentials_status.set_xalign(0.0);
     credentials_status.set_wrap(true);
     credentials_status.add_css_class("dim-label");
@@ -291,7 +316,9 @@ fn open_settings_window(
     permissions_title.set_xalign(0.0);
     permissions_title.add_css_class("heading");
     content.append(&permissions_title);
-    let permissions_description = gtk::Label::new(Some("Aquí puedes revisar las decisiones permanentes de cámara, micrófono, ubicación y otros permisos compatibles. Revocar una decisión hará que el sitio vuelva a tener que solicitar acceso."));
+    let permissions_description = gtk::Label::new(Some(
+        "Aquí puedes revisar las decisiones permanentes de cámara, micrófono, ubicación y otros permisos compatibles. Revocar una decisión hará que el sitio vuelva a tener que solicitar acceso.",
+    ));
     permissions_description.set_xalign(0.0);
     permissions_description.set_wrap(true);
     permissions_description.add_css_class("dim-label");
@@ -299,7 +326,9 @@ fn open_settings_window(
 
     let clear_data = gtk::Button::with_label("Eliminar datos de navegación…");
     clear_data.set_halign(gtk::Align::Start);
-    clear_data.set_tooltip_text(Some("Eliminar cookies, caché, datos de sitios e historial."));
+    clear_data.set_tooltip_text(Some(
+        "Eliminar cookies, caché, datos de sitios e historial.",
+    ));
     let settings_window_for_clear = window.downgrade();
     clear_data.connect_clicked(move |_| {
         if let Some(window) = settings_window_for_clear.upgrade() {
@@ -324,14 +353,18 @@ fn open_settings_window(
     let providers_for_picker = providers.clone();
     let parent_for_provider = window.downgrade();
     provider_picker.connect_selected_notify(move |picker| {
-        let Some(provider) = providers_for_picker.get(picker.selected() as usize).cloned() else {
+        let Some(provider) = providers_for_picker
+            .get(picker.selected() as usize)
+            .cloned()
+        else {
             return;
         };
         let previous = settings_for_provider.borrow().search_provider.clone();
         if previous.id == provider.id {
             return;
         }
-        let previous_index = providers_for_picker.iter()
+        let previous_index = providers_for_picker
+            .iter()
             .position(|candidate| candidate.id == previous.id)
             .unwrap_or(selected_provider);
         settings_for_provider.borrow_mut().search_provider = provider.clone();
@@ -339,7 +372,11 @@ fn open_settings_window(
         if let Err(error) = save_result {
             settings_for_provider.borrow_mut().search_provider = previous;
             if let Some(parent) = parent_for_provider.upgrade() {
-                show_alert(Some(&parent), "No se pudo guardar la configuración", &error.to_string());
+                show_alert(
+                    Some(&parent),
+                    "No se pudo guardar la configuración",
+                    &error.to_string(),
+                );
             }
             picker.set_selected(previous_index as u32);
             return;
@@ -383,7 +420,9 @@ fn open_settings_window(
     let tabs_for_background = Rc::clone(&tabs);
     let parent_for_background = window.downgrade();
     background_picker.connect_selected_notify(move |picker| {
-        let Some(background) = background_id(picker.selected()) else { return };
+        let Some(background) = background_id(picker.selected()) else {
+            return;
+        };
         let previous = settings_for_background.borrow().start_background.clone();
         if previous == background {
             return;
@@ -393,7 +432,11 @@ fn open_settings_window(
         if let Err(error) = save_result {
             settings_for_background.borrow_mut().start_background = previous.clone();
             if let Some(parent) = parent_for_background.upgrade() {
-                show_alert(Some(&parent), "No se pudo guardar la configuración", &error.to_string());
+                show_alert(
+                    Some(&parent),
+                    "No se pudo guardar la configuración",
+                    &error.to_string(),
+                );
             }
             picker.set_selected(background_index(previous.as_str()));
             return;
@@ -407,9 +450,13 @@ fn open_settings_window(
     let parent_for_custom_picker = window.downgrade();
     custom_background_picker.connect_selected_notify(move |picker| {
         let selected = picker.selected() as usize;
-        let Some(item) = items_for_custom_picker.borrow().get(selected).cloned() else { return };
+        let Some(item) = items_for_custom_picker.borrow().get(selected).cloned() else {
+            return;
+        };
         let previous = settings_for_custom_picker.borrow().start_background.clone();
-        if previous == item.id { return; }
+        if previous == item.id {
+            return;
+        }
         settings_for_custom_picker.borrow_mut().start_background = item.id.clone();
         if let Err(error) = settings_for_custom_picker.borrow_mut().save() {
             settings_for_custom_picker.borrow_mut().start_background = previous.clone();
@@ -428,7 +475,12 @@ fn open_settings_window(
     let remove_for_import = remove_custom_background.clone();
     let parent_for_import = window.downgrade();
     add_custom_background.connect_clicked(move |button| {
-        let Some(parent) = button.root().and_then(|root| root.downcast::<gtk::Window>().ok()) else { return };
+        let Some(parent) = button
+            .root()
+            .and_then(|root| root.downcast::<gtk::Window>().ok())
+        else {
+            return;
+        };
         let chooser = gtk::FileChooserNative::new(
             Some("Añadir fondo a Kalsit"),
             Some(&parent),
@@ -449,10 +501,16 @@ fn open_settings_window(
         let remove_for_response = remove_for_import.clone();
         let parent_for_response = parent_for_import.clone();
         chooser.connect_response(move |dialog, response| {
-            if response != gtk::ResponseType::Accept { return; }
+            if response != gtk::ResponseType::Accept {
+                return;
+            }
             let Some(path) = dialog.file().and_then(|file| file.path()) else {
                 if let Some(parent) = parent_for_response.upgrade() {
-                    show_alert(Some(&parent), "No se pudo importar la imagen", "No se pudo obtener la ruta del archivo.");
+                    show_alert(
+                        Some(&parent),
+                        "No se pudo importar la imagen",
+                        "No se pudo obtener la ruta del archivo.",
+                    );
                 }
                 return;
             };
@@ -476,14 +534,24 @@ fn open_settings_window(
                 return;
             }
             items_for_response.borrow_mut().push(imported.clone());
-            items_for_response.borrow_mut().sort_by(|a, b| a.id.cmp(&b.id));
-            let labels: Vec<String> = items_for_response.borrow().iter()
-                .enumerate().map(|(index, _)| format!("Fondo personalizado {}", index + 1)).collect();
+            items_for_response
+                .borrow_mut()
+                .sort_by(|a, b| a.id.cmp(&b.id));
+            let labels: Vec<String> = items_for_response
+                .borrow()
+                .iter()
+                .enumerate()
+                .map(|(index, _)| format!("Fondo personalizado {}", index + 1))
+                .collect();
             let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
             picker_for_response.set_model(Some(&gtk::StringList::new(&refs)));
             picker_for_response.set_sensitive(true);
             remove_for_response.set_sensitive(true);
-            let selected = items_for_response.borrow().iter().position(|item| item.id == imported.id).unwrap_or(0);
+            let selected = items_for_response
+                .borrow()
+                .iter()
+                .position(|item| item.id == imported.id)
+                .unwrap_or(0);
             picker_for_response.set_selected(selected as u32);
             apply_start_background_to_tabs(&tabs_for_response, &imported.id);
         });
@@ -563,8 +631,6 @@ fn choose_alert(
         .build()
         .choose(parent, None::<&gtk::gio::Cancellable>, callback);
 }
-
-
 
 /// Open an additional browser window sharing the current normal profile.
 fn open_secondary_window(
@@ -650,14 +716,18 @@ fn open_secondary_window(
     let active_for_back = Rc::clone(&active_id);
     back.connect_clicked(move |_| {
         if let Some(view) = active_view(&tabs_for_back, &active_for_back) {
-            if view.can_go_back() { view.go_back(); }
+            if view.can_go_back() {
+                view.go_back();
+            }
         }
     });
     let tabs_for_forward = Rc::clone(&tabs);
     let active_for_forward = Rc::clone(&active_id);
     forward.connect_clicked(move |_| {
         if let Some(view) = active_view(&tabs_for_forward, &active_for_forward) {
-            if view.can_go_forward() { view.go_forward(); }
+            if view.can_go_forward() {
+                view.go_forward();
+            }
         }
     });
     let tabs_for_reload = Rc::clone(&tabs);
@@ -694,9 +764,15 @@ fn open_secondary_window(
     let active_for_selection = Rc::clone(&active_id);
     let controls_for_selection = controls.clone();
     tab_view.connect_selected_page_notify(move |view| {
-        let Some(page) = view.selected_page() else { return };
-        let Ok(container) = page.child().downcast::<gtk::Box>() else { return };
-        let selected = tabs_for_selection.borrow().iter()
+        let Some(page) = view.selected_page() else {
+            return;
+        };
+        let Ok(container) = page.child().downcast::<gtk::Box>() else {
+            return;
+        };
+        let selected = tabs_for_selection
+            .borrow()
+            .iter()
             .find_map(|(id, tab)| (tab.page == container).then_some(*id));
         if let Some(id) = selected {
             active_for_selection.set(id);
@@ -718,7 +794,9 @@ fn open_secondary_window(
         let page = tab_page.child().downcast::<gtk::Box>().ok();
         view.close_page_finish(tab_page, true);
         if let Some(page) = page {
-            let removed_id = tabs_for_close.borrow().iter()
+            let removed_id = tabs_for_close
+                .borrow()
+                .iter()
                 .find_map(|(id, tab)| (tab.page == page).then_some(*id));
             if let Some(id) = removed_id {
                 permissions_for_close.borrow_mut().clear_tab(u64::from(id));
@@ -732,11 +810,18 @@ fn open_secondary_window(
             window_for_close.close();
         } else if let Some(page) = view.selected_page() {
             if let Ok(container) = page.child().downcast::<gtk::Box>() {
-                let selected = tabs_for_close.borrow().iter()
+                let selected = tabs_for_close
+                    .borrow()
+                    .iter()
                     .find_map(|(id, tab)| (tab.page == container).then_some(*id));
                 if let Some(id) = selected {
                     active_for_close.set(id);
-                    refresh_active(id, &Rc::downgrade(&tabs_for_close), &active_for_close, &controls_for_close);
+                    refresh_active(
+                        id,
+                        &Rc::downgrade(&tabs_for_close),
+                        &active_for_close,
+                        &controls_for_close,
+                    );
                 }
             }
         }
@@ -773,8 +858,19 @@ fn open_secondary_window(
     });
 
     append_tab(
-        &tab_view, &tabs, &settings, session, web_context, &permission_manager,
-        &active_id, &next_id, &controls, Some(&history), history_list, None, false,
+        &tab_view,
+        &tabs,
+        &settings,
+        session,
+        web_context,
+        &permission_manager,
+        &active_id,
+        &next_id,
+        &controls,
+        Some(&history),
+        history_list,
+        None,
+        false,
     );
     window.present();
 }
@@ -825,9 +921,19 @@ impl BrowserController {
             view
         } else {
             let (view, _) = append_tab(
-                &self.tab_view, &self.tabs, &self.settings, &self.session, &self.web_context, &self.permission_manager,
-                &self.active_id, &self.next_id, &self.controls,
-                Some(&self.history), &self.history_list, None, false,
+                &self.tab_view,
+                &self.tabs,
+                &self.settings,
+                &self.session,
+                &self.web_context,
+                &self.permission_manager,
+                &self.active_id,
+                &self.next_id,
+                &self.controls,
+                Some(&self.history),
+                &self.history_list,
+                None,
+                false,
             );
             view
         };
@@ -850,8 +956,12 @@ pub(crate) struct Controls {
 
 impl Controls {
     fn new(
-        address: &gtk::Entry, status: &gtk::Label, back: &gtk::Button,
-        forward: &gtk::Button, reload: &gtk::Button, stop: &gtk::Button,
+        address: &gtk::Entry,
+        status: &gtk::Label,
+        back: &gtk::Button,
+        forward: &gtk::Button,
+        reload: &gtk::Button,
+        stop: &gtk::Button,
         home: &gtk::Button,
     ) -> Self {
         fn weak<T: gtk::glib::object::ObjectType>(object: &T) -> gtk::glib::WeakRef<T> {
@@ -860,8 +970,12 @@ impl Controls {
             reference
         }
         Self {
-            address: weak(address), status: weak(status), back: weak(back),
-            forward: weak(forward), reload: weak(reload), stop: weak(stop),
+            address: weak(address),
+            status: weak(status),
+            back: weak(back),
+            forward: weak(forward),
+            reload: weak(reload),
+            stop: weak(stop),
             home: weak(home),
         }
     }
@@ -897,7 +1011,9 @@ fn confirm_external_uri(
     uri: String,
     protocol: navigation::ExternalProtocol,
 ) {
-    let parent = view.root().and_then(|root| root.downcast::<gtk::Window>().ok());
+    let parent = view
+        .root()
+        .and_then(|root| root.downcast::<gtk::Window>().ok());
     let detail = format!(
         "Este enlace solicita abrir la aplicación asociada con {}. ¿Quieres continuar?",
         protocol.label()
@@ -1070,18 +1186,22 @@ fn stop_media_capture(view: &webkit6::WebView) {
 fn refresh_capture_indicator(view: &webkit6::WebView, tab_page: &adw::TabPage) {
     let mut active = Vec::new();
 
+    if let Some(value) =
+        capture_state_text(view.camera_capture_state(), "Cámara", "Cámara silenciada")
+    {
+        active.push(value);
+    }
     if let Some(value) = capture_state_text(
-        view.camera_capture_state(), "Cámara", "Cámara silenciada",
+        view.microphone_capture_state(),
+        "Micrófono",
+        "Micrófono silenciado",
     ) {
         active.push(value);
     }
     if let Some(value) = capture_state_text(
-        view.microphone_capture_state(), "Micrófono", "Micrófono silenciado",
-    ) {
-        active.push(value);
-    }
-    if let Some(value) = capture_state_text(
-        view.display_capture_state(), "Pantalla compartida", "Pantalla compartida silenciada",
+        view.display_capture_state(),
+        "Pantalla compartida",
+        "Pantalla compartida silenciada",
     ) {
         active.push(value);
     }
@@ -1099,7 +1219,9 @@ fn refresh_capture_indicator(view: &webkit6::WebView, tab_page: &adw::TabPage) {
 }
 
 fn active_view(tabs: &Tabs, active_id: &Cell<u32>) -> Option<webkit6::WebView> {
-    tabs.borrow().get(&active_id.get()).map(|tab| tab.web_view.clone())
+    tabs.borrow()
+        .get(&active_id.get())
+        .map(|tab| tab.web_view.clone())
 }
 
 fn allocate_tab_id(tabs: &Tabs, next_id: &Cell<u32>) -> u32 {
@@ -1112,22 +1234,45 @@ fn allocate_tab_id(tabs: &Tabs, next_id: &Cell<u32>) -> u32 {
     candidate
 }
 
-fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
-                  active_id: &Cell<u32>, controls: &Controls) {
-    if active_id.get() != id { return; }
+fn refresh_active(
+    id: u32,
+    tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
+    active_id: &Cell<u32>,
+    controls: &Controls,
+) {
+    if active_id.get() != id {
+        return;
+    }
     let Some(tabs) = tabs.upgrade() else { return };
     let tabs = tabs.borrow();
     let Some(tab) = tabs.get(&id) else { return };
-    let (Some(address), Some(status), Some(back), Some(forward), Some(reload),
-         Some(stop), Some(home)) = (
-        controls.address.upgrade(), controls.status.upgrade(),
-        controls.back.upgrade(), controls.forward.upgrade(),
-        controls.reload.upgrade(), controls.stop.upgrade(),
+    let (
+        Some(address),
+        Some(status),
+        Some(back),
+        Some(forward),
+        Some(reload),
+        Some(stop),
+        Some(home),
+    ) = (
+        controls.address.upgrade(),
+        controls.status.upgrade(),
+        controls.back.upgrade(),
+        controls.forward.upgrade(),
+        controls.reload.upgrade(),
+        controls.stop.upgrade(),
         controls.home.upgrade(),
-    ) else { return };
+    )
+    else {
+        return;
+    };
 
     let showing_web = tab.stack.visible_child_name().as_deref() == Some("web");
-    let uri = tab.web_view.uri().map(|value| value.to_string()).unwrap_or_default();
+    let uri = tab
+        .web_view
+        .uri()
+        .map(|value| value.to_string())
+        .unwrap_or_default();
     if !address.has_focus() && showing_web && address.text().as_str() != uri {
         address.set_text(&uri);
         address.set_position(0);
@@ -1147,19 +1292,26 @@ fn refresh_active(id: u32, tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     let status_text = if !showing_web {
         "Página de inicio".to_string()
     } else if tab.process_failure.is_some() {
-        "El contenido de esta pestaña se interrumpió. Pulsa Recargar para volver a cargarla.".to_string()
+        "El contenido de esta pestaña se interrumpió. Pulsa Recargar para volver a cargarla."
+            .to_string()
     } else if let Some(error) = &tab.load_failure {
         format!("Error de navegación: {error}")
     } else if tab.web_view.is_loading() {
         "Cargando…".to_string()
     } else {
-        tab.web_view.title().map(|value| value.to_string())
+        tab.web_view
+            .title()
+            .map(|value| value.to_string())
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| "Listo".to_string())
     };
     status.set_text(&status_text);
     let is_error = tab.process_failure.is_some() || tab.load_failure.is_some();
-    address.set_placeholder_text(Some(if is_error { &status_text } else { "Buscar o escribir una dirección" }));
+    address.set_placeholder_text(Some(if is_error {
+        &status_text
+    } else {
+        "Buscar o escribir una dirección"
+    }));
     address.set_tooltip_text(is_error.then_some(status_text.as_str()));
 }
 
@@ -1197,7 +1349,9 @@ fn load_favicon(database: &webkit6::FaviconDatabase, url: &str, icon: &gtk::Imag
 }
 
 fn bookmarks_hidden_marker() -> Option<std::path::PathBuf> {
-    profile::settings_path().ok().map(|path| path.with_file_name("hide-bookmarks"))
+    profile::settings_path()
+        .ok()
+        .map(|path| path.with_file_name("hide-bookmarks"))
 }
 
 /// Muestra u oculta la barra y recuerda la elección.
@@ -1205,7 +1359,11 @@ fn toggle_bookmark_bar(bar: &gtk::ScrolledWindow) {
     let show = !bar.is_visible();
     bar.set_visible(show);
     if let Some(marker) = bookmarks_hidden_marker() {
-        let result = if show { std::fs::remove_file(marker) } else { std::fs::write(marker, b"") };
+        let result = if show {
+            std::fs::remove_file(marker)
+        } else {
+            std::fs::write(marker, b"")
+        };
         if let Err(error) = result {
             eprintln!("No se pudo recordar la barra de marcadores: {error}");
         }
@@ -1297,7 +1455,10 @@ fn refresh_history_list(
         container.remove(&child);
     }
     let query = HISTORY_FILTER.with(|filter| filter.borrow().to_lowercase());
-    let entries: Vec<String> = history.borrow().entries().iter()
+    let entries: Vec<String> = history
+        .borrow()
+        .entries()
+        .iter()
         .filter(|uri| uri.to_lowercase().contains(&query))
         .cloned()
         .collect();
@@ -1318,7 +1479,8 @@ fn refresh_history_list(
         let details = gtk::Box::new(gtk::Orientation::Vertical, 2);
         details.set_hexpand(true);
         details.set_valign(gtk::Align::Center);
-        let primary = url::Url::parse(&uri).ok()
+        let primary = url::Url::parse(&uri)
+            .ok()
             .and_then(|url| url.host_str().map(str::to_string))
             .unwrap_or_else(|| uri.clone());
         let name = gtk::Label::new(Some(&primary));
@@ -1358,8 +1520,14 @@ fn refresh_bookmark_bar(
     tabs: &Tabs,
     active_id: &Rc<Cell<u32>>,
 ) {
-    while let Some(child) = container.first_child() { container.remove(&child); }
-    let entries = store.borrow().as_ref().map(|store| store.entries().to_vec()).unwrap_or_default();
+    while let Some(child) = container.first_child() {
+        container.remove(&child);
+    }
+    let entries = store
+        .borrow()
+        .as_ref()
+        .map(|store| store.entries().to_vec())
+        .unwrap_or_default();
     if entries.is_empty() {
         container.set_visible(false);
         return;
@@ -1506,18 +1674,34 @@ fn refresh_bookmark_manager(
         container.remove(&child);
     }
     let query = search.text().to_string().to_lowercase();
-    let entries = store.borrow().as_ref()
-        .map(|store| store.entries().iter()
-            .filter(|entry| entry.title.to_lowercase().contains(&query)
-                || entry.url.to_lowercase().contains(&query))
-            .cloned().collect::<Vec<_>>())
+    let entries = store
+        .borrow()
+        .as_ref()
+        .map(|store| {
+            store
+                .entries()
+                .iter()
+                .filter(|entry| {
+                    entry.title.to_lowercase().contains(&query)
+                        || entry.url.to_lowercase().contains(&query)
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        })
         .unwrap_or_default();
     if entries.is_empty() {
-        let has_entries = store.borrow().as_ref().is_some_and(|store| !store.entries().is_empty());
+        let has_entries = store
+            .borrow()
+            .as_ref()
+            .is_some_and(|store| !store.entries().is_empty());
         append_empty_panel_state(
             container,
             "starred-symbolic",
-            if has_entries { "No hay marcadores que coincidan." } else { "Todavía no tienes marcadores guardados." },
+            if has_entries {
+                "No hay marcadores que coincidan."
+            } else {
+                "Todavía no tienes marcadores guardados."
+            },
         );
         return;
     }
@@ -1562,7 +1746,8 @@ fn refresh_bookmark_manager(
         let search_for_rename = search.clone();
         let title_for_rename = bookmark.title.clone();
         let url_for_rename = bookmark.url.clone();
-        let parent_for_rename = container.root()
+        let parent_for_rename = container
+            .root()
             .and_then(|root| root.downcast::<gtk::Window>().ok());
         rename.connect_clicked(move |_| {
             if let Some(list) = list_for_rename.upgrade() {
@@ -1599,12 +1784,20 @@ fn refresh_bookmark_manager(
             }
             if let Some(list) = list_for_remove.upgrade() {
                 refresh_bookmark_manager(
-                    &list, &store_for_remove, &tabs_for_remove, &active_for_remove,
-                    &bar_for_remove, &search_for_remove,
+                    &list,
+                    &store_for_remove,
+                    &tabs_for_remove,
+                    &active_for_remove,
+                    &bar_for_remove,
+                    &search_for_remove,
                 );
             }
-            refresh_bookmark_bar(&bar_for_remove, &store_for_remove,
-                &tabs_for_remove, &active_for_remove);
+            refresh_bookmark_bar(
+                &bar_for_remove,
+                &store_for_remove,
+                &tabs_for_remove,
+                &active_for_remove,
+            );
         });
 
         row.append(&details);
@@ -1666,7 +1859,11 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
         let page = tab_view.nth_page(index);
         let item = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         item.add_css_class("kalsit-tab-item");
-        if tab_view.selected_page().as_ref().is_some_and(|selected| selected == &page) {
+        if tab_view
+            .selected_page()
+            .as_ref()
+            .is_some_and(|selected| selected == &page)
+        {
             item.add_css_class("selected");
         }
         let select = gtk::Button::new();
@@ -1674,11 +1871,16 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
         select.add_css_class("kalsit-tab-select");
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 7);
         let page_child = page.child();
-        let is_start_page = page_child.clone().downcast::<gtk::Box>().ok()
+        let is_start_page = page_child
+            .clone()
+            .downcast::<gtk::Box>()
+            .ok()
             .and_then(|container| container.first_child())
             .and_then(|child| child.downcast::<gtk::Stack>().ok())
             .is_some_and(|stack| stack.visible_child_name().as_deref() == Some("start"));
-        let favicon = page_child.downcast::<gtk::Box>().ok()
+        let favicon = page_child
+            .downcast::<gtk::Box>()
+            .ok()
             .and_then(|container| container.first_child())
             .and_then(|child| child.downcast::<gtk::Stack>().ok())
             .and_then(|stack| stack.child_by_name("web"))
@@ -1700,7 +1902,9 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
             kalsit_asset_image("web", 16)
         };
         let title = gtk::Label::new(None);
-        page.bind_property("title", &title, "label").sync_create().build();
+        page.bind_property("title", &title, "label")
+            .sync_create()
+            .build();
         title.set_xalign(0.0);
         title.set_ellipsize(gtk::pango::EllipsizeMode::End);
         title.set_hexpand(true);
@@ -1719,7 +1923,9 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
         close.add_css_class("kalsit-tab-close");
         let view_for_close = tab_view.clone();
         let page_for_close = page.clone();
-        close.connect_clicked(move |_| { view_for_close.close_page(&page_for_close); });
+        close.connect_clicked(move |_| {
+            view_for_close.close_page(&page_for_close);
+        });
         // Clic central: cerrar la pestaña.
         let middle = gtk::GestureClick::new();
         middle.set_button(gtk::gdk::BUTTON_MIDDLE);
@@ -1732,13 +1938,17 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
         let drag = gtk::DragSource::new();
         drag.set_actions(gtk::gdk::DragAction::MOVE);
         drag.set_propagation_phase(gtk::PropagationPhase::Capture);
-        drag.set_content(Some(&gtk::gdk::ContentProvider::for_value(&index.to_value())));
+        drag.set_content(Some(&gtk::gdk::ContentProvider::for_value(
+            &index.to_value(),
+        )));
         select.add_controller(drag);
         let drop = gtk::DropTarget::new(i32::static_type(), gtk::gdk::DragAction::MOVE);
         let view_for_drop = tab_view.clone();
         let strip_for_drop = strip.downgrade();
         drop.connect_drop(move |_, value, _, _| {
-            let Ok(from) = value.get::<i32>() else { return false };
+            let Ok(from) = value.get::<i32>() else {
+                return false;
+            };
             if from == index || from < 0 || from >= view_for_drop.n_pages() {
                 return false;
             }
@@ -1766,12 +1976,20 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
             let item = item.downgrade();
             let strip = strip.downgrade();
             gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(60), move || {
-                let (Some(item), Some(strip)) = (item.upgrade(), strip.upgrade()) else { return };
-                let Some(scroll) = strip.ancestor(gtk::ScrolledWindow::static_type())
-                    .and_then(|widget| widget.downcast::<gtk::ScrolledWindow>().ok()) else { return };
+                let (Some(item), Some(strip)) = (item.upgrade(), strip.upgrade()) else {
+                    return;
+                };
+                let Some(scroll) = strip
+                    .ancestor(gtk::ScrolledWindow::static_type())
+                    .and_then(|widget| widget.downcast::<gtk::ScrolledWindow>().ok())
+                else {
+                    return;
+                };
                 if let Some(bounds) = item.compute_bounds(&strip) {
                     let start = f64::from(bounds.x());
-                    scroll.hadjustment().clamp_page(start, start + f64::from(bounds.width()));
+                    scroll
+                        .hadjustment()
+                        .clamp_page(start, start + f64::from(bounds.width()));
                 }
             });
         }
@@ -1797,9 +2015,8 @@ pub(crate) fn shared_start_background_texture() -> gtk::gdk::Texture {
             return texture.clone();
         }
 
-        let bytes = gtk::glib::Bytes::from_static(
-            include_bytes!("../data/kalsit-night-landscape.jpg"),
-        );
+        let bytes =
+            gtk::glib::Bytes::from_static(include_bytes!("../data/kalsit-night-landscape.jpg"));
         let texture = gtk::gdk::Texture::from_bytes(&bytes)
             .expect("El fondo integrado de Kalsit debe ser una imagen válida");
         *cached.borrow_mut() = Some(texture.clone());
@@ -1853,12 +2070,17 @@ fn custom_background_texture(id: &str) -> Option<gtk::gdk::Texture> {
 
 fn apply_start_background_to_tabs(tabs: &Tabs, background: &str) {
     for tab in tabs.borrow().values() {
-        let Some(start) = tab.stack.child_by_name("start")
-            .and_then(|child| child.downcast::<gtk::Overlay>().ok()) else {
+        let Some(start) = tab
+            .stack
+            .child_by_name("start")
+            .and_then(|child| child.downcast::<gtk::Overlay>().ok())
+        else {
             continue;
         };
-        let Some(picture) = start.child()
-            .and_then(|child| child.downcast::<gtk::Picture>().ok()) else {
+        let Some(picture) = start
+            .child()
+            .and_then(|child| child.downcast::<gtk::Picture>().ok())
+        else {
             continue;
         };
         set_start_background(&start, &picture, background);
@@ -1872,7 +2094,15 @@ fn forget_custom_background_texture(id: &str) {
 }
 
 pub(crate) fn set_start_background(start: &gtk::Overlay, picture: &gtk::Picture, background: &str) {
-    for class in ["kalsit-bg-castle", "kalsit-bg-aurora", "kalsit-bg-dusk", "kalsit-bg-forest", "kalsit-bg-ocean", "kalsit-bg-night", "kalsit-bg-custom"] {
+    for class in [
+        "kalsit-bg-castle",
+        "kalsit-bg-aurora",
+        "kalsit-bg-dusk",
+        "kalsit-bg-forest",
+        "kalsit-bg-ocean",
+        "kalsit-bg-night",
+        "kalsit-bg-custom",
+    ] {
         start.remove_css_class(class);
     }
 
@@ -1914,7 +2144,9 @@ fn refresh_search_provider_buttons(provider: &navigation::SearchProvider) {
     SEARCH_PROVIDER_BUTTONS.with(|stored| {
         let mut buttons = stored.borrow_mut();
         buttons.retain(|weak| {
-            let Some(button) = weak.upgrade() else { return false };
+            let Some(button) = weak.upgrade() else {
+                return false;
+            };
             let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
             content.append(&search_provider_icon(&provider.id));
             let label = if button.has_css_class("kalsit-menu-provider") {
@@ -1929,7 +2161,14 @@ fn refresh_search_provider_buttons(provider: &navigation::SearchProvider) {
         });
     });
 }
-pub(crate) fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_id: u32, label: &str, icon_name: &str, uri: &str) -> gtk::Button {
+pub(crate) fn append_start_shortcut(
+    shortcuts: &gtk::FlowBox,
+    tabs: &Tabs,
+    tab_id: u32,
+    label: &str,
+    icon_name: &str,
+    uri: &str,
+) -> gtk::Button {
     let shortcut = gtk::Button::new();
     let content = gtk::Box::new(gtk::Orientation::Vertical, 5);
     content.set_halign(gtk::Align::Center);
@@ -1943,9 +2182,14 @@ pub(crate) fn append_start_shortcut(shortcuts: &gtk::FlowBox, tabs: &Tabs, tab_i
     tile.add_css_class("kalsit-shortcut-icon-tile");
 
     let icon = match icon_name {
-        "youtube" | "discord" | "github" | "steam" | "web-browser-symbolic" => {
-            kalsit_asset_image(if icon_name == "web-browser-symbolic" { "web" } else { icon_name }, 36)
-        },
+        "youtube" | "discord" | "github" | "steam" | "web-browser-symbolic" => kalsit_asset_image(
+            if icon_name == "web-browser-symbolic" {
+                "web"
+            } else {
+                icon_name
+            },
+            36,
+        ),
         _ => {
             let image = gtk::Image::from_icon_name(icon_name);
             image.set_pixel_size(36);
@@ -1988,9 +2232,7 @@ pub(crate) fn append_removable_start_shortcut(
     store: &Rc<RefCell<bookmarks::BookmarkStore>>,
     status: &gtk::glib::WeakRef<gtk::Label>,
 ) {
-    let button = append_start_shortcut(
-        shortcuts, tabs, tab_id, title, "web-browser-symbolic", uri,
-    );
+    let button = append_start_shortcut(shortcuts, tabs, tab_id, title, "web-browser-symbolic", uri);
     let gesture = gtk::GestureClick::new();
     gesture.set_button(gtk::gdk::BUTTON_SECONDARY);
     let button_ref = button.downgrade();
@@ -2000,7 +2242,8 @@ pub(crate) fn append_removable_start_shortcut(
     let url = uri.to_string();
     gesture.connect_pressed(move |gesture, _, _, _| {
         gesture.set_state(gtk::EventSequenceState::Claimed);
-        let parent = button_ref.upgrade()
+        let parent = button_ref
+            .upgrade()
             .and_then(|button| button.root())
             .and_then(|root| root.downcast::<gtk::Window>().ok());
         let store_for_confirm = Rc::clone(&store_for_remove);
@@ -2024,8 +2267,8 @@ pub(crate) fn append_removable_start_shortcut(
                         if let (Some(button), Some(flow)) =
                             (button_for_confirm.upgrade(), flow_for_confirm.upgrade())
                         {
-                            if let Some(child) = button.parent()
-                                .and_downcast::<gtk::FlowBoxChild>() {
+                            if let Some(child) = button.parent().and_downcast::<gtk::FlowBoxChild>()
+                            {
                                 flow.remove(&child);
                             }
                         }
@@ -2047,28 +2290,44 @@ pub(crate) fn append_removable_start_shortcut(
     button.add_controller(gesture);
 }
 
-fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settings::BrowserSettings>>, session: &webkit6::NetworkSession,
-              web_context: &webkit6::WebContext,
-              permission_manager: &Rc<RefCell<PermissionManager>>, active_id: &Rc<Cell<u32>>, next_id: &Rc<Cell<u32>>, controls: &Controls,
-              history: Option<&Rc<RefCell<VisitHistory>>>, history_list: &gtk::Box,
-              related_source: Option<&webkit6::WebView>, defer_presentation: bool)
-              -> (webkit6::WebView, gtk::glib::WeakRef<gtk::Box>) {
+fn append_tab(
+    tab_view: &adw::TabView,
+    tabs: &Tabs,
+    settings: &Rc<RefCell<settings::BrowserSettings>>,
+    session: &webkit6::NetworkSession,
+    web_context: &webkit6::WebContext,
+    permission_manager: &Rc<RefCell<PermissionManager>>,
+    active_id: &Rc<Cell<u32>>,
+    next_id: &Rc<Cell<u32>>,
+    controls: &Controls,
+    history: Option<&Rc<RefCell<VisitHistory>>>,
+    history_list: &gtk::Box,
+    related_source: Option<&webkit6::WebView>,
+    defer_presentation: bool,
+) -> (webkit6::WebView, gtk::glib::WeakRef<gtk::Box>) {
     let id = allocate_tab_id(tabs, next_id);
     let is_private = session.is_ephemeral();
 
     let web_view = if let Some(source) = related_source {
         webkit6::WebView::builder().related_view(source).build()
     } else {
-        webkit6::WebView::builder().web_context(web_context).network_session(session).build()
+        webkit6::WebView::builder()
+            .web_context(web_context)
+            .network_session(session)
+            .build()
     };
     attach_permission_policy(&web_view);
     let manager_for_query = Rc::clone(permission_manager);
     web_view.connect_query_permission_state(move |_view, query| {
-        let Some(name) = query.name() else { return false };
+        let Some(name) = query.name() else {
+            return false;
+        };
         let Some(capability) = Capability::from_webkit_name(name.as_str()) else {
             return false;
         };
-        let Some(security_origin) = query.security_origin() else { return false };
+        let Some(security_origin) = query.security_origin() else {
+            return false;
+        };
         let origin_text = security_origin.to_str();
         let Ok(origin) = OriginKey::from_url(origin_text.as_str()) else {
             return false;
@@ -2190,12 +2449,23 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     page.set_vexpand(true);
     page.append(&stack);
     let tab_page = tab_view.append(&page);
-    tab_page.set_title(if is_private { "Incógnito" } else { START_TITLE });
-    tabs.borrow_mut().insert(id, TabRecord {
-        page: page.clone(), tab_page: tab_page.clone(), stack: stack.clone(),
-        web_view: web_view.clone(), load_failure: None, process_failure: None,
-        _session: session.clone(),
+    tab_page.set_title(if is_private {
+        "Incógnito"
+    } else {
+        START_TITLE
     });
+    tabs.borrow_mut().insert(
+        id,
+        TabRecord {
+            page: page.clone(),
+            tab_page: tab_page.clone(),
+            stack: stack.clone(),
+            web_view: web_view.clone(),
+            load_failure: None,
+            process_failure: None,
+            _session: session.clone(),
+        },
+    );
     if defer_presentation {
         page.set_visible(false);
     } else {
@@ -2206,8 +2476,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let tab_page_ref = tab_page.downgrade();
     let capture_view_ref = web_view.downgrade();
     let refresh_capture: Rc<dyn Fn()> = Rc::new(move || {
-        if let (Some(view), Some(tab_page)) =
-            (capture_view_ref.upgrade(), tab_page_ref.upgrade()) {
+        if let (Some(view), Some(tab_page)) = (capture_view_ref.upgrade(), tab_page_ref.upgrade()) {
             refresh_capture_indicator(&view, &tab_page);
         }
     });
@@ -2218,7 +2487,7 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let refresh = Rc::clone(&refresh_capture);
     web_view.connect_notify_local(Some("display-capture-state"), move |_, _| refresh());
     refresh_capture();
-    
+
     let weak_tabs = Rc::downgrade(tabs);
     let active = Rc::clone(active_id);
     let controls_for_load = controls.clone();
@@ -2240,16 +2509,24 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
             }
         }
         if event == LoadEvent::Started {
-            if let Some(stack) = stack_for_load.upgrade() { stack.set_visible_child_name("web"); }
+            if let Some(stack) = stack_for_load.upgrade() {
+                stack.set_visible_child_name("web");
+            }
         }
         if event == LoadEvent::Committed {
             if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
                 history.borrow_mut().record(uri.as_str());
                 // Keep an already-open history menu current, but avoid rebuilding
                 // its GTK widget tree while the menu is hidden.
-                if let (Some(list), Some(history)) = (history_list_ref.upgrade(), &history_for_load) {
+                if let (Some(list), Some(history)) = (history_list_ref.upgrade(), &history_for_load)
+                {
                     if list.is_mapped() {
-                        refresh_history_list(&list, history, &tabs_for_history, &active_for_history);
+                        refresh_history_list(
+                            &list,
+                            history,
+                            &tabs_for_history,
+                            &active_for_history,
+                        );
                     }
                 }
             }
@@ -2268,7 +2545,12 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
                 tab.load_failure = Some("No se pudo cargar la página.".to_string());
                 tab.tab_page.set_loading(false);
             }
-            refresh_active(id, &Rc::downgrade(&tabs), &active_for_error, &controls_for_error);
+            refresh_active(
+                id,
+                &Rc::downgrade(&tabs),
+                &active_for_error,
+                &controls_for_error,
+            );
         }
         false
     });
@@ -2283,7 +2565,12 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
                 tab.process_failure = Some("interrumpido".to_string());
                 tab.tab_page.set_loading(false);
             }
-            refresh_active(id, &Rc::downgrade(&tabs), &active_for_process, &controls_for_process);
+            refresh_active(
+                id,
+                &Rc::downgrade(&tabs),
+                &active_for_process,
+                &controls_for_process,
+            );
         }
     });
 
@@ -2293,7 +2580,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let controls_for_title = controls.clone();
     let weak_tab_view_for_title = tab_view.downgrade();
     web_view.connect_title_notify(move |view| {
-        let value = view.title().map(|value| value.to_string())
+        let value = view
+            .title()
+            .map(|value| value.to_string())
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| START_TITLE.to_string());
         let display_title = if is_private {
@@ -2301,7 +2590,9 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         } else {
             value
         };
-        if let Some(tab_page) = tab_page_ref.upgrade() { tab_page.set_title(&display_title); }
+        if let Some(tab_page) = tab_page_ref.upgrade() {
+            tab_page.set_title(&display_title);
+        }
         if let Some(tab_view) = weak_tab_view_for_title.upgrade() {
             CUSTOM_TAB_STRIP.with(|stored| {
                 if let Some(strip) = stored.borrow().as_ref().and_then(|weak| weak.upgrade()) {
@@ -2327,8 +2618,10 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
     let weak_tab_view_for_close = tab_view.downgrade();
     let weak_page_for_close = page.downgrade();
     web_view.connect_close(move |_| {
-        if let (Some(tab_view), Some(page)) =
-            (weak_tab_view_for_close.upgrade(), weak_page_for_close.upgrade()) {
+        if let (Some(tab_view), Some(page)) = (
+            weak_tab_view_for_close.upgrade(),
+            weak_page_for_close.upgrade(),
+        ) {
             close_tab(&tab_view, &page);
         }
     });
@@ -2359,17 +2652,26 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
         };
 
         let popup = append_tab(
-            &tab_view, &tabs, &settings_for_create, &session_for_create, &web_context_for_create,
-            &permission_manager_for_create, &active_for_create, &next_for_create,
-            &controls_for_create, history_for_create.as_ref(), &history_list, Some(source_view), true,
+            &tab_view,
+            &tabs,
+            &settings_for_create,
+            &session_for_create,
+            &web_context_for_create,
+            &permission_manager_for_create,
+            &active_for_create,
+            &next_for_create,
+            &controls_for_create,
+            history_for_create.as_ref(),
+            &history_list,
+            Some(source_view),
+            true,
         );
 
         let weak_page = popup.1;
         let popup_view = popup.0;
         let weak_tab_view = tab_view.downgrade();
         popup_view.connect_ready_to_show(move |_| {
-            let (Some(page), Some(tab_view)) =
-                (weak_page.upgrade(), weak_tab_view.upgrade())
+            let (Some(page), Some(tab_view)) = (weak_page.upgrade(), weak_tab_view.upgrade())
             else {
                 return;
             };
@@ -2398,7 +2700,9 @@ pub(crate) fn add_search_provider_option(
     let status_for_click = status.downgrade();
     let provider_for_click = provider.clone();
     option.connect_clicked(move |_| {
-        let Some(status) = status_for_click.upgrade() else { return };
+        let Some(status) = status_for_click.upgrade() else {
+            return;
+        };
         let previous = settings_for_click.borrow().clone();
         if previous.search_provider.id == provider_for_click.id {
             return;
@@ -2425,21 +2729,45 @@ mod permission_tests {
 
     #[test]
     fn known_permission_types_have_specific_prompts() {
-        assert_eq!(permission_label("WebKitGeolocationPermissionRequest"), Some("tu ubicación"));
-        assert_eq!(permission_label("WebKitUserMediaPermissionRequest"), Some("tu cámara o micrófono"));
-        assert_eq!(permission_label("WebKitNotificationPermissionRequest"), Some("mostrar notificaciones"));
-        assert_eq!(permission_label("WebKitFullscreenPermissionRequest"), Some("usar pantalla completa"));
+        assert_eq!(
+            permission_label("WebKitGeolocationPermissionRequest"),
+            Some("tu ubicación")
+        );
+        assert_eq!(
+            permission_label("WebKitUserMediaPermissionRequest"),
+            Some("tu cámara o micrófono")
+        );
+        assert_eq!(
+            permission_label("WebKitNotificationPermissionRequest"),
+            Some("mostrar notificaciones")
+        );
+        assert_eq!(
+            permission_label("WebKitFullscreenPermissionRequest"),
+            Some("usar pantalla completa")
+        );
     }
 
     #[test]
     fn unsupported_permission_types_are_not_approvable_by_default() {
         assert_eq!(permission_label("WebKitFuturePermissionRequest"), None);
         assert_eq!(permission_label("FutureGeolocationPermissionRequest"), None);
-        assert_eq!(permission_label("WebKitGeolocationPermissionRequestV2"), None);
-        assert_eq!(permission_label("NotWebKitNotificationPermissionRequest"), None);
+        assert_eq!(
+            permission_label("WebKitGeolocationPermissionRequestV2"),
+            None
+        );
+        assert_eq!(
+            permission_label("NotWebKitNotificationPermissionRequest"),
+            None
+        );
         assert_eq!(permission_label("WebKitDeviceInfoPermissionRequest"), None);
-        assert_eq!(permission_label("WebKitWebsiteDataAccessPermissionRequest"), None);
-        assert_eq!(permission_label("WebKitMediaKeySystemPermissionRequest"), None);
+        assert_eq!(
+            permission_label("WebKitWebsiteDataAccessPermissionRequest"),
+            None
+        );
+        assert_eq!(
+            permission_label("WebKitMediaKeySystemPermissionRequest"),
+            None
+        );
         assert_eq!(permission_label("WebKitXRPermissionRequest"), None);
     }
 
@@ -2457,7 +2785,10 @@ mod permission_tests {
 
     #[test]
     fn invalid_and_non_web_permission_origins_are_not_displayed_as_trusted() {
-        assert_eq!(permission_origin(Some("file:///tmp/example")), "origen desconocido");
+        assert_eq!(
+            permission_origin(Some("file:///tmp/example")),
+            "origen desconocido"
+        );
         assert_eq!(permission_origin(Some("not a url")), "origen desconocido");
         assert_eq!(permission_origin(None), "origen desconocido");
     }
@@ -2480,7 +2811,10 @@ fn main() -> gtk::glib::ExitCode {
         }
         if let Some(display) = gtk::gdk::Display::default() {
             let icon_theme = gtk::IconTheme::for_display(&display);
-            icon_theme.add_search_path(concat!(env!("CARGO_MANIFEST_DIR"), "/data/icons/hicolor/scalable/apps"));
+            icon_theme.add_search_path(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/data/icons/hicolor/scalable/apps"
+            ));
         }
     });
 

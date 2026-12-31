@@ -57,7 +57,12 @@ impl SearchProvider {
             .query_pairs()
             .map(|(key, value)| (key.into_owned(), value.into_owned()))
             .collect();
-        if pairs.iter().filter(|(_, value)| value == QUERY_PLACEHOLDER).count() != 1 {
+        if pairs
+            .iter()
+            .filter(|(_, value)| value == QUERY_PLACEHOLDER)
+            .count()
+            != 1
+        {
             return Err(AddressError::InvalidSearchProvider);
         }
         url.set_query(None);
@@ -181,12 +186,16 @@ pub fn resolve_input_with_provider(
         return normalize_address(input).map(NavigationTarget::Url);
     }
     if input.chars().any(char::is_whitespace) {
-        return provider.build_search_url(input).map(NavigationTarget::Search);
+        return provider
+            .build_search_url(input)
+            .map(NavigationTarget::Search);
     }
     if let Some((prefix, suffix)) = input.split_once(':') {
         let is_host_port = !prefix.is_empty()
             && suffix.chars().next().is_some_and(|ch| ch.is_ascii_digit())
-            && prefix.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '.' || ch == '-');
+            && prefix
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == '.' || ch == '-');
         if !is_host_port && prefix.chars().all(|ch| ch.is_ascii_alphabetic()) {
             return Err(AddressError::UnsupportedScheme);
         }
@@ -195,12 +204,13 @@ pub fn resolve_input_with_provider(
     let parsed = Url::parse(&candidate).map_err(|_| AddressError::Invalid)?;
     let host = parsed.host_str().ok_or(AddressError::Invalid)?;
     let is_ip = host.parse::<std::net::IpAddr>().is_ok();
-    let looks_like_host =
-        is_ip || host.eq_ignore_ascii_case("localhost") || host.contains('.');
+    let looks_like_host = is_ip || host.eq_ignore_ascii_case("localhost") || host.contains('.');
     if looks_like_host {
         normalize_address(&candidate).map(NavigationTarget::Url)
     } else {
-        provider.build_search_url(input).map(NavigationTarget::Search)
+        provider
+            .build_search_url(input)
+            .map(NavigationTarget::Search)
     }
 }
 /// Validate a URI delivered by the desktop environment.
@@ -263,19 +273,34 @@ pub fn normalize_address(input: &str) -> Result<Url, AddressError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        AddressError, NavigationTarget, SearchProvider, normalize_address, resolve_input,
-        resolve_input_with_provider, parse_external_uri,
+        AddressError, NavigationTarget, SearchProvider, normalize_address, parse_external_uri,
+        resolve_input, resolve_input_with_provider,
     };
 
     #[test]
     fn external_protocols_are_narrowly_allowlisted() {
         use super::{ExternalProtocol, external_protocol};
 
-        assert_eq!(external_protocol("mailto:user@example.com"), Some(ExternalProtocol::Email));
-        assert_eq!(external_protocol("tel:+15551234567"), Some(ExternalProtocol::Telephone));
-        assert_eq!(external_protocol("sms:+15551234567"), Some(ExternalProtocol::Messaging));
-        assert_eq!(external_protocol("discord://-/channels/123"), Some(ExternalProtocol::Discord));
-        assert_eq!(external_protocol("steam://openurl/https://example.com"), Some(ExternalProtocol::Steam));
+        assert_eq!(
+            external_protocol("mailto:user@example.com"),
+            Some(ExternalProtocol::Email)
+        );
+        assert_eq!(
+            external_protocol("tel:+15551234567"),
+            Some(ExternalProtocol::Telephone)
+        );
+        assert_eq!(
+            external_protocol("sms:+15551234567"),
+            Some(ExternalProtocol::Messaging)
+        );
+        assert_eq!(
+            external_protocol("discord://-/channels/123"),
+            Some(ExternalProtocol::Discord)
+        );
+        assert_eq!(
+            external_protocol("steam://openurl/https://example.com"),
+            Some(ExternalProtocol::Steam)
+        );
     }
 
     #[test]
@@ -298,19 +323,30 @@ mod tests {
     #[test]
     fn external_uri_accepts_only_absolute_http_and_https_urls() {
         assert_eq!(
-            parse_external_uri("https://example.com/path?code=secret").unwrap().as_str(),
+            parse_external_uri("https://example.com/path?code=secret")
+                .unwrap()
+                .as_str(),
             "https://example.com/path?code=secret"
         );
         assert_eq!(
-            parse_external_uri("http://localhost:4312/callback").unwrap().scheme(),
+            parse_external_uri("http://localhost:4312/callback")
+                .unwrap()
+                .scheme(),
             "http"
         );
     }
 
     #[test]
     fn external_uri_rejects_custom_schemes_without_search_fallback() {
-        for uri in ["discord://-/channels/123", "steam://openurl/https://example.com", "file:///tmp/test"] {
-            assert_eq!(parse_external_uri(uri), Err(AddressError::UnsupportedScheme));
+        for uri in [
+            "discord://-/channels/123",
+            "steam://openurl/https://example.com",
+            "file:///tmp/test",
+        ] {
+            assert_eq!(
+                parse_external_uri(uri),
+                Err(AddressError::UnsupportedScheme)
+            );
         }
     }
 
@@ -320,7 +356,13 @@ mod tests {
             parse_external_uri("https://user:password@example.com"),
             Err(AddressError::EmbeddedCredentials)
         );
-        for uri in ["", " https://example.com", "https://example.com ", "https://", "not a URL"] {
+        for uri in [
+            "",
+            " https://example.com",
+            "https://example.com ",
+            "https://",
+            "not a URL",
+        ] {
             assert!(parse_external_uri(uri).is_err(), "accepted {uri:?}");
         }
     }
@@ -347,9 +389,18 @@ mod tests {
 
     #[test]
     fn resolves_domains_localhost_and_ip_addresses_as_urls() {
-        assert!(matches!(resolve_input("example.com/path"), Ok(NavigationTarget::Url(_))));
-        assert!(matches!(resolve_input("localhost:8080"), Ok(NavigationTarget::Url(_))));
-        assert!(matches!(resolve_input("192.168.1.10"), Ok(NavigationTarget::Url(_))));
+        assert!(matches!(
+            resolve_input("example.com/path"),
+            Ok(NavigationTarget::Url(_))
+        ));
+        assert!(matches!(
+            resolve_input("localhost:8080"),
+            Ok(NavigationTarget::Url(_))
+        ));
+        assert!(matches!(
+            resolve_input("192.168.1.10"),
+            Ok(NavigationTarget::Url(_))
+        ));
     }
 
     #[test]
@@ -358,7 +409,10 @@ mod tests {
         let NavigationTarget::Search(url) = target else {
             panic!("expected a search target");
         };
-        assert_eq!(url.query_pairs().find(|(key, _)| key == "q").unwrap().1, "weather");
+        assert_eq!(
+            url.query_pairs().find(|(key, _)| key == "q").unwrap().1,
+            "weather"
+        );
 
         let target = resolve_input("rust browser project").unwrap();
         let NavigationTarget::Search(url) = target else {
@@ -376,7 +430,10 @@ mod tests {
         let NavigationTarget::Search(url) = target else {
             panic!("expected a search target");
         };
-        assert_eq!(url.query_pairs().find(|(key, _)| key == "q").unwrap().1, "cats & dogs");
+        assert_eq!(
+            url.query_pairs().find(|(key, _)| key == "q").unwrap().1,
+            "cats & dogs"
+        );
 
         let target = resolve_input("site: example.com").unwrap();
         let NavigationTarget::Search(url) = target else {
@@ -409,7 +466,10 @@ mod tests {
     fn built_in_provider_catalogue_contains_validated_https_endpoints() {
         let providers = SearchProvider::built_in_providers();
         assert_eq!(
-            providers.iter().map(|provider| provider.id.as_str()).collect::<Vec<_>>(),
+            providers
+                .iter()
+                .map(|provider| provider.id.as_str())
+                .collect::<Vec<_>>(),
             vec!["duckduckgo", "google", "bing"]
         );
         for provider in providers {
@@ -443,9 +503,18 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_schemes_instead_of_searching_them() {
-        assert_eq!(resolve_input("ftp://example.com"), Err(AddressError::UnsupportedScheme));
-        assert_eq!(resolve_input("javascript:alert(1)"), Err(AddressError::UnsupportedScheme));
-        assert_eq!(resolve_input("about:config"), Err(AddressError::UnsupportedScheme));
+        assert_eq!(
+            resolve_input("ftp://example.com"),
+            Err(AddressError::UnsupportedScheme)
+        );
+        assert_eq!(
+            resolve_input("javascript:alert(1)"),
+            Err(AddressError::UnsupportedScheme)
+        );
+        assert_eq!(
+            resolve_input("about:config"),
+            Err(AddressError::UnsupportedScheme)
+        );
     }
 
     #[test]

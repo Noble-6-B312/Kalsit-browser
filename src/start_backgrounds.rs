@@ -23,7 +23,9 @@ fn valid_id(id: &str) -> bool {
     id.len() >= 8
         && id.len() <= 64
         && id.starts_with("custom-")
-        && id[7..].bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        && id[7..]
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
 fn detect_format(header: &[u8]) -> Option<(&'static str, &'static str)> {
@@ -49,7 +51,10 @@ pub fn import_image(source: &Path) -> Result<CustomBackground, String> {
         return Err("La imagen debe ocupar entre 1 byte y 20 MiB.".into());
     }
 
-    let mut input = OpenOptions::new().read(true).open(source).map_err(|error| error.to_string())?;
+    let mut input = OpenOptions::new()
+        .read(true)
+        .open(source)
+        .map_err(|error| error.to_string())?;
     let opened = input.metadata().map_err(|error| error.to_string())?;
     if !opened.is_file() || opened.len() != metadata.len() {
         return Err("El archivo cambió mientras se abría.".into());
@@ -70,18 +75,24 @@ pub fn import_image(source: &Path) -> Result<CustomBackground, String> {
 
     let directory = library_dir()?;
     let sequence = IMAGE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let stamp = SystemTime::now().duration_since(UNIX_EPOCH)
-        .map_err(|error| error.to_string())?.as_nanos();
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| error.to_string())?
+        .as_nanos();
     let id = format!("custom-{:x}-{:x}-{:x}", std::process::id(), stamp, sequence);
     let destination = directory.join(format!("{id}.{extension}"));
-    let mut output = OpenOptions::new().write(true).create_new(true).open(&destination)
+    let mut output = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&destination)
         .map_err(|error| error.to_string())?;
 
     let result = (|| {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            output.set_permissions(fs::Permissions::from_mode(0o600))
+            output
+                .set_permissions(fs::Permissions::from_mode(0o600))
                 .map_err(|error| error.to_string())?;
         }
         let copied = std::io::copy(&mut input.take(MAX_IMAGE_BYTES + 1), &mut output)
@@ -98,7 +109,11 @@ pub fn import_image(source: &Path) -> Result<CustomBackground, String> {
         return Err(error);
     }
 
-    Ok(CustomBackground { id, path: destination, format })
+    Ok(CustomBackground {
+        id,
+        path: destination,
+        format,
+    })
 }
 
 /// List only regular, non-symlink images created by this library.
@@ -109,19 +124,33 @@ pub fn list() -> Result<Vec<CustomBackground>, String> {
         let entry = entry.map_err(|error| error.to_string())?;
         let path = entry.path();
         let metadata = fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > MAX_IMAGE_BYTES {
+        if metadata.file_type().is_symlink()
+            || !metadata.is_file()
+            || metadata.len() > MAX_IMAGE_BYTES
+        {
             continue;
         }
-        let Some(stem) = path.file_stem().and_then(|value| value.to_str()) else { continue };
-        if !valid_id(stem) { continue; }
-        let extension = path.extension().and_then(|value| value.to_str()).unwrap_or("");
+        let Some(stem) = path.file_stem().and_then(|value| value.to_str()) else {
+            continue;
+        };
+        if !valid_id(stem) {
+            continue;
+        }
+        let extension = path
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or("");
         let format = match extension {
             "jpg" => "JPEG",
             "png" => "PNG",
             "webp" => "WebP",
             _ => continue,
         };
-        backgrounds.push(CustomBackground { id: stem.to_string(), path, format });
+        backgrounds.push(CustomBackground {
+            id: stem.to_string(),
+            path,
+            format,
+        });
     }
     backgrounds.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(backgrounds)
@@ -153,7 +182,10 @@ mod tests {
 
     #[test]
     fn recognizes_supported_image_signatures() {
-        assert_eq!(detect_format(&[0xff, 0xd8, 0xff, 0, 0]), Some(("jpg", "JPEG")));
+        assert_eq!(
+            detect_format(&[0xff, 0xd8, 0xff, 0, 0]),
+            Some(("jpg", "JPEG"))
+        );
         assert_eq!(detect_format(b"\x89PNG\r\n\x1a\n"), Some(("png", "PNG")));
         assert_eq!(detect_format(b"RIFFxxxxWEBP"), Some(("webp", "WebP")));
         assert_eq!(detect_format(b"not an image"), None);

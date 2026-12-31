@@ -32,7 +32,10 @@ impl PermissionManager {
         let document = load(&path)?;
         let policy = crate::permissions::PermissionPolicy::from_document(document)
             .map_err(|error| format!("No se pudo construir la política de permisos: {error:?}"))?;
-        Ok(Self { policy, path: Some(path) })
+        Ok(Self {
+            policy,
+            path: Some(path),
+        })
     }
 
     /// Create a manager whose permission decisions exist only in memory.
@@ -44,9 +47,11 @@ impl PermissionManager {
         }
     }
 
-    pub fn decide(&self, tab_id: u64, key: &crate::permissions::PermissionKey)
-        -> crate::permissions::Decision
-    {
+    pub fn decide(
+        &self,
+        tab_id: u64,
+        key: &crate::permissions::PermissionKey,
+    ) -> crate::permissions::Decision {
         self.policy.decide(tab_id, key)
     }
 
@@ -90,7 +95,11 @@ pub fn load(path: &Path) -> Result<PermissionDocument, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Ok(PermissionDocument::default());
         }
-        Err(error) => return Err(format!("No se pudo inspeccionar el archivo de permisos: {error}")),
+        Err(error) => {
+            return Err(format!(
+                "No se pudo inspeccionar el archivo de permisos: {error}"
+            ));
+        }
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
             return Err("El archivo de permisos no es un archivo regular seguro".to_string());
         }
@@ -99,10 +108,13 @@ pub fn load(path: &Path) -> Result<PermissionDocument, String> {
 
     let file = File::open(path)
         .map_err(|error| format!("No se pudo abrir el archivo de permisos: {error}"))?;
-    let opened_metadata = file.metadata()
+    let opened_metadata = file
+        .metadata()
         .map_err(|error| format!("No se pudo verificar el archivo de permisos: {error}"))?;
     if !opened_metadata.is_file() || opened_metadata.len() > MAX_DOCUMENT_BYTES {
-        return Err("El archivo de permisos no es regular o supera el límite de 256 KiB".to_string());
+        return Err(
+            "El archivo de permisos no es regular o supera el límite de 256 KiB".to_string(),
+        );
     }
 
     // On Unix, ensure the opened inode is the same regular file inspected above.
@@ -127,16 +139,19 @@ pub fn load(path: &Path) -> Result<PermissionDocument, String> {
         return Err("El archivo de permisos supera el límite de 256 KiB".to_string());
     }
 
-    let document: PermissionDocument = serde_json::from_slice(&bytes)
-        .map_err(|error| format!("El archivo de permisos está corrupto o no es compatible: {error}"))?;
-    document.validate()
+    let document: PermissionDocument = serde_json::from_slice(&bytes).map_err(|error| {
+        format!("El archivo de permisos está corrupto o no es compatible: {error}")
+    })?;
+    document
+        .validate()
         .map_err(|error| format!("El documento de permisos no supera la validación: {error:?}"))?;
     Ok(document)
 }
 
 /// Validate and atomically persist the explicit permission document.
 pub fn save(document: &PermissionDocument, destination: &Path) -> Result<(), String> {
-    document.validate()
+    document
+        .validate()
         .map_err(|error| format!("No se guardó el documento de permisos inválido: {error:?}"))?;
     let bytes = serde_json::to_vec_pretty(document)
         .map_err(|error| format!("No se pudo serializar el documento de permisos: {error}"))?;
@@ -144,7 +159,8 @@ pub fn save(document: &PermissionDocument, destination: &Path) -> Result<(), Str
         return Err("El documento de permisos supera el límite de 256 KiB".to_string());
     }
 
-    let parent = destination.parent()
+    let parent = destination
+        .parent()
         .filter(|path| !path.as_os_str().is_empty())
         .ok_or_else(|| "La ruta de permisos no tiene directorio padre".to_string())?;
     if !parent.is_dir() {
@@ -152,7 +168,9 @@ pub fn save(document: &PermissionDocument, destination: &Path) -> Result<(), Str
     }
     match fs::symlink_metadata(destination) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
-            return Err("Se rechazó el destino de permisos porque no es un archivo regular".to_string());
+            return Err(
+                "Se rechazó el destino de permisos porque no es un archivo regular".to_string(),
+            );
         }
         Ok(_) => {
             // Do not silently replace data that this version cannot read.
@@ -160,7 +178,11 @@ pub fn save(document: &PermissionDocument, destination: &Path) -> Result<(), Str
             load(destination)?;
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(format!("No se pudo inspeccionar el destino de permisos: {error}")),
+        Err(error) => {
+            return Err(format!(
+                "No se pudo inspeccionar el destino de permisos: {error}"
+            ));
+        }
     }
 
     let (temporary, file) = create_temporary_file(parent, destination.file_name())?;
@@ -171,7 +193,10 @@ pub fn save(document: &PermissionDocument, destination: &Path) -> Result<(), Str
     result
 }
 
-fn create_temporary_file(parent: &Path, filename: Option<&std::ffi::OsStr>) -> Result<(PathBuf, File), String> {
+fn create_temporary_file(
+    parent: &Path,
+    filename: Option<&std::ffi::OsStr>,
+) -> Result<(PathBuf, File), String> {
     let base = filename.unwrap_or_else(|| std::ffi::OsStr::new("permissions.json"));
     for _ in 0..32 {
         let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
@@ -188,7 +213,11 @@ fn create_temporary_file(parent: &Path, filename: Option<&std::ffi::OsStr>) -> R
         match options.open(&path) {
             Ok(file) => return Ok((path, file)),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(format!("No se pudo crear el archivo temporal de permisos: {error}")),
+            Err(error) => {
+                return Err(format!(
+                    "No se pudo crear el archivo temporal de permisos: {error}"
+                ));
+            }
         }
     }
     Err("No se pudo reservar un nombre temporal único para permisos".to_string())
@@ -205,13 +234,16 @@ fn write_and_replace(
     {
         use std::os::unix::fs::PermissionsExt;
         file.set_permissions(fs::Permissions::from_mode(0o600))
-            .map_err(|error| format!("No se pudieron restringir los permisos del archivo: {error}"))?;
+            .map_err(|error| {
+                format!("No se pudieron restringir los permisos del archivo: {error}")
+            })?;
     }
 
     file.write_all(bytes)
         .map_err(|error| format!("No se pudo escribir el archivo temporal de permisos: {error}"))?;
-    file.sync_all()
-        .map_err(|error| format!("No se pudo sincronizar el archivo temporal de permisos: {error}"))?;
+    file.sync_all().map_err(|error| {
+        format!("No se pudo sincronizar el archivo temporal de permisos: {error}")
+    })?;
     drop(file);
 
     fs::rename(temporary, destination)
@@ -260,7 +292,8 @@ mod tests {
             capability: Capability::Camera,
         };
 
-        manager.set_persistent(key.clone(), Decision::Allow)
+        manager
+            .set_persistent(key.clone(), Decision::Allow)
             .expect("ephemeral decisions do not require filesystem access");
 
         assert_eq!(manager.decide(42, &key), Decision::Allow);
@@ -270,7 +303,8 @@ mod tests {
     #[test]
     fn missing_file_loads_as_empty_ask_policy() {
         let directory = temporary_directory();
-        let loaded = load(&directory.join("permissions.json")).expect("missing file is safe default");
+        let loaded =
+            load(&directory.join("permissions.json")).expect("missing file is safe default");
         assert!(loaded.entries.is_empty());
         fs::remove_dir_all(directory).expect("directory removed");
     }
@@ -328,11 +362,13 @@ mod tests {
         let directory = temporary_directory();
         let path = directory.join("permissions.json");
         save(&sample(), &path).expect("document saved");
-        assert_eq!(fs::metadata(&path).expect("metadata").permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(&path).expect("metadata").permissions().mode() & 0o777,
+            0o600
+        );
         fs::remove_dir_all(directory).expect("directory removed");
     }
 
-    
     #[test]
     fn manager_persists_before_publishing_permanent_decisions() {
         use crate::permissions::{Decision, PermissionKey};
@@ -344,7 +380,9 @@ mod tests {
             capability: Capability::Camera,
         };
 
-        manager.set_persistent(key.clone(), Decision::Deny).expect("decision saved");
+        manager
+            .set_persistent(key.clone(), Decision::Deny)
+            .expect("decision saved");
         assert_eq!(manager.decide(1, &key), Decision::Deny);
         let reopened = PermissionManager::open(&path).expect("saved policy reopened");
         assert_eq!(reopened.decide(1, &key), Decision::Deny);
@@ -364,12 +402,18 @@ mod tests {
             origin: OriginKey::from_url("https://example.com").unwrap(),
             capability: Capability::Camera,
         };
-        manager.set_persistent(key.clone(), Decision::Deny).expect("initial decision saved");
+        manager
+            .set_persistent(key.clone(), Decision::Deny)
+            .expect("initial decision saved");
         fs::write(&target, b"untouched").expect("target written");
         fs::remove_file(&path).expect("destination removed");
         symlink(&target, &path).expect("destination symlink created");
 
-        assert!(manager.set_persistent(key.clone(), Decision::Allow).is_err());
+        assert!(
+            manager
+                .set_persistent(key.clone(), Decision::Allow)
+                .is_err()
+        );
         assert_eq!(manager.decide(1, &key), Decision::Deny);
         assert_eq!(fs::read(&target).expect("target read"), b"untouched");
         fs::remove_dir_all(directory).expect("directory removed");
@@ -399,7 +443,10 @@ mod tests {
         let path = directory.join("permissions.json");
         fs::write(&path, b"{not-json").expect("corrupt policy written");
         assert!(PermissionManager::open(&path).is_err());
-        assert_eq!(fs::read(&path).expect("corrupt policy retained"), b"{not-json");
+        assert_eq!(
+            fs::read(&path).expect("corrupt policy retained"),
+            b"{not-json"
+        );
         fs::remove_dir_all(directory).expect("directory removed");
     }
 

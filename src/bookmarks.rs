@@ -130,7 +130,10 @@ impl BookmarkStore {
     }
 
     fn persist(&mut self, entries: Vec<Bookmark>) -> Result<(), String> {
-        let document = BookmarkDocument { version: 1, entries: entries.clone() };
+        let document = BookmarkDocument {
+            version: 1,
+            entries: entries.clone(),
+        };
         let bytes = serde_json::to_vec_pretty(&document).map_err(|error| error.to_string())?;
         if bytes.len() as u64 > MAX_BOOKMARK_FILE_BYTES {
             return Err("Los marcadores superan el límite de almacenamiento.".into());
@@ -165,7 +168,10 @@ fn validate_url(value: &str) -> Result<Url, String> {
 }
 
 fn validate_bookmark(title: String, value: &str) -> Result<Bookmark, String> {
-    Ok(Bookmark { title: validate_title(&title)?, url: validate_url(value)?.to_string() })
+    Ok(Bookmark {
+        title: validate_title(&title)?,
+        url: validate_url(value)?.to_string(),
+    })
 }
 
 fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -181,9 +187,11 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
             let mut existing = Vec::new();
             let file = File::open(path).map_err(|error| error.to_string())?;
             file.take(MAX_BOOKMARK_FILE_BYTES + 1)
-                .read_to_end(&mut existing).map_err(|error| error.to_string())?;
-            let _: BookmarkDocument = serde_json::from_slice(&existing)
-                .map_err(|error| format!("El archivo existente es inválido y se conserva: {error}"))?;
+                .read_to_end(&mut existing)
+                .map_err(|error| error.to_string())?;
+            let _: BookmarkDocument = serde_json::from_slice(&existing).map_err(|error| {
+                format!("El archivo existente es inválido y se conserva: {error}")
+            })?;
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.to_string()),
@@ -205,7 +213,10 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
             options.mode(0o600);
         }
         match options.open(&candidate) {
-            Ok(file) => { reserved = Some((candidate, file)); break; }
+            Ok(file) => {
+                reserved = Some((candidate, file));
+                break;
+            }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error.to_string()),
         }
@@ -221,7 +232,9 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
         }
         Ok(())
     })();
-    if result.is_err() { let _ = fs::remove_file(&temporary); }
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
     result
 }
 
@@ -234,7 +247,8 @@ mod tests {
     fn path() -> PathBuf {
         std::env::temp_dir().join(format!(
             "kalsit-bookmarks-{}-{}.json",
-            std::process::id(), TEST_SEQUENCE.fetch_add(1, Ordering::Relaxed)
+            std::process::id(),
+            TEST_SEQUENCE.fetch_add(1, Ordering::Relaxed)
         ))
     }
 
@@ -242,7 +256,9 @@ mod tests {
     fn bookmarks_persist_and_round_trip() {
         let path = path();
         let mut store = BookmarkStore::load_from_path(path.clone()).unwrap();
-        store.add("Example", "https://example.com/path?q=one").unwrap();
+        store
+            .add("Example", "https://example.com/path?q=one")
+            .unwrap();
         let loaded = BookmarkStore::load_from_path(path.clone()).unwrap();
         assert_eq!(loaded.entries()[0].title, "Example");
         assert_eq!(loaded.entries()[0].url, "https://example.com/path?q=one");
@@ -266,7 +282,11 @@ mod tests {
         let path = path();
         let mut store = BookmarkStore::load_from_path(path.clone()).unwrap();
         assert!(store.add("Local file", "file:///etc/passwd").is_err());
-        assert!(store.add("Secret", "https://user:pass@example.com").is_err());
+        assert!(
+            store
+                .add("Secret", "https://user:pass@example.com")
+                .is_err()
+        );
         assert!(!path.exists());
     }
 
@@ -291,7 +311,10 @@ mod tests {
         fs::write(&target, b"important").unwrap();
         symlink(&target, &path).unwrap();
         assert!(BookmarkStore::load_from_path(path.clone()).is_err());
-        let mut store = BookmarkStore { path: path.clone(), entries: Vec::new() };
+        let mut store = BookmarkStore {
+            path: path.clone(),
+            entries: Vec::new(),
+        };
         assert!(store.add("Example", "https://example.com").is_err());
         assert_eq!(fs::read(&target).unwrap(), b"important");
         let _ = fs::remove_file(path);
@@ -303,7 +326,10 @@ mod tests {
         let path = path();
         fs::write(&path, b"not json").unwrap();
         let original = fs::read(&path).unwrap();
-        let mut store = BookmarkStore { path: path.clone(), entries: Vec::new() };
+        let mut store = BookmarkStore {
+            path: path.clone(),
+            entries: Vec::new(),
+        };
         assert!(store.add("Example", "https://example.com").is_err());
         assert_eq!(fs::read(&path).unwrap(), original);
         let _ = fs::remove_file(path);

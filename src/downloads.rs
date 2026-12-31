@@ -48,7 +48,6 @@ fn choose_alert(
         .choose(parent.as_ref(), None::<&gtk::gio::Cancellable>, callback);
 }
 
-
 fn history_path() -> Result<PathBuf, String> {
     crate::profile::download_history_path()
 }
@@ -84,7 +83,8 @@ fn read_history_file(path: &Path) -> Result<Vec<DownloadRecord>, String> {
     if bytes.len() as u64 > MAX_HISTORY_BYTES {
         return Err("El historial de descargas supera 64 KiB".to_string());
     }
-    serde_json::from_slice(&bytes).map_err(|error| format!("Historial de descargas inválido: {error}"))
+    serde_json::from_slice(&bytes)
+        .map_err(|error| format!("Historial de descargas inválido: {error}"))
 }
 
 fn load_history() -> Result<Vec<DownloadRecord>, String> {
@@ -124,7 +124,9 @@ fn save_history(records: &[DownloadRecord]) -> Result<(), String> {
             return Err("El historial no es un archivo regular seguro".to_string());
         }
         Ok(_) if read_history_file(&path).is_err() => {
-            return Err("El historial existente es inválido y se conserva sin sobrescribirlo".to_string());
+            return Err(
+                "El historial existente es inválido y se conserva sin sobrescribirlo".to_string(),
+            );
         }
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -166,9 +168,14 @@ fn save_history(records: &[DownloadRecord]) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if file.set_permissions(fs::Permissions::from_mode(0o600)).is_err() {
+        if file
+            .set_permissions(fs::Permissions::from_mode(0o600))
+            .is_err()
+        {
             let _ = fs::remove_file(&temporary_path);
-            return Err("No se pudieron establecer permisos privados para el historial".to_string());
+            return Err(
+                "No se pudieron establecer permisos privados para el historial".to_string(),
+            );
         }
     }
 
@@ -217,7 +224,8 @@ fn confirm_and_open_file(path: PathBuf) {
     if !is_regular_file(&path) {
         return;
     }
-    let filename = path.file_name()
+    let filename = path
+        .file_name()
         .and_then(|value| value.to_str())
         .unwrap_or("archivo descargado")
         .to_string();
@@ -351,29 +359,37 @@ fn append_history_row(
 
     let filename = record.filename.clone();
     let open = icon_action_button("document-open-symbolic", "Abrir archivo");
-    open.set_sensitive(downloads_directory().is_some_and(|directory| {
-        is_regular_file(&directory.join(&filename))
-    }));
+    open.set_sensitive(
+        downloads_directory().is_some_and(|directory| is_regular_file(&directory.join(&filename))),
+    );
     let open_filename = filename.clone();
     open.connect_clicked(move |_| {
-        let Some(directory) = downloads_directory() else { return };
+        let Some(directory) = downloads_directory() else {
+            return;
+        };
         confirm_and_open_file(directory.join(&open_filename));
     });
 
     let folder = icon_action_button("folder-open-symbolic", "Mostrar carpeta");
-    folder.set_sensitive(downloads_directory().is_some_and(|directory| {
-        is_regular_file(&directory.join(&filename))
-    }));
+    folder.set_sensitive(
+        downloads_directory().is_some_and(|directory| is_regular_file(&directory.join(&filename))),
+    );
     folder.connect_clicked(move |_| {
-        let Some(directory) = downloads_directory() else { return };
-        if !is_regular_file(&directory.join(&filename)) { return; }
+        let Some(directory) = downloads_directory() else {
+            return;
+        };
+        if !is_regular_file(&directory.join(&filename)) {
+            return;
+        }
         let uri = gtk::gio::File::for_path(&directory).uri();
         gtk::gio::AppInfo::launch_default_for_uri_async(
             uri.as_str(),
             None::<&gtk::gio::AppLaunchContext>,
             None::<&gtk::gio::Cancellable>,
             move |result| {
-                if let Err(error) = result { show_open_error(error); }
+                if let Err(error) = result {
+                    show_open_error(error);
+                }
             },
         );
     });
@@ -391,7 +407,8 @@ fn append_history_row(
             Ok(()) => {
                 *history_for_remove.borrow_mut() = updated;
                 if let (Some(list), Some(row)) =
-                    (list_for_remove.upgrade(), row_for_remove.upgrade()) {
+                    (list_for_remove.upgrade(), row_for_remove.upgrade())
+                {
                     list.remove(&row);
                     apply_download_filter(&list, &filter_for_remove.borrow());
                 }
@@ -421,8 +438,7 @@ fn is_regular_file(path: &Path) -> bool {
 }
 
 fn downloads_directory() -> Option<PathBuf> {
-    gtk::glib::user_special_dir(gtk::glib::UserDirectory::Downloads)
-        .filter(|path| path.is_dir())
+    gtk::glib::user_special_dir(gtk::glib::UserDirectory::Downloads).filter(|path| path.is_dir())
 }
 
 fn is_filename_format_control(ch: char) -> bool {
@@ -498,7 +514,10 @@ fn available_destination_with_reservations(
 ) -> PathBuf {
     let filename = safe_filename(suggested);
     let original = Path::new(&filename);
-    let stem = original.file_stem().and_then(|s| s.to_str()).unwrap_or("download");
+    let stem = original
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("download");
     let extension = original.extension().and_then(|s| s.to_str());
 
     let candidate = directory.join(&filename);
@@ -718,8 +737,7 @@ pub fn attach(
                 confirm_and_open_file(path);
             }
         });
-        let completed_directory: Rc<RefCell<Option<PathBuf>>> =
-            Rc::new(RefCell::new(None));
+        let completed_directory: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
         let directory_for_button = Rc::clone(&completed_directory);
         show_folder.connect_clicked(move |_| {
             let Some(directory) = directory_for_button.borrow().clone() else {
@@ -754,8 +772,7 @@ pub fn attach(
         let failed = Rc::new(Cell::new(false));
         let cancelled_by_user = Rc::new(Cell::new(false));
         let failure_message = Rc::new(RefCell::new(None::<String>));
-        let selected_destination: Rc<RefCell<Option<PathBuf>>> =
-            Rc::new(RefCell::new(None));
+        let selected_destination: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
         let selected_for_destination = Rc::clone(&selected_destination);
         let reservations_for_destination = Rc::clone(&reserved_destinations);
         let failed_for_destination = Rc::clone(&failed);
@@ -813,7 +830,9 @@ pub fn attach(
                         download_for_dialog.cancel();
                         return;
                     };
-                    let Some(chosen_name) = chosen_path.file_name().and_then(|value| value.to_str()) else {
+                    let Some(chosen_name) =
+                        chosen_path.file_name().and_then(|value| value.to_str())
+                    else {
                         failed_for_dialog.set(true);
                         download_for_dialog.cancel();
                         return;
@@ -842,17 +861,16 @@ pub fn attach(
                     let proposed = canonical_parent.join(&chosen_name);
                     let destination = {
                         let mut reserved = reservations_for_dialog.borrow_mut();
-                        let destination = if path_entry_exists(&proposed)
-                            || reserved.contains(&proposed)
-                        {
-                            available_destination_with_reservations(
-                                &canonical_parent,
-                                &chosen_name,
-                                &reserved,
-                            )
-                        } else {
-                            proposed
-                        };
+                        let destination =
+                            if path_entry_exists(&proposed) || reserved.contains(&proposed) {
+                                available_destination_with_reservations(
+                                    &canonical_parent,
+                                    &chosen_name,
+                                    &reserved,
+                                )
+                            } else {
+                                proposed
+                            };
                         reserved.insert(destination.clone());
                         destination
                     };
@@ -869,13 +887,15 @@ pub fn attach(
                     download_for_dialog.set_destination(destination_path);
                     if let Some(name) = name_for_dialog.upgrade() {
                         name.set_text(
-                            destination.file_name()
+                            destination
+                                .file_name()
                                 .and_then(|value| value.to_str())
                                 .unwrap_or("Descarga"),
                         );
                     }
                     if let Some(row) = row_for_dialog.upgrade() {
-                        let filename = destination.file_name()
+                        let filename = destination
+                            .file_name()
                             .and_then(|value| value.to_str())
                             .unwrap_or("Descarga");
                         row.set_widget_name(filename);
@@ -895,10 +915,7 @@ pub fn attach(
                 let fraction = download.estimated_progress().clamp(0.0, 1.0);
                 if fraction >= 1.0 {
                     progress.pulse();
-                    progress.set_text(Some(&format!(
-                        "{} bytes",
-                        download.received_data_length()
-                    )));
+                    progress.set_text(Some(&format!("{} bytes", download.received_data_length())));
                 } else {
                     progress.set_fraction(fraction);
                     progress.set_text(Some(&format!("{:.0}%", fraction * 100.0)));
@@ -1033,7 +1050,10 @@ pub fn attach(
                         }
                         if recorded_in_history {
                             if let Some(row) = row_for_finish.upgrade() {
-                                let remove = icon_action_button("user-trash-symbolic", "Quitar del historial");
+                                let remove = icon_action_button(
+                                    "user-trash-symbolic",
+                                    "Quitar del historial",
+                                );
                                 let history_for_remove = Rc::clone(&history_for_finish);
                                 let row_for_remove = row.downgrade();
                                 let list_for_remove = list_for_finish.clone();
@@ -1045,17 +1065,22 @@ pub fn attach(
                                     match save_history(&updated) {
                                         Ok(()) => {
                                             *history_for_remove.borrow_mut() = updated;
-                                            if let (Some(list), Some(row)) =
-                                                (list_for_remove.upgrade(), row_for_remove.upgrade())
-                                            {
+                                            if let (Some(list), Some(row)) = (
+                                                list_for_remove.upgrade(),
+                                                row_for_remove.upgrade(),
+                                            ) {
                                                 list.remove(&row);
-                                                apply_download_filter(&list, &filter_for_remove.borrow());
+                                                apply_download_filter(
+                                                    &list,
+                                                    &filter_for_remove.borrow(),
+                                                );
                                             }
                                         }
                                         Err(error) => show_history_error(&error),
                                     }
                                 });
-                                if let Some(details) = row.first_child()
+                                if let Some(details) = row
+                                    .first_child()
                                     .and_then(|child| child.downcast::<gtk::Box>().ok())
                                 {
                                     details.append(&remove);
@@ -1085,22 +1110,32 @@ pub fn attach(
             let is_cancelled = cancelled_for_finish.get();
             let failure = failure_message_for_finish.borrow().clone();
             let (title, detail) = if is_cancelled {
-                ("Descarga cancelada".to_string(), "La descarga se canceló.".to_string())
+                (
+                    "Descarga cancelada".to_string(),
+                    "La descarga se canceló.".to_string(),
+                )
             } else if let Some(error) = failure {
                 ("Descarga fallida".to_string(), error)
             } else {
                 let destination = download.destination().and_then(|value| {
                     let path = PathBuf::from(value.as_str());
-                    path.file_name().and_then(|name| name.to_str()).map(|name| {
-                        (name.to_string(), path.clone())
-                    })
+                    path.file_name()
+                        .and_then(|name| name.to_str())
+                        .map(|name| (name.to_string(), path.clone()))
                 });
                 if let Some((filename, path)) = destination {
-                    let size = fs::metadata(&path).map(|metadata| metadata.len())
+                    let size = fs::metadata(&path)
+                        .map(|metadata| metadata.len())
                         .unwrap_or_else(|_| download.received_data_length());
-                    ("Descarga lista".to_string(), format!("{filename} — {}", format_size(size)))
+                    (
+                        "Descarga lista".to_string(),
+                        format!("{filename} — {}", format_size(size)),
+                    )
                 } else {
-                    ("Descarga completada".to_string(), format!("{} bytes recibidos", download.received_data_length()))
+                    (
+                        "Descarga completada".to_string(),
+                        format!("{} bytes recibidos", download.received_data_length()),
+                    )
                 }
             };
             toast_title_for_finish.set_text(&title);
@@ -1109,7 +1144,13 @@ pub fn attach(
 
             if active_for_finish.borrow().is_empty() {
                 status_spinner_for_finish.stop();
-                status_label_for_finish.set_text(if is_cancelled { "Cancelada" } else if title == "Descarga fallida" { "Error" } else { "Listo" });
+                status_label_for_finish.set_text(if is_cancelled {
+                    "Cancelada"
+                } else if title == "Descarga fallida" {
+                    "Error"
+                } else {
+                    "Listo"
+                });
             } else {
                 status_spinner_for_finish.start();
                 status_label_for_finish.set_text("Descargando");
@@ -1124,9 +1165,15 @@ pub fn attach(
             let active_check = Rc::clone(&active_for_finish);
             gtk::glib::timeout_add_seconds_local(5, move || {
                 if generation_check.get() == generation && active_check.borrow().is_empty() {
-                    if let Some(button) = button_weak.upgrade() { button.set_visible(false); }
-                    if let Some(spinner) = spinner_weak.upgrade() { spinner.stop(); }
-                    if let Some(toast) = toast_weak.upgrade() { toast.popdown(); }
+                    if let Some(button) = button_weak.upgrade() {
+                        button.set_visible(false);
+                    }
+                    if let Some(spinner) = spinner_weak.upgrade() {
+                        spinner.stop();
+                    }
+                    if let Some(toast) = toast_weak.upgrade() {
+                        toast.popdown();
+                    }
                 }
                 gtk::glib::ControlFlow::Break
             });
@@ -1189,13 +1236,9 @@ mod tests {
         std::fs::create_dir_all(&directory).unwrap();
 
         let mut reserved = HashSet::new();
-        let first = available_destination_with_reservations(
-            &directory, "report.pdf", &reserved
-        );
+        let first = available_destination_with_reservations(&directory, "report.pdf", &reserved);
         reserved.insert(first.clone());
-        let second = available_destination_with_reservations(
-            &directory, "report.pdf", &reserved
-        );
+        let second = available_destination_with_reservations(&directory, "report.pdf", &reserved);
 
         assert_ne!(first, second);
         assert_eq!(first.file_name().unwrap(), "report.pdf");
@@ -1223,7 +1266,13 @@ mod tests {
 
         let destination = available_destination(&directory, "report.pdf");
         assert_eq!(destination.file_name().unwrap(), "report (2).pdf");
-        assert!(occupied.symlink_metadata().unwrap().file_type().is_symlink());
+        assert!(
+            occupied
+                .symlink_metadata()
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
 
         std::fs::remove_file(occupied).unwrap();
         std::fs::remove_file(base).unwrap();
@@ -1349,7 +1398,10 @@ mod tests {
 
         let selected = absolute_download_destination(&directory, "manual.pdf").unwrap();
         assert!(selected.is_absolute());
-        assert_eq!(selected.file_name().and_then(|name| name.to_str()), Some("manual.pdf"));
+        assert_eq!(
+            selected.file_name().and_then(|name| name.to_str()),
+            Some("manual.pdf")
+        );
 
         std::fs::remove_dir_all(directory).unwrap();
     }

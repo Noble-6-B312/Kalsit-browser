@@ -137,8 +137,8 @@ impl PermissionDocument {
             if entry.decision == Decision::Ask {
                 return Err(DocumentError::AskMustNotBeStored);
             }
-            let origin = OriginKey::parse_canonical(&entry.origin)
-                .map_err(DocumentError::InvalidOrigin)?;
+            let origin =
+                OriginKey::parse_canonical(&entry.origin).map_err(DocumentError::InvalidOrigin)?;
             let key = PermissionKey {
                 origin,
                 capability: entry.capability,
@@ -150,24 +150,17 @@ impl PermissionDocument {
         Ok(())
     }
 
-    pub fn set(
-        &mut self,
-        origin: OriginKey,
-        capability: Capability,
-        decision: Decision,
-    ) {
-        self.entries.retain(|entry| {
-            entry.origin != origin.as_str() || entry.capability != capability
-        });
+    pub fn set(&mut self, origin: OriginKey, capability: Capability, decision: Decision) {
+        self.entries
+            .retain(|entry| entry.origin != origin.as_str() || entry.capability != capability);
         if decision != Decision::Ask {
             self.entries.push(StoredPermission {
                 origin: origin.0,
                 capability,
                 decision,
             });
-            self.entries.sort_by(|a, b| {
-                (&a.origin, a.capability).cmp(&(&b.origin, b.capability))
-            });
+            self.entries
+                .sort_by(|a, b| (&a.origin, a.capability).cmp(&(&b.origin, b.capability)));
         }
     }
 
@@ -192,12 +185,9 @@ impl PermissionDocument {
         (allowed, disallowed)
     }
 
-    pub fn decision(
-        &self,
-        origin: &OriginKey,
-        capability: Capability,
-    ) -> Decision {
-        self.entries.iter()
+    pub fn decision(&self, origin: &OriginKey, capability: Capability) -> Decision {
+        self.entries
+            .iter()
             .find(|entry| entry.origin == origin.as_str() && entry.capability == capability)
             .map(|entry| entry.decision)
             .unwrap_or(Decision::Ask)
@@ -233,14 +223,17 @@ impl PermissionPolicy {
     }
 
     pub fn decide(&self, tab_id: u64, key: &PermissionKey) -> Decision {
-        self.temporary.get(&(tab_id, key.clone())).copied()
+        self.temporary
+            .get(&(tab_id, key.clone()))
+            .copied()
             .unwrap_or_else(|| self.persistent.decision(&key.origin, key.capability))
     }
 
     pub fn set_persistent(&mut self, key: PermissionKey, decision: Decision) {
         // A new persistent choice must not remain shadowed by an older
         // per-tab override for the same origin and capability.
-        self.temporary.retain(|(_, temporary_key), _| temporary_key != &key);
+        self.temporary
+            .retain(|(_, temporary_key), _| temporary_key != &key);
         self.persistent.set(key.origin, key.capability, decision);
     }
 
@@ -303,20 +296,38 @@ mod tests {
 
     #[test]
     fn rejects_non_web_schemes_and_embedded_credentials() {
-        assert_eq!(OriginKey::from_url("file:///tmp/a"), Err(OriginError::UnsupportedScheme));
-        assert_eq!(OriginKey::from_url("data:text/plain,hi"), Err(OriginError::UnsupportedScheme));
-        assert_eq!(OriginKey::from_url("https://user:pass@example.com"), Err(OriginError::Credentials));
+        assert_eq!(
+            OriginKey::from_url("file:///tmp/a"),
+            Err(OriginError::UnsupportedScheme)
+        );
+        assert_eq!(
+            OriginKey::from_url("data:text/plain,hi"),
+            Err(OriginError::UnsupportedScheme)
+        );
+        assert_eq!(
+            OriginKey::from_url("https://user:pass@example.com"),
+            Err(OriginError::Credentials)
+        );
     }
 
     #[test]
     fn persistent_ask_removes_entry_and_missing_defaults_to_ask() {
         let origin = OriginKey::from_url("https://example.com").unwrap();
         let mut document = PermissionDocument::default();
-        assert_eq!(document.decision(&origin, Capability::Camera), Decision::Ask);
+        assert_eq!(
+            document.decision(&origin, Capability::Camera),
+            Decision::Ask
+        );
         document.set(origin.clone(), Capability::Camera, Decision::Allow);
-        assert_eq!(document.decision(&origin, Capability::Camera), Decision::Allow);
+        assert_eq!(
+            document.decision(&origin, Capability::Camera),
+            Decision::Allow
+        );
         document.set(origin.clone(), Capability::Camera, Decision::Ask);
-        assert_eq!(document.decision(&origin, Capability::Camera), Decision::Ask);
+        assert_eq!(
+            document.decision(&origin, Capability::Camera),
+            Decision::Ask
+        );
         assert!(document.entries.is_empty());
     }
 
@@ -421,9 +432,15 @@ mod tests {
 
     #[test]
     fn unknown_webkit_capabilities_are_not_mapped() {
-        assert_eq!(Capability::from_webkit_name("camera"), Some(Capability::Camera));
+        assert_eq!(
+            Capability::from_webkit_name("camera"),
+            Some(Capability::Camera)
+        );
         assert_eq!(Capability::from_webkit_name("notifications"), None);
         assert_eq!(Capability::from_webkit_name("device-info"), None);
-        assert_eq!(Capability::from_webkit_name("WebKitXRPermissionRequest"), None);
+        assert_eq!(
+            Capability::from_webkit_name("WebKitXRPermissionRequest"),
+            None
+        );
     }
 }

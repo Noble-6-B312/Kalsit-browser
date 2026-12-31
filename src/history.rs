@@ -1,8 +1,8 @@
+use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use serde::{Deserialize, Serialize};
 use url::Url;
 
 const MAX_HISTORY_ENTRY_BYTES: usize = 4096;
@@ -10,7 +10,10 @@ const MAX_HISTORY_FILE_BYTES: u64 = 256 * 1024;
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct HistoryDocument { version: u32, entries: Vec<String> }
+struct HistoryDocument {
+    version: u32,
+    entries: Vec<String>,
+}
 
 #[derive(Debug, Clone)]
 pub struct VisitHistory {
@@ -21,7 +24,11 @@ pub struct VisitHistory {
 
 impl VisitHistory {
     pub fn new(capacity: usize) -> Self {
-        Self { entries: Vec::new(), capacity: capacity.max(1), path: None }
+        Self {
+            entries: Vec::new(),
+            capacity: capacity.max(1),
+            path: None,
+        }
     }
 
     pub fn load(capacity: usize) -> Result<Self, String> {
@@ -45,26 +52,36 @@ impl VisitHistory {
                 if !opened.is_file() || opened.len() > MAX_HISTORY_FILE_BYTES {
                     return Err("El archivo de historial no es regular o supera el límite.".into());
                 }
-                #[cfg(unix)] {
+                #[cfg(unix)]
+                {
                     use std::os::unix::fs::MetadataExt;
                     if meta.dev() != opened.dev() || meta.ino() != opened.ino() {
                         return Err("El archivo de historial cambió durante su apertura.".into());
                     }
                 }
                 let mut bytes = Vec::new();
-                file.take(MAX_HISTORY_FILE_BYTES + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+                file.take(MAX_HISTORY_FILE_BYTES + 1)
+                    .read_to_end(&mut bytes)
+                    .map_err(|e| e.to_string())?;
                 if bytes.len() as u64 > MAX_HISTORY_FILE_BYTES {
                     return Err("El archivo de historial supera 256 KiB.".into());
                 }
                 let doc: HistoryDocument = serde_json::from_slice(&bytes)
                     .map_err(|e| format!("Archivo de historial inválido: {e}"))?;
                 if doc.version != 1 || doc.entries.len() > 500 {
-                    return Err("La versión o cantidad de entradas del historial no es compatible.".into());
+                    return Err(
+                        "La versión o cantidad de entradas del historial no es compatible.".into(),
+                    );
                 }
                 let mut checked = Vec::with_capacity(doc.entries.len());
                 for entry in doc.entries {
-                    if normalize_address(&entry).as_deref() != Some(entry.as_str()) || checked.contains(&entry) {
-                        return Err("El archivo de historial contiene entradas no seguras o duplicadas.".into());
+                    if normalize_address(&entry).as_deref() != Some(entry.as_str())
+                        || checked.contains(&entry)
+                    {
+                        return Err(
+                            "El archivo de historial contiene entradas no seguras o duplicadas."
+                                .into(),
+                        );
                     }
                     checked.push(entry);
                 }
@@ -72,11 +89,17 @@ impl VisitHistory {
                 checked
             }
         };
-        Ok(Self { entries, capacity, path: Some(path) })
+        Ok(Self {
+            entries,
+            capacity,
+            path: Some(path),
+        })
     }
 
     pub fn record(&mut self, uri: &str) {
-        let Some(safe) = normalize_address(uri) else { return };
+        let Some(safe) = normalize_address(uri) else {
+            return;
+        };
         self.entries.retain(|entry| entry != &safe);
         self.entries.insert(0, safe);
         self.entries.truncate(self.capacity);
@@ -90,12 +113,19 @@ impl VisitHistory {
         self.persist()
     }
 
-    pub fn entries(&self) -> &[String] { &self.entries }
+    pub fn entries(&self) -> &[String] {
+        &self.entries
+    }
 
     fn persist(&self) -> Result<(), String> {
-        let Some(path) = &self.path else { return Ok(()) };
-        let bytes = serde_json::to_vec_pretty(&HistoryDocument { version: 1, entries: self.entries.clone() })
-            .map_err(|e| e.to_string())?;
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
+        let bytes = serde_json::to_vec_pretty(&HistoryDocument {
+            version: 1,
+            entries: self.entries.clone(),
+        })
+        .map_err(|e| e.to_string())?;
         if bytes.len() as u64 > MAX_HISTORY_FILE_BYTES {
             return Err("El historial supera el límite de almacenamiento.".into());
         }
@@ -105,7 +135,9 @@ impl VisitHistory {
 
 fn normalize_address(uri: &str) -> Option<String> {
     let mut url = Url::parse(uri).ok()?;
-    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() { return None; }
+    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+        return None;
+    }
     let _ = url.set_username("");
     let _ = url.set_password(None);
     url.set_query(None);
@@ -115,23 +147,42 @@ fn normalize_address(uri: &str) -> Option<String> {
 }
 
 fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
     match fs::symlink_metadata(path) {
-        Ok(meta) if meta.file_type().is_symlink() || !meta.is_file() =>
-            return Err("Se rechazó reemplazar una ruta de historial no regular.".into()),
+        Ok(meta) if meta.file_type().is_symlink() || !meta.is_file() => {
+            return Err("Se rechazó reemplazar una ruta de historial no regular.".into());
+        }
         Ok(meta) => {
-            if meta.len() > MAX_HISTORY_FILE_BYTES { return Err("El archivo existente supera el límite y se conserva.".into()); }
+            if meta.len() > MAX_HISTORY_FILE_BYTES {
+                return Err("El archivo existente supera el límite y se conserva.".into());
+            }
             let file = File::open(path).map_err(|e| e.to_string())?;
             let opened = file.metadata().map_err(|e| e.to_string())?;
-            if !opened.is_file() || opened.len() > MAX_HISTORY_FILE_BYTES { return Err("El archivo existente no es regular y se conserva.".into()); }
-            #[cfg(unix)] {
+            if !opened.is_file() || opened.len() > MAX_HISTORY_FILE_BYTES {
+                return Err("El archivo existente no es regular y se conserva.".into());
+            }
+            #[cfg(unix)]
+            {
                 use std::os::unix::fs::MetadataExt;
-                if meta.dev() != opened.dev() || meta.ino() != opened.ino() { return Err("El archivo cambió durante su apertura.".into()); }
+                if meta.dev() != opened.dev() || meta.ino() != opened.ino() {
+                    return Err("El archivo cambió durante su apertura.".into());
+                }
             }
             let mut old = Vec::new();
-            file.take(MAX_HISTORY_FILE_BYTES + 1).read_to_end(&mut old).map_err(|e| e.to_string())?;
-            let doc: HistoryDocument = serde_json::from_slice(&old).map_err(|e| format!("El archivo existente es inválido y se conserva: {e}"))?;
-            if doc.version != 1 || doc.entries.len() > 500 || doc.entries.iter().any(|v| normalize_address(v).as_deref() != Some(v.as_str())) {
+            file.take(MAX_HISTORY_FILE_BYTES + 1)
+                .read_to_end(&mut old)
+                .map_err(|e| e.to_string())?;
+            let doc: HistoryDocument = serde_json::from_slice(&old)
+                .map_err(|e| format!("El archivo existente es inválido y se conserva: {e}"))?;
+            if doc.version != 1
+                || doc.entries.len() > 500
+                || doc
+                    .entries
+                    .iter()
+                    .any(|v| normalize_address(v).as_deref() != Some(v.as_str()))
+            {
                 return Err("El archivo existente contiene datos no válidos y se conserva.".into());
             }
         }
@@ -148,9 +199,16 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
         let candidate = parent.join(name);
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
-        #[cfg(unix)] { use std::os::unix::fs::OpenOptionsExt; options.mode(0o600); }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
         match options.open(&candidate) {
-            Ok(file) => { reserved = Some((candidate, file)); break; }
+            Ok(file) => {
+                reserved = Some((candidate, file));
+                break;
+            }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e.to_string()),
         }
@@ -161,10 +219,14 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
         file.sync_all().map_err(|e| e.to_string())?;
         drop(file);
         fs::rename(&temporary, path).map_err(|e| e.to_string())?;
-        if let Ok(dir) = OpenOptions::new().read(true).open(parent) { let _ = dir.sync_all(); }
+        if let Ok(dir) = OpenOptions::new().read(true).open(parent) {
+            let _ = dir.sync_all();
+        }
         Ok(())
     })();
-    if result.is_err() { let _ = fs::remove_file(&temporary); }
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
     result
 }
 
@@ -174,7 +236,11 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
     fn path() -> PathBuf {
-        std::env::temp_dir().join(format!("kalsit-history-{}-{}.json", std::process::id(), SEQUENCE.fetch_add(1, Ordering::Relaxed)))
+        std::env::temp_dir().join(format!(
+            "kalsit-history-{}-{}.json",
+            std::process::id(),
+            SEQUENCE.fetch_add(1, Ordering::Relaxed)
+        ))
     }
 
     #[test]
@@ -182,7 +248,10 @@ mod tests {
         let mut history = VisitHistory::new(5);
         history.record("https://one.example");
         history.record("https://two.example");
-        assert_eq!(history.entries(), &["https://two.example/", "https://one.example/"]);
+        assert_eq!(
+            history.entries(),
+            &["https://two.example/", "https://one.example/"]
+        );
     }
 
     #[test]
@@ -191,13 +260,19 @@ mod tests {
         history.record("https://one.example/path?session=first#section");
         history.record("https://two.example");
         history.record("https://one.example/path?session=second#other");
-        assert_eq!(history.entries(), &["https://one.example/path", "https://two.example/"]);
+        assert_eq!(
+            history.entries(),
+            &["https://one.example/path", "https://two.example/"]
+        );
     }
 
     #[test]
     fn ignores_oversized_history_entries() {
         let mut history = VisitHistory::new(5);
-        let uri = format!("https://example.com/{}", "x".repeat(MAX_HISTORY_ENTRY_BYTES));
+        let uri = format!(
+            "https://example.com/{}",
+            "x".repeat(MAX_HISTORY_ENTRY_BYTES)
+        );
         history.record(&uri);
         assert!(history.entries().is_empty());
     }
@@ -236,7 +311,12 @@ mod tests {
         let mut h = VisitHistory::load_from_path(path.clone(), 30).unwrap();
         h.record("https://example.com");
         h.clear().unwrap();
-        assert!(VisitHistory::load_from_path(path.clone(), 30).unwrap().entries().is_empty());
+        assert!(
+            VisitHistory::load_from_path(path.clone(), 30)
+                .unwrap()
+                .entries()
+                .is_empty()
+        );
         let _ = fs::remove_file(path);
     }
 
@@ -247,8 +327,12 @@ mod tests {
         h.record("https://one.example");
         h.record("https://two.example");
         h.record("https://three.example");
-        assert_eq!(VisitHistory::load_from_path(path.clone(), 2).unwrap().entries(),
-            &["https://three.example/", "https://two.example/"]);
+        assert_eq!(
+            VisitHistory::load_from_path(path.clone(), 2)
+                .unwrap()
+                .entries(),
+            &["https://three.example/", "https://two.example/"]
+        );
         let _ = fs::remove_file(path);
     }
 
