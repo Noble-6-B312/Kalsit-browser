@@ -25,10 +25,3 @@ pub(crate) fn action_button(icon_name: &str, label: &str, shortcut: &str) -> gtk
     button.add_css_class("kalsit-menu-item");
     button
 }
-
-/// Grupo visual para separar las cuatro secciones funcionales del menú.
-pub(crate) fn group() -> gtk::Box {
-    let group = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    group.add_css_class("kalsit-menu-group");
-    group
-}
