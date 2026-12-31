@@ -1162,7 +1162,51 @@ fn attach_navigation_policy(
                 navigation_decision.ignore();
                 true
             }
-            "http" | "https" => false,
+            "http" | "https" => {
+                let (classification, status) = {
+                    let runtime = threat_runtime.borrow();
+                    (runtime.classify(uri.as_str()), runtime.status().clone())
+                };
+                if let Some(ThreatDecision::Match { hostname }) = classification {
+                    let pending_decision = navigation_decision.clone();
+                    let parent = view
+                        .root()
+                        .and_then(|root| root.downcast::<gtk::Window>().ok());
+                    let freshness = match status {
+                        ThreatRuntimeStatus::ActiveFresh => "La lista local está actualizada.",
+                        ThreatRuntimeStatus::ActiveStale => {
+                            "La lista local está desactualizada; se utiliza como protección de último recurso."
+                        }
+                        ThreatRuntimeStatus::UpdateFailed { .. } => {
+                            "Falló la actualización; se conserva la última lista verificada."
+                        }
+                        ThreatRuntimeStatus::Loading
+                        | ThreatRuntimeStatus::Unavailable { .. } => {
+                            "El estado de la protección no está disponible."
+                        }
+                    };
+                    let detail = format!(
+                        "Kalsit encontró el dominio {hostname} en su lista local de sitios peligrosos.\\n\\n{freshness}\\n\\nPuedes volver o continuar una sola vez."
+                    );
+                    choose_alert(
+                        parent.as_ref(),
+                        "Sitio potencialmente peligroso",
+                        &detail,
+                        &["Volver", "Continuar una vez"],
+                        0,
+                        move |response| {
+                            if response == Ok(1) {
+                                pending_decision.use_();
+                            } else {
+                                pending_decision.ignore();
+                            }
+                        },
+                    );
+                    true
+                } else {
+                    false
+                }
+            }
             "about" if parsed.as_str() == "about:blank" => false,
             // These are web-content schemes, not desktop application handlers.
             "data" | "blob" | "javascript" => false,
