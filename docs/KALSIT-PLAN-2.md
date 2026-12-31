@@ -151,9 +151,19 @@
 **`ui/tab-strip-separation`**
 - Comparada con `fix/compilacion`, contiene 11 commits exclusivos y 636 commits que la separan de la historia de integración.
 - El diff exclusivo visible incluye `src/tab_strip.rs` (107 líneas añadidas) y cambios en `src/main.rs` (52 adiciones, 28 eliminaciones).
-- [ ] Revisar el diff completo y dependencias de esos cambios.
-- [ ] Recuperar selectivamente el componente y los cambios de integración que sigan siendo válidos.
+- [x] Revisar el diff completo contra la base común `a1bf1a3b51d8cca4ef5995c969ffea17c5780fac`.
+- [x] Comparar la implementación independiente con la arquitectura actual.
+- [x] Decidir no recuperar el componente ni los cambios de integración de esa rama.
 - No fusionar la rama completa.
+
+**Resultado de la revisión (31-12-2026)**
+- La rama antigua implementa `TabStrip` sobre `gtk::Notebook`, oculta las pestañas nativas y añade una barra visual propia.
+- La rama activa ya utiliza `adw::TabView` como fuente de verdad y tiene una barra visual propia integrada en el chrome de Kalsit.
+- La implementación actual de `refresh_custom_tab_strip` ya cubre favicon, selección, cierre con clic central, reordenamiento por arrastre, desplazamiento hasta la pestaña activa y modo compacto para muchas pestañas.
+- El componente antiguo usa un mapa separado y depende de `gtk::Notebook`; portarlo completo duplicaría responsabilidades y exigiría adaptar su ciclo de vida a `adw::TabView`.
+- La rama antigua tampoco aporta una dependencia externa nueva que justifique su recuperación.
+- **Decisión:** conservar `fix/compilacion` sin cambios funcionales. Si se refactoriza la barra actual, hacerlo directamente desde la implementación activa y extraerla a un módulo propio sin cambiar `AdwTabView` como fuente de verdad.
+- No se modificó ni eliminó `ui/tab-strip-separation`.
 
 **Diferencias de `main` respecto a `fix/compilacion`**
 - La comparación previa indicó que `main` contiene cuatro commits no presentes en `fix/compilacion`; la relación global de historias está divergida.
@@ -189,6 +199,13 @@
 10. [ ] Solo con autorización explícita, preparar una propuesta de consolidación hacia `main`.
 
 ## 7. Registro de tandas
+
+### 31-12-2026 — Revisión de ui/tab-strip-separation
+
+- Se comparó la rama con su base común y se inspeccionaron `src/tab_strip.rs` y `src/main.rs`.
+- La implementación antigua se basa en `gtk::Notebook`, mientras que la rama activa ya tiene `adw::TabView` y una barra propia con más capacidades.
+- Decisión: no portar ni fusionar esos cambios; mantener la rama intacta como referencia histórica.
+- No se añadieron dependencias. La solución actual usa GTK/libadwaita ya presentes.
 
 ### 31-12-2026 — Auditoría inicial y separación documental
 
