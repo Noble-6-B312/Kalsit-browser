@@ -17,6 +17,8 @@ mod ui;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
+use std::sync::mpsc::TryRecvError;
+use std::time::Duration;
 
 use adw::prelude::*;
 use history::VisitHistory;
@@ -24,6 +26,9 @@ use navigation::NavigationTarget;
 use rhovian_browser::permission_store::PermissionManager;
 use rhovian_browser::permissions::{Capability, Decision, OriginKey, PermissionKey};
 use rhovian_browser::profile;
+use threat_guard::ThreatDecision;
+use threat_runtime::{ThreatRuntime, ThreatRuntimeStatus};
+use threat_service::{start_threat_service_async, ThreatServiceResult, ThreatUpdateStatus};
 use webkit6::LoadEvent;
 use webkit6::{gtk, prelude::*};
 
@@ -69,6 +74,59 @@ fn show_alert(parent: Option<&gtk::Window>, message: &str, detail: &str) {
         .modal(true)
         .build()
         .show(parent);
+}
+
+
+/// Start one threat-feed worker for the application and apply its result on
+/// the GTK main context without blocking navigation or the UI.
+fn start_threat_runtime() -> Rc<RefCell<ThreatRuntime>> {
+    let runtime = Rc::new(RefCell::new(ThreatRuntime::loading()));
+    let (snapshot_path, state_path) = match profile::threat_cache_paths() {
+        Ok(paths) => paths,
+        Err(error) => {
+            runtime.borrow_mut().apply_service_result(ThreatServiceResult {
+                cache: None,
+                update: ThreatUpdateStatus::Failed(error.clone()),
+                cache_error: Some(error),
+            });
+            return runtime;
+        }
+    };
+
+    let receiver = match start_threat_service_async(snapshot_path, state_path) {
+        Ok(receiver) => receiver,
+        Err(error) => {
+            runtime.borrow_mut().apply_service_result(ThreatServiceResult {
+                cache: None,
+                update: ThreatUpdateStatus::Failed(error.clone()),
+                cache_error: Some(error),
+            });
+            return runtime;
+        }
+    };
+
+    let runtime_for_poll = Rc::clone(&runtime);
+    gtk::glib::timeout_add_local(Duration::from_millis(250), move || {
+        match receiver.try_recv() {
+            Ok(result) => {
+                runtime_for_poll.borrow_mut().apply_service_result(result);
+                gtk::glib::ControlFlow::Break
+            }
+            Err(TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
+            Err(TryRecvError::Disconnected) => {
+                runtime_for_poll.borrow_mut().apply_service_result(ThreatServiceResult {
+                    cache: None,
+                    update: ThreatUpdateStatus::Failed(
+                        "El servicio de protección terminó sin entregar un resultado".to_string(),
+                    ),
+                    cache_error: None,
+                });
+                gtk::glib::ControlFlow::Break
+            }
+        }
+    });
+
+    runtime
 }
 
 fn permission_capability_label(capability: Capability) -> &'static str {
