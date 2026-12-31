@@ -135,6 +135,46 @@ fn start_threat_runtime() -> Rc<RefCell<ThreatRuntime>> {
     runtime
 }
 
+/// Refresh the site-protection panel from the active tab and shared runtime.
+fn refresh_threat_panel(
+    site_label: &gtk::Label,
+    status_label: &gtk::Label,
+    updated_label: &gtk::Label,
+    runtime: &Rc<RefCell<ThreatRuntime>>,
+    tabs: &Tabs,
+    active_id: &Rc<Cell<u32>>,
+) {
+    let site = active_view(tabs, active_id)
+        .and_then(|view| view.uri())
+        .and_then(|uri| url::Url::parse(uri.as_str()).ok())
+        .filter(|uri| matches!(uri.scheme(), "http" | "https"))
+        .and_then(|uri| uri.host_str().map(str::to_string))
+        .unwrap_or_else(|| "Sin sitio web activo".to_string());
+    site_label.set_text(&site);
+
+    let runtime = runtime.borrow();
+    let status = match runtime.status() {
+        ThreatRuntimeStatus::Loading => "Comprobando la lista local…",
+        ThreatRuntimeStatus::ActiveFresh => "Protección activa · lista actualizada",
+        ThreatRuntimeStatus::ActiveStale => "Protección limitada · lista desactualizada",
+        ThreatRuntimeStatus::Unavailable { .. } => "No disponible · sin lista verificada",
+        ThreatRuntimeStatus::UpdateFailed { cache_freshness, .. } => {
+            match cache_freshness {
+                crate::threat_state::CacheFreshness::Fresh =>
+                    "Protección activa · actualización fallida",
+                crate::threat_state::CacheFreshness::Stale
+                | crate::threat_state::CacheFreshness::ClockSkew =>
+                    "Protección limitada · actualización fallida",
+            }
+        }
+    };
+    status_label.set_text(status);
+    let updated = runtime.cache()
+        .map(|cache| format!("Última lista: {}", cache.updated_at))
+        .unwrap_or_else(|| "Última lista: no disponible".to_string());
+    updated_label.set_text(&updated);
+}
+
 fn permission_capability_label(capability: Capability) -> &'static str {
     match capability {
         Capability::Camera => "Cámara",
@@ -3387,6 +3427,92 @@ fn main() -> gtk::glib::ExitCode {
         bookmarks_popover.set_child(Some(&bookmarks_panel));
 
 
+        // Centro de protección por sitio. Solo la protección ya conectada
+        // aparece como disponible; los motores futuros se muestran pendientes.
+        let threat_button = gtk::MenuButton::new();
+        threat_button.set_child(Some(&gtk::Image::from_icon_name("security-high-symbolic")));
+        threat_button.set_tooltip_text(Some("Protección de Kalsit para este sitio"));
+        threat_button.add_css_class("kalsit-menu-trigger");
+
+        let threat_popover = gtk::Popover::new();
+        threat_popover.add_css_class("kalsit-panel-popover");
+        threat_popover.set_has_arrow(false);
+        let threat_panel = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        threat_panel.set_margin_top(12);
+        threat_panel.set_margin_bottom(12);
+        threat_panel.set_margin_start(14);
+        threat_panel.set_margin_end(14);
+        threat_panel.set_width_request(310);
+
+        let threat_heading = gtk::Label::new(Some("Protección de Kalsit"));
+        threat_heading.set_xalign(0.0);
+        threat_heading.add_css_class("heading");
+        let threat_site = gtk::Label::new(Some("Sin sitio web activo"));
+        threat_site.set_xalign(0.0);
+        threat_site.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        threat_site.add_css_class("dim-label");
+        let threat_status = gtk::Label::new(Some("Comprobando la lista local…"));
+        threat_status.set_xalign(0.0);
+        threat_status.set_wrap(true);
+        threat_status.add_css_class("heading");
+        let threat_updated = gtk::Label::new(Some("Última lista: no disponible"));
+        threat_updated.set_xalign(0.0);
+        threat_updated.add_css_class("dim-label");
+        threat_panel.append(&threat_heading);
+        threat_panel.append(&threat_site);
+        threat_panel.append(&threat_status);
+        threat_panel.append(&threat_updated);
+        threat_panel.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+
+        let threat_protections_heading = gtk::Label::new(Some("Otras protecciones"));
+        threat_protections_heading.set_xalign(0.0);
+        threat_protections_heading.add_css_class("heading");
+        threat_panel.append(&threat_protections_heading);
+
+        let append_pending_protection = |label: &str, description: &str| {
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            let details = gtk::Box::new(gtk::Orientation::Vertical, 2);
+            details.set_hexpand(true);
+            let title = gtk::Label::new(Some(label));
+            title.set_xalign(0.0);
+            let subtitle = gtk::Label::new(Some(description));
+            subtitle.set_xalign(0.0);
+            subtitle.add_css_class("dim-label");
+            subtitle.set_wrap(true);
+            details.append(&title);
+            details.append(&subtitle);
+            let pending = gtk::Label::new(Some("Pendiente"));
+            pending.add_css_class("dim-label");
+            row.append(&details);
+            row.append(&pending);
+            threat_panel.append(&row);
+        };
+        append_pending_protection("Rastreadores", "Filtro aún no implementado");
+        append_pending_protection("Anuncios", "Filtro aún no implementado");
+        append_pending_protection("Cookies de terceros", "Política por sitio pendiente");
+        append_pending_protection("Huella digital", "Mitigación pendiente de auditoría");
+        append_pending_protection("Scripts", "Control granular pendiente");
+        append_pending_protection("Conexiones HTTPS", "Política independiente pendiente");
+
+        threat_popover.set_child(Some(&threat_panel));
+        threat_button.set_popover(Some(&threat_popover));
+        let runtime_for_threat_panel = Rc::clone(&threat_runtime);
+        let tabs_for_threat_panel = Rc::clone(&tabs);
+        let active_for_threat_panel = Rc::clone(&active_id);
+        let site_for_threat_panel = threat_site.clone();
+        let status_for_threat_panel = threat_status.clone();
+        let updated_for_threat_panel = threat_updated.clone();
+        threat_popover.connect_show(move |_| {
+            refresh_threat_panel(
+                &site_for_threat_panel,
+                &status_for_threat_panel,
+                &updated_for_threat_panel,
+                &runtime_for_threat_panel,
+                &tabs_for_threat_panel,
+                &active_for_threat_panel,
+            );
+        });
+
         let menu_button = gtk::MenuButton::new();
         menu_button.set_child(Some(&gtk::Image::from_icon_name("open-menu-symbolic")));
         menu_button.set_tooltip_text(Some("Menú de Kalsit"));
@@ -3632,6 +3758,7 @@ fn main() -> gtk::glib::ExitCode {
         main_menu.set_child(Some(&menu_content));
         menu_button.set_popover(Some(&main_menu));
         toolbar.append(&downloads_status_button);
+        toolbar.append(&threat_button);
         toolbar.append(&menu_button);
 
         let find_popover = gtk::Popover::new();
