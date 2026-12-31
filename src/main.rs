@@ -481,30 +481,43 @@ fn open_settings_window(
         else {
             return;
         };
-        let chooser = gtk::FileChooserNative::new(
-            Some("Añadir fondo a Kalsit"),
-            Some(&parent),
-            gtk::FileChooserAction::Open,
-            Some("Añadir"),
-            Some("Cancelar"),
-        );
+        let dialog = gtk::FileDialog::new();
+        dialog.set_title("Añadir fondo a Kalsit");
+        dialog.set_accept_label(Some("Añadir"));
+        dialog.set_modal(true);
         let filter = gtk::FileFilter::new();
         filter.set_name(Some("Imágenes JPEG, PNG y WebP"));
         filter.add_mime_type("image/jpeg");
         filter.add_mime_type("image/png");
         filter.add_mime_type("image/webp");
-        chooser.add_filter(&filter);
+        let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
+        filters.append(&filter);
+        dialog.set_filters(Some(&filters));
         let settings_for_response = Rc::clone(&settings_for_import);
         let tabs_for_response = Rc::clone(&tabs_for_import);
         let items_for_response = Rc::clone(&items_for_import);
         let picker_for_response = picker_for_import.clone();
         let remove_for_response = remove_for_import.clone();
         let parent_for_response = parent_for_import.clone();
-        chooser.connect_response(move |dialog, response| {
-            if response != gtk::ResponseType::Accept {
-                return;
-            }
-            let Some(path) = dialog.file().and_then(|file| file.path()) else {
+        dialog.open(
+            Some(&parent),
+            None::<&gtk::gio::Cancellable>,
+            move |result| {
+                let file = match result {
+                    Ok(file) => file,
+                    Err(error) if error.matches(gtk::gio::IOErrorEnum::Cancelled) => return,
+                    Err(error) => {
+                        if let Some(parent) = parent_for_response.upgrade() {
+                            show_alert(
+                                Some(&parent),
+                                "No se pudo abrir el selector de imágenes",
+                                &error.to_string(),
+                            );
+                        }
+                        return;
+                    }
+                };
+            let Some(path) = file.path() else {
                 if let Some(parent) = parent_for_response.upgrade() {
                     show_alert(
                         Some(&parent),
@@ -554,8 +567,8 @@ fn open_settings_window(
                 .unwrap_or(0);
             picker_for_response.set_selected(selected as u32);
             apply_start_background_to_tabs(&tabs_for_response, &imported.id);
-        });
-        chooser.show();
+            },
+        );
     });
 
     let settings_for_remove = Rc::clone(&settings);
@@ -3994,41 +4007,46 @@ fn main() -> gtk::glib::ExitCode {
             };
             let parent = button.root()
                 .and_then(|root| root.downcast::<gtk::Window>().ok());
-            let chooser = gtk::FileChooserNative::new(
-                Some("Guardar página"),
-                parent.as_ref(),
-                gtk::FileChooserAction::Save,
-                Some("Guardar"),
-                Some("Cancelar"),
-            );
-            chooser.set_current_name("pagina.mhtml");
+            let dialog = gtk::FileDialog::new();
+            dialog.set_title("Guardar página");
+            dialog.set_accept_label(Some("Guardar"));
+            dialog.set_initial_name(Some("pagina.mhtml"));
+            dialog.set_modal(true);
             let view_for_save = view.clone();
             let parent_for_save = parent.clone();
-            chooser.connect_response(move |dialog, response| {
-                if response != gtk::ResponseType::Accept {
-                    return;
-                }
-                let Some(file) = dialog.file() else {
-                    return;
-                };
-                let parent = parent_for_save.clone();
-                view_for_save.save_to_file(
-                    &file,
-                    webkit6::SaveMode::Mhtml,
-                    None::<&gtk::gio::Cancellable>,
-                    move |result| {
-                        if let Err(error) = result {
+            menu_for_save_page.popdown();
+            dialog.save(
+                parent.as_ref(),
+                None::<&gtk::gio::Cancellable>,
+                move |result| {
+                    let file = match result {
+                        Ok(file) => file,
+                        Err(error) if error.matches(gtk::gio::IOErrorEnum::Cancelled) => return,
+                        Err(error) => {
                             show_alert(
-                                parent.as_ref(),
-                                "No se pudo guardar la página",
+                                parent_for_save.as_ref(),
+                                "No se pudo abrir el selector para guardar",
                                 &error.to_string(),
                             );
+                            return;
                         }
-                    },
-                );
-            });
-            menu_for_save_page.popdown();
-            chooser.show();
+                    };
+                    view_for_save.save_to_file(
+                        &file,
+                        webkit6::SaveMode::Mhtml,
+                        None::<&gtk::gio::Cancellable>,
+                        move |result| {
+                            if let Err(error) = result {
+                                show_alert(
+                                    parent_for_save.as_ref(),
+                                    "No se pudo guardar la página",
+                                    &error.to_string(),
+                                );
+                            }
+                        },
+                    );
+                },
+            );
         });
 
         let tabs_for_copy_link = Rc::clone(&tabs);
