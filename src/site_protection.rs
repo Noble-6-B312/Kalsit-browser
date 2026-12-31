@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::permissions::{OriginError, OriginKey};
+use rhovian_browser::permissions::{OriginError, OriginKey};
 
 pub const SITE_PROTECTION_SCHEMA_VERSION: u32 = 1;
 pub const DEFAULT_PROTECTION_ENABLED: bool = true;
