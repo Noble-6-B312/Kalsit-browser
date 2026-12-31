@@ -2,8 +2,8 @@
 pub mod permission_store;
 pub mod permissions;
 pub mod profile;
+pub mod site_protection;
+pub mod site_protection_store;
 pub mod start_backgrounds;
 pub mod translation;
 pub mod translation_page;
-pub mod site_protection;
-pub mod site_protection_store;

@@ -109,12 +109,7 @@ impl SiteProtectionDocument {
         }
     }
 
-    pub fn set_site(
-        &mut self,
-        origin: OriginKey,
-        protection: Protection,
-        enabled: bool,
-    ) {
+    pub fn set_site(&mut self, origin: OriginKey, protection: Protection, enabled: bool) {
         let site = match self.sites.iter_mut().find(|site| site.origin == origin.as_str()) {
             Some(site) => site,
             None => {
@@ -122,7 +117,9 @@ impl SiteProtectionDocument {
                     origin: origin.as_str().to_string(),
                     values: BTreeMap::new(),
                 });
-                self.sites.last_mut().expect("site override was just inserted")
+                self.sites
+                    .last_mut()
+                    .expect("site override was just inserted")
             }
         };
         if enabled == self.global_value(protection) {
@@ -211,13 +208,21 @@ mod tests {
             sites: vec![duplicate.clone(), duplicate],
             ..Default::default()
         };
-        assert_eq!(document.validate(), Err(SiteProtectionDocumentError::DuplicateOrigin));
+        assert_eq!(
+            document.validate(),
+            Err(SiteProtectionDocumentError::DuplicateOrigin)
+        );
         document.sites.clear();
         document.sites.push(SiteProtectionOverride {
             origin: "https://example.com:443".into(),
             values: BTreeMap::new(),
         });
-        assert_eq!(document.validate(), Err(SiteProtectionDocumentError::InvalidOrigin(OriginError::NonCanonical)));
+        assert_eq!(
+            document.validate(),
+            Err(SiteProtectionDocumentError::InvalidOrigin(
+                OriginError::NonCanonical
+            ))
+        );
         document.sites.clear();
         document.schema_version += 1;
         assert_eq!(document.validate(), Err(SiteProtectionDocumentError::UnsupportedVersion));

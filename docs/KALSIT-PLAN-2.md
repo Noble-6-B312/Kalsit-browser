@@ -521,3 +521,10 @@
 - El almacén es JSON versionado, límite 256 KiB, rechazo de symlinks/archivos no regulares/corrupción/campos desconocidos, escritura temporal atómica y permisos Unix 0600. Incógnito usa `SiteProtectionStore::ephemeral()` sin ruta ni escritura en disco.
 - Ruta persistente separada: `~/.local/share/rhovian-browser/site-protection/preferences.json` (XDG real a través de GLib).
 - Esta tanda implementa modelo y persistencia; no conecta aún los toggles del panel ni afirma que rastreadores/anuncios/huella/scripts/HTTPS estén protegidos. Integración con motores y UI queda pendiente tras CI.
+
+
+### Corrección de formato del almacén de preferencias — 31-12-2026
+
+- CI #53015240625 falló únicamente en `cargo fmt --all -- --check`; compilación, pruebas y Clippy se omitieron.
+- El log señaló formato en los dos módulos nuevos y orden de módulos en `main.rs`/`lib.rs`, además de una línea larga en `profile.rs`. No hubo diagnóstico de compilación porque ese paso no se ejecutó.
+- Se aplicó el formato indicado por rustfmt y se mantuvo el alcance funcional sin cambios. La siguiente CI debe validar formato, compilación, tests y Clippy antes de integrar el almacén al panel.
