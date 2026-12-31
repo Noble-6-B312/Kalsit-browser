@@ -93,7 +93,7 @@ Install only the dependencies required by each step:
 # English -> Spanish: Flax checkpoint to PyTorch Safetensors
 .venv-flax/bin/python -m pip install --upgrade pip
 .venv-flax/bin/python -m pip install \
-  "transformers[torch]==4.57.6" "jax[cpu]" flax \
+  "transformers[torch]==4.57.6" "jax[cpu]" flax scipy \
   safetensors sentencepiece huggingface_hub
 
 # Spanish -> English: TensorFlow checkpoint to PyTorch Safetensors
@@ -147,7 +147,7 @@ checkpoint as input. Those are different formats and different conversion
 directions. The POC uses Safetensors only as a safe intermediate between
 framework conversion and CTranslate2.
 
-The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper checks the source checkpoint against the published SHA-256 before loading it. It does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It also requests Transformers loading diagnostics and refuses to save if keys are missing, unexpected, mismatched, or reported as errors. Transformers 4.57.6 returns `loading_info=None` for Flax loads, so the helper captures that release's Flax loader warnings, rejects its explicit warnings about unused or newly initialized weights, and requires both positive messages confirming that all source weights were used and all target weights were initialized. TensorFlow uses the structured loading information returned by the loader. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax, TensorFlow, and tf-keras are conversion-time dependencies only; they are not part of Kalsit's runtime.
+The source format is selected explicitly per model. English-to-Spanish uses `flax_model.msgpack` with `from_flax=True`; Spanish-to-English uses `tf_model.h5` with `from_tf=True`. Both paths save a PyTorch checkpoint using `safe_serialization=True`. The helper checks the source checkpoint against the published SHA-256 before loading it. It does not load `pytorch_model.bin`, does not set `weights_only=False`, and has no unsafe fallback. It does not use `from_pretrained(from_flax=True)` or `from_tf=True`: in Transformers 4.57.6 those paths build the model on the meta device, so copying the weights is a no-op, and `low_cpu_mem_usage` is ignored. The helper builds `MarianMTModel(config)` on CPU, applies the Transformers weight bridge, and copies `final_logits_bias` for TensorFlow (the TF bridge skips buffers). It then reads the source file independently and compares every tensor, before saving and again after reloading the safetensors. Only the three shared-embedding aliases and the fixed sinusoidal positions may be absent from the source; any other difference aborts without saving. Transformers may still print a 'newly initialized' warning for those entries. This avoids the legacy pickle deserialization failure encountered with the original `.bin` checkpoint and prevents a partial cross-framework load from being treated as a valid conversion. JAX/Flax, TensorFlow, and tf-keras are conversion-time dependencies only; they are not part of Kalsit's runtime.
 
 Fetch only the exact checkpoint and required configuration/tokenizer files:
 

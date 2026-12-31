@@ -7,7 +7,6 @@ import argparse
 import hashlib
 import importlib.metadata
 import json
-import logging
 import os
 import shutil
 import sys
@@ -37,6 +36,202 @@ def sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+# MarianMTModel entries that are aliases of model.shared and not stored in checkpoints.
+TIED_ALIASES = (
+    "model.encoder.embed_tokens.weight",
+    "model.decoder.embed_tokens.weight",
+    "lm_head.weight",
+)
+POSITION_KEYS = (
+    "model.encoder.embed_positions.weight",
+    "model.decoder.embed_positions.weight",
+)
+
+
+def sinusoidal_positions(rows: int, dim: int):
+    """Marian's fixed positions: all sines in the first half, cosines in the second."""
+    import numpy as np
+
+    angles = np.array(
+        [[pos / np.power(10000, 2 * (j // 2) / dim) for j in range(dim)] for pos in range(rows)]
+    )
+    split = (dim + 1) // 2
+    table = np.zeros((rows, dim), dtype=np.float32)
+    table[:, :split] = np.sin(angles[:, 0::2])
+    table[:, split:] = np.cos(angles[:, 1::2])
+    return table
+
+
+def read_flax_tensors(path: Path) -> dict:
+    """Read the msgpack independently of Transformers, using PyTorch names and layouts."""
+    import numpy as np
+    from flax.serialization import msgpack_restore
+    from flax.traverse_util import flatten_dict
+
+    tensors = {}
+    for key, value in flatten_dict(msgpack_restore(path.read_bytes())).items():
+        value = np.asarray(value)
+        leaf = key[-1]
+        if leaf == "kernel":
+            if value.ndim != 2:
+                raise ValueError(f"unsupported kernel rank for {key}: {value.ndim}")
+            leaf, value = "weight", value.T
+        elif leaf in ("embedding", "scale"):
+            leaf = "weight"
+        name = ".".join((*key[:-1], leaf))
+        if value.dtype != np.float32:
+            raise ValueError(f"unsupported dtype for {name}: {value.dtype}")
+        if name in tensors:
+            raise ValueError(f"two Flax tensors map to {name}")
+        tensors[name] = value
+    return tensors
+
+
+def read_tf_tensors(path: Path) -> dict:
+    """Read the HDF5 independently of Transformers, using PyTorch names and layouts.
+
+    Unrecognised names raise, so an unexpected file layout cannot be half-verified.
+    """
+    import h5py
+    import numpy as np
+
+    datasets = {}
+
+    def collect(name, item):
+        if isinstance(item, h5py.Dataset):
+            datasets[name] = np.asarray(item)
+
+    with h5py.File(path, "r") as handle:
+        handle.visititems(collect)
+
+    tensors = {}
+    for h5_name, value in datasets.items():
+        parts = h5_name.split(":")[0].replace("_._", ".").split("/")
+        leaf = parts[-1]
+        roots = [i for i, part in enumerate(parts) if part in ("encoder", "decoder")]
+        if leaf == "final_logits_bias":
+            name = "final_logits_bias"
+        elif leaf == "weight" and parts[-3:-1] == ["model.shared", "model.shared"]:
+            name = "model.shared.weight"
+        elif leaf == "embeddings" and len(parts) > 1 and parts[-2] in ("shared", "model.shared"):
+            name = "model.shared.weight"
+        elif roots:
+            if leaf == "kernel":
+                value, leaf = value.T, "weight"
+            elif leaf in ("embeddings", "gamma"):
+                leaf = "weight"
+            elif leaf == "beta":
+                leaf = "bias"
+            name = ".".join(("model", *parts[roots[0]:-1], leaf))
+        else:
+            raise ValueError(f"unrecognised TensorFlow weight: {h5_name}")
+        if value.dtype != np.float32:
+            raise ValueError(f"unsupported dtype for {name}: {value.dtype}")
+        if name in tensors:
+            if name == "final_logits_bias" and np.array_equal(tensors[name], value):
+                continue
+            raise ValueError(f"two TensorFlow tensors map to {name}")
+        tensors[name] = value
+    return tensors
+
+
+def verify_state(state: dict, source: dict, config) -> None:
+    """Raise unless every tensor in state is accounted for, bit for bit."""
+    import numpy as np
+
+    if not config.share_encoder_decoder_embeddings or not config.tie_word_embeddings:
+        raise ValueError("only Marian checkpoints with fully shared embeddings are supported")
+
+    expected = dict(source)
+    for name in TIED_ALIASES:
+        if name in expected:
+            raise ValueError(f"checkpoint unexpectedly stores a tied alias: {name}")
+        expected[name] = source["model.shared.weight"]
+    positions = sinusoidal_positions(config.max_position_embeddings, config.d_model)
+    for name in POSITION_KEYS:
+        # TensorFlow files store positions; Flax files do not. save_pretrained omits
+        # them, so stored values must match what a reload will recompute.
+        if name in expected and not (
+            expected[name].shape == positions.shape
+            and np.allclose(expected[name], positions, rtol=0, atol=1e-6)
+        ):
+            raise ValueError(f"stored positions are not Marian sinusoids: {name}")
+        expected.setdefault(name, positions)
+
+    missing = sorted(set(expected) - set(state))
+    extra = sorted(set(state) - set(expected))
+    if missing or extra:
+        raise ValueError(f"key mismatch; absent from model: {missing}; without a source: {extra}")
+
+    for name, reference in expected.items():
+        tensor = state[name]
+        if tensor.is_meta:
+            raise ValueError(f"tensor was never materialized: {name}")
+        actual = tensor.detach().cpu().numpy()
+        if actual.shape != reference.shape or actual.dtype != reference.dtype:
+            raise ValueError(f"shape or dtype differs: {name}")
+        if name in POSITION_KEYS:
+            # NumPy and Torch sin/cos conversion may differ in the last float32 bit.
+            equal = np.allclose(actual, reference, rtol=0, atol=1e-6)
+        else:
+            equal = actual.tobytes() == reference.tobytes()
+        if not equal:
+            raise ValueError(f"values differ from the source: {name}")
+
+
+def load_flax_model(snapshot: Path, weight_file: str):
+    """Build a fully initialized CPU model, then copy the Flax weights into it.
+
+    Transformers 4.57.6 from_pretrained(from_flax=True) builds the model on the
+    meta device, where the Flax copy is a silent no-op, and ignores
+    low_cpu_mem_usage. The plain constructor allocates real tensors and computes
+    the fixed positional embeddings.
+    """
+    from transformers import MarianConfig, MarianMTModel
+    from transformers.modeling_flax_pytorch_utils import load_flax_checkpoint_in_pytorch_model
+
+    config = MarianConfig.from_pretrained(str(snapshot), local_files_only=True)
+    model = MarianMTModel(config)
+    model = load_flax_checkpoint_in_pytorch_model(model, str(snapshot / weight_file))
+    model.tie_weights()
+    model.eval()
+    # generation_config.json is normally attached by from_pretrained.
+    if (snapshot / "generation_config.json").is_file():
+        from transformers import GenerationConfig
+
+        model.generation_config = GenerationConfig.from_pretrained(
+            str(snapshot), local_files_only=True
+        )
+    return model
+
+
+def load_tf_model(snapshot: Path, weight_file: str):
+    """Same construction as load_flax_model, using the TensorFlow weight bridge."""
+    from transformers import MarianConfig, MarianMTModel
+    from transformers.modeling_tf_pytorch_utils import load_tf2_checkpoint_in_pytorch_model
+
+    config = MarianConfig.from_pretrained(str(snapshot), local_files_only=True)
+    model = MarianMTModel(config)
+    model = load_tf2_checkpoint_in_pytorch_model(
+        model, str(snapshot / weight_file), allow_missing_keys=True
+    )
+    # The TF bridge only visits parameters, so it leaves this buffer at zero.
+    import torch
+
+    bias = read_tf_tensors(snapshot / weight_file)["final_logits_bias"]
+    with torch.no_grad():
+        model.final_logits_bias.copy_(torch.from_numpy(bias))
+    model.tie_weights()
+    model.eval()
+    if (snapshot / "generation_config.json").is_file():
+        from transformers import GenerationConfig
+
+        model.generation_config = GenerationConfig.from_pretrained(
+            str(snapshot), local_files_only=True
+        )
+    return model
 
 
 def main() -> int:
@@ -142,82 +337,25 @@ def main() -> int:
     )
     print(f"Transformers: {transformers_version}; PyTorch: {torch.__version__}")
 
-    # Transformers 4.57.6 returns no loading_info for Flax. Capture the
-    # version-pinned loader's warnings so partial Flax mappings are rejected.
-    flax_logger = logging.getLogger("transformers.modeling_flax_pytorch_utils")
-    flax_warning_records: list[str] = []
-
-    class FlaxWarningCapture(logging.Handler):
-        def emit(self, record: logging.LogRecord) -> None:
-            if record.levelno >= logging.WARNING:
-                flax_warning_records.append(record.getMessage())
-
-    warning_capture = FlaxWarningCapture()
-    if args.source_format == "flax":
-        flax_logger.addHandler(warning_capture)
-
     try:
-        model, loading_info = MarianMTModel.from_pretrained(
-            str(snapshot),
-            from_flax=args.source_format == "flax",
-            from_tf=args.source_format == "tensorflow",
-            local_files_only=True,
-            output_loading_info=True,
+        if args.source_format == "flax":
+            model = load_flax_model(snapshot, weight_file)
+            source_tensors = read_flax_tensors(snapshot / weight_file)
+        else:
+            model = load_tf_model(snapshot, weight_file)
+            source_tensors = read_tf_tensors(snapshot / weight_file)
+        verify_state(model.state_dict(), source_tensors, model.config)
+        print(
+            "Source weights verified tensor by tensor. Transformers may list tied aliases "
+            "and positions as 'newly initialized' above; those were checked too."
         )
     except Exception as exc:
         print(
-            "Checkpoint-to-PyTorch loading failed. No unsafe .bin fallback will be attempted. "
+            "Checkpoint loading or verification failed; nothing was saved. "
+            "No unsafe .bin fallback will be attempted. "
             f"{type(exc).__name__}: {exc}",
             file=sys.stderr,
         )
-        return 1
-    finally:
-        if args.source_format == "flax":
-            flax_logger.removeHandler(warning_capture)
-
-    # Flax's private conversion path returns loading_info=None in this
-    # Transformers release; TensorFlow returns the structured dictionary.
-    loading_info = loading_info or {}
-    loading_problems = {
-        key: loading_info.get(key, [])
-        for key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs")
-        if loading_info.get(key)
-    }
-    if args.source_format == "flax":
-        suspicious_flax_warnings = [
-            message
-            for message in flax_warning_records
-            if "were not used when initializing the PyTorch model" in message
-            or "were not initialized from the Flax model and are newly initialized" in message
-        ]
-        if suspicious_flax_warnings:
-            loading_problems["flax_mapping_warnings"] = suspicious_flax_warnings
-
-        # Require both positive completeness messages as well. If Transformers
-        # changes its diagnostics or emits no mapping result, fail closed.
-        source_weights_confirmed = any(
-            "All Flax model weights were used when initializing" in message
-            for message in flax_warning_records
-        )
-        target_weights_confirmed = any(
-            "All the weights of" in message
-            and "were initialized from the Flax model" in message
-            for message in flax_warning_records
-        )
-        if not source_weights_confirmed or not target_weights_confirmed:
-            loading_problems["flax_mapping_confirmation_missing"] = {
-                "all_source_weights_used": source_weights_confirmed,
-                "all_target_weights_initialized": target_weights_confirmed,
-                "captured_warnings": flax_warning_records,
-            }
-
-    if loading_problems:
-        print(
-            "The source checkpoint did not map cleanly to MarianMTModel; "
-            "refusing to save a potentially incomplete conversion:",
-            file=sys.stderr,
-        )
-        print(json.dumps(loading_problems, ensure_ascii=False, indent=2), file=sys.stderr)
         return 1
 
     output.mkdir(parents=True)
@@ -240,6 +378,14 @@ def main() -> int:
                 tensor_count += len(handle.keys())
         if tensor_count == 0:
             raise RuntimeError("safetensors checkpoint contains no tensors")
+
+        # Verify the files on disk the way CTranslate2 will read them. Tied
+        # aliases and fixed positions are omitted on save and rebuilt on load.
+        reloaded = MarianMTModel.from_pretrained(
+            str(output), local_files_only=True, use_safetensors=True
+        )
+        verify_state(reloaded.state_dict(), source_tensors, reloaded.config)
+        del reloaded
 
         for filename in ("source.spm", "target.spm", "vocab.json"):
             if not (output / filename).is_file():
@@ -268,13 +414,13 @@ def main() -> int:
             "tf_keras_version": package_version("tf-keras"),
             "tf_use_legacy_keras": os.environ.get("TF_USE_LEGACY_KERAS"),
             "safetensors_files": [path.name for path in safe_files],
+            "safetensors_sha256": {path.name: sha256(path) for path in safe_files},
             "tensor_count": tensor_count,
-            "loading_info": {
-                "missing_keys": loading_info.get("missing_keys", []),
-                "unexpected_keys": loading_info.get("unexpected_keys", []),
-                "mismatched_keys": loading_info.get("mismatched_keys", []),
-                "error_msgs": loading_info.get("error_msgs", []),
-                "flax_warnings": flax_warning_records,
+            "verification": {
+                "method": "tensor comparison against source checkpoint, before and after reload",
+                "source_tensor_count": len(source_tensors),
+                "tied_aliases": list(TIED_ALIASES),
+                "fixed_positions": list(POSITION_KEYS),
             },
             "tokenizer_files_copied": [
                 filename for filename in TOKENIZER_FILES if (output / filename).is_file()
