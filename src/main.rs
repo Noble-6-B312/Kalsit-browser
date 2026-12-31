@@ -158,18 +158,21 @@ fn refresh_threat_panel(
         ThreatRuntimeStatus::ActiveFresh => "Protección activa · lista actualizada",
         ThreatRuntimeStatus::ActiveStale => "Protección limitada · lista desactualizada",
         ThreatRuntimeStatus::Unavailable { .. } => "No disponible · sin lista verificada",
-        ThreatRuntimeStatus::UpdateFailed { cache_freshness, .. } => {
-            match cache_freshness {
-                crate::threat_state::CacheFreshness::Fresh =>
-                    "Protección activa · actualización fallida",
-                crate::threat_state::CacheFreshness::Stale
-                | crate::threat_state::CacheFreshness::ClockSkew =>
-                    "Protección limitada · actualización fallida",
+        ThreatRuntimeStatus::UpdateFailed {
+            cache_freshness, ..
+        } => match cache_freshness {
+            crate::threat_state::CacheFreshness::Fresh => {
+                "Protección activa · actualización fallida"
             }
-        }
+            crate::threat_state::CacheFreshness::Stale
+            | crate::threat_state::CacheFreshness::ClockSkew => {
+                "Protección limitada · actualización fallida"
+            }
+        },
     };
     status_label.set_text(status);
-    let updated = runtime.cache()
+    let updated = runtime
+        .cache()
         .map(|cache| format!("Última lista: {}", cache.updated_at))
         .unwrap_or_else(|| "Última lista: no disponible".to_string());
     updated_label.set_text(&updated);
