@@ -2810,7 +2810,6 @@ mod permission_tests {
     }
 }
 
-#[allow(deprecated)] // FileChooserNative sigue siendo la ruta compatible hasta migrar ambos flujos a GtkFileDialog.
 fn main() -> gtk::glib::ExitCode {
     let app = gtk::Application::builder()
         .application_id(APP_ID)
