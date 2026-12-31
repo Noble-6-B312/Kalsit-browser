@@ -1,0 +1,206 @@
+# Kalsit — Plan 2: auditoría, estado y consolidación
+
+> Documento complementario de `KALSIT-PLAN.md`. Aquí se registra el estado comprobado del repositorio, las auditorías técnicas, las ramas, los commits y el avance de consolidación. La hoja de ruta general y las decisiones de arquitectura permanecen en el Plan 1.
+>
+> - Repositorio: `Noble-6-B312/Kalsit-browser`
+> - Rama activa de integración: `fix/compilacion`
+> - Rama estable: `main`
+> - Última actualización inicial: 31-12-2026
+> - Este documento no autoriza merges, PR, eliminación de ramas ni cambios en archivos locales.
+
+## Cómo usar este documento
+
+- Mantener aquí el estado real, no duplicar toda la hoja de ruta del Plan 1.
+- Cada tanda debe registrar objetivo, archivos, commit, evidencia de verificación, limitaciones y siguiente paso.
+- Diferenciar revisión estática, CI, compilación local y pruebas manuales.
+- No marcar una función como terminada solo porque existe su módulo, botón o callback.
+- Actualizar las secciones existentes; no crear registros paralelos para el mismo tema.
+- El Plan 1 conserva objetivos, arquitectura, reglas de las 4 D y decisiones técnicas generales.
+
+## 1. Resumen ejecutivo
+
+| Área | Estado | Observación |
+|---|---|---|
+| Rama de integración | En uso | `fix/compilacion`, derivada de `ui/pestanas-propias` |
+| CI | Aprobado en última ejecución registrada | Formato, compilación, 138 pruebas y Clippy |
+| Permisos por sitio | Parcial | Backend presente; ciclo completo de UI por terminar |
+| Protección web | Parcial | Módulos presentes; conexión con navegación por verificar/implementar |
+| Traducción del navegador | Parcial | Adaptador y estructuras; motor y enrutamiento integrados pendientes |
+| POC CT2RS | Separada | No mezclar ni sobrescribir con cambios remotos |
+| Perfiles | Base presente | Migración de identidad/rutas pendiente |
+| Descargas e historial | Requieren validación funcional | CI no sustituye pruebas manuales |
+| Consolidación de ramas | Pendiente | Recuperar cambios exclusivos de forma selectiva |
+
+## 2. Rama activa y verificación CI
+
+### Rama de trabajo
+
+- `fix/compilacion` parte de `ui/pestanas-propias`.
+- Comparación confirmada: 19 commits por delante y 0 por detrás de `ui/pestanas-propias`.
+- No se ha modificado `main`, no se ha creado PR y no se ha realizado merge.
+- Mantener `fix/compilacion` como única rama de integración durante esta fase.
+
+### Última CI aprobada
+
+- Ejecución: [GitHub Actions #477](https://github.com/Noble-6-B312/Kalsit-browser/actions/runs/52999430498)
+- Commit: `4e0ddec165a472c39b3962cf9b6a3babb84e6cb6`
+- Resultado: formato aprobado, compilación aprobada, 138/138 pruebas aprobadas y Clippy aprobado.
+- Esta evidencia corresponde a ese commit; cambios posteriores requieren su propia verificación.
+- CI no demuestra que el navegador se haya probado manualmente ni que todas las funciones estén conectadas.
+
+### Pendientes de CI
+
+- [ ] Quitar del workflow el auto-commit de correcciones de `rustfmt`. El formato debe aplicarse en cambios controlados; CI debe verificar, no reescribir el código.
+- [ ] Revisar y limitar permisos de escritura del workflow.
+- [ ] Investigar `rust-version = "1.85"` en `Cargo.toml`: las dependencias GTK usadas en CI requirieron un toolchain estable posterior. Determinar el MSRV mínimo real y actualizar la declaración solo con evidencia.
+- [ ] Mantener formato, compilación, tests y Clippy como verificaciones automáticas.
+
+## 3. Auditoría funcional
+
+### 3.1 Permisos por sitio — [~] incompletos
+
+**Lo que existe**
+- Módulos de permisos y almacenamiento.
+- Validación de origen y estructuras para decisiones temporales/persistentes.
+- Pruebas unitarias de componentes.
+
+**Hallazgo**
+- La integración visible en `main.rs` no completa el ciclo de solicitar, permitir temporalmente, recordar, revocar y limpiar al cerrar pestañas/sesiones.
+- El diálogo actual permite o deniega la solicitud, pero la revisión no encontró conectado el guardado de decisiones persistentes ni el flujo temporal completo desde la UI.
+
+**Siguiente trabajo**
+- [ ] Documentar ciclo de vida por tipo de permiso, origen y perfil.
+- [ ] Conectar decisiones temporales y persistentes.
+- [ ] Probar revocación, expiración y limpieza al cerrar pestañas.
+- [ ] Probar aislamiento entre perfiles normales e incógnito.
+
+### 3.2 Protección contra sitios peligrosos — [~] módulos presentes, integración pendiente
+
+**Lo que existe**
+- Módulos separados para listas, metadatos, almacenamiento, estado, actualización, worker y servicio.
+
+**Hallazgo**
+- La revisión de `main.rs` no encontró la clasificación de cada URI durante la navegación ni el arranque del servicio de protección.
+- La presencia de esos módulos no demuestra que la navegación esté protegida.
+
+**Siguiente trabajo**
+- [ ] Definir un único punto de intercepción de navegación.
+- [ ] Verificar actualización, antigüedad e integridad de listas.
+- [ ] Definir política segura ante fallos, falsos positivos y listas no disponibles.
+- [ ] Probar URLs permitidas, bloqueadas, desconocidas y fallos de red.
+- [ ] No bloquear navegación hasta validar la clasificación y la política de fallos.
+
+### 3.3 Traducción del navegador — [~] integración incompleta
+
+**Lo que existe**
+- `translation.rs` y `translation_page.rs` contienen estructuras de trabajo y adaptación de contenido.
+- Existe trabajo de enrutamiento por pestaña en otra línea de desarrollo.
+
+**Hallazgo**
+- La revisión de `main.rs` en `fix/compilacion` no encontró integrada la ruta completa del worker/motor ni el enrutador por pestaña.
+- `translation_router.rs` existe en otra línea de desarrollo, pero no está conectado al `main.rs` revisado.
+
+**Siguiente trabajo**
+- [ ] Auditar el enrutador y sus diferencias antes de recuperarlo.
+- [ ] Completar ciclo de vida por pestaña, navegación y generación de documento.
+- [ ] Probar selección de texto, página visible y contenido dinámico.
+- [ ] Conectar el motor local solo cuando la POC supere sus pruebas de calidad, rendimiento y empaquetado.
+- [ ] No añadir CTranslate2 al `Cargo.toml` principal antes de esa decisión.
+
+**Límite:** la POC local `experiments/translation-ct2rs` permanece separada. No reemplazarla ni sincronizarla automáticamente desde GitHub.
+
+### 3.4 Perfiles — [~] base existente; migración pendiente
+
+- Hay separación entre almacenamiento persistente y sesiones privadas, directorios XDG y configuración de WebKit.
+- Identificadores y rutas históricas aún incluyen `rhovian-browser` / `dev.rhovian.Browser`.
+- [ ] Diseñar migración antes de cambiar nombre, App ID o rutas.
+- [ ] Asegurar conservación de marcadores, historial, descargas, cookies, configuración y perfiles.
+
+### 3.5 Descargas e historial — [~] requieren validación funcional
+
+- Los módulos contienen lógica propia y pruebas automatizadas.
+- [ ] Probar descarga normal, cancelación, nombre duplicado, destino no disponible, errores, persistencia y apertura del archivo.
+- [ ] Probar registro de historial, navegación privada, borrado y persistencia.
+- [ ] Registrar resultados manuales por separado de CI.
+
+## 4. Inventario de ramas y recuperación
+
+### Política
+
+- No borrar, renombrar ni fusionar ramas durante la consolidación inicial.
+- Recuperar cambios útiles mediante commits pequeños y revisables.
+- No fusionar ramas completas solo para recuperar uno o dos archivos.
+- No sincronizar el árbol local del usuario desde GitHub ni sobrescribir la POC local.
+- Mantener `main` estable y fuera de los cambios hasta autorización expresa.
+
+### Ramas identificadas
+
+| Rama | Uso / estado |
+|---|---|
+| `main` | Principal; no modificar durante esta fase |
+| `fix/compilacion` | Integración activa recomendada |
+| `ui/pestanas-propias` | Base directa de la rama activa |
+| `ui/kalsit-browser-chrome` | Trabajo histórico de UI |
+| `ui/new-tab-experience` | Trabajo histórico de nueva pestaña |
+| `ui/adw-tab-view` | Trabajo histórico de pestañas |
+| `ui/tab-strip-separation` | Conserva cambios exclusivos que deben revisarse |
+| `poc/conversion-marian` | Experimento de conversión; mantener aislado |
+
+### Cambios exclusivos detectados
+
+**`ui/tab-strip-separation`**
+- Comparada con `fix/compilacion`, contiene 11 commits exclusivos y 636 commits que la separan de la historia de integración.
+- El diff exclusivo visible incluye `src/tab_strip.rs` (107 líneas añadidas) y cambios en `src/main.rs` (52 adiciones, 28 eliminaciones).
+- [ ] Revisar el diff completo y dependencias de esos cambios.
+- [ ] Recuperar selectivamente el componente y los cambios de integración que sigan siendo válidos.
+- No fusionar la rama completa.
+
+**Diferencias de `main` respecto a `fix/compilacion`**
+- La comparación previa indicó que `main` contiene cuatro commits no presentes en `fix/compilacion`; la relación global de historias está divergida.
+- Entre los cambios identificados hay recursos de marca y `src/translation_router.rs`.
+- [ ] Revisar cada commit y recuperar selectivamente lo que siga siendo necesario.
+- No fusionar `main`.
+
+**`poc/conversion-marian`**
+- La diferencia exclusiva detectada incluye `experiments/translation-ct2rs/README.md` y `convert_checkpoint.py`.
+- [ ] Comparar contra el árbol local de la POC antes de cualquier recuperación.
+- No copiar archivos remotos encima del trabajo local.
+
+## 5. Organización objetivo
+
+- Un documento general: `docs/KALSIT-PLAN.md`.
+- Un documento de seguimiento: `docs/KALSIT-PLAN-2.md` (este archivo).
+- Una rama activa de integración: `fix/compilacion`.
+- Una rama estable: `main`.
+- Las ramas antiguas se conservan como referencias hasta comprobar que sus cambios útiles fueron recuperados.
+- La POC de traducción continúa separada por su ciclo experimental.
+
+## 6. Orden de consolidación
+
+1. [ ] Auditar los cambios exclusivos de `ui/tab-strip-separation` y recuperar selectivamente `src/tab_strip.rs` y su integración.
+2. [ ] Comparar los cuatro commits que faltan respecto a `main`; revisar recursos de marca y enrutador de traducción sin fusionar `main`.
+3. [ ] Corregir el workflow para que CI verifique y no auto-commitee formato.
+4. [ ] Alinear el MSRV declarado con el toolchain mínimo comprobado.
+5. [ ] Completar el ciclo de permisos por sitio.
+6. [ ] Integrar protección de navegación con política segura ante fallos.
+7. [ ] Integrar traducción por pestaña y después evaluar el motor CT2RS sin mezclar la POC.
+8. [ ] Probar manualmente descargas, historial, perfiles e incógnito.
+9. [ ] Revisar el estado de todas las ramas y proponer limpieza solo cuando no se pierdan cambios.
+10. [ ] Solo con autorización explícita, preparar una propuesta de consolidación hacia `main`.
+
+## 7. Registro de tandas
+
+### 31-12-2026 — Auditoría inicial y separación documental
+
+- Se revisó estáticamente la integración de permisos, protección web, traducción, perfiles, descargas e historial en `fix/compilacion`.
+- Se comprobó la relación de `fix/compilacion` con `ui/pestanas-propias`: 19 commits por delante, 0 por detrás.
+- Se consultó CI #477: formato, compilación, 138 pruebas y Clippy aprobados.
+- Se identificaron cambios exclusivos en `ui/tab-strip-separation`, commits de `main` ausentes de la rama activa y trabajo independiente en `poc/conversion-marian`.
+- Estado: auditoría estática y revisión remota. No se ejecutó el navegador, no se hicieron pruebas manuales, no se compiló en el equipo del usuario y no se modificó código funcional.
+- Siguiente paso: revisar y recuperar selectivamente el trabajo de `ui/tab-strip-separation`.
+
+### Historial de commits de esta tanda
+
+- Auditoría incorporada temporalmente al Plan 1 y luego separada en este documento.
+- El Plan 1 conserva únicamente un enlace a este Plan 2.
+- Los commits de esta reorganización documental se encuentran en la historia de `fix/compilacion`; no implican cambios de código funcional.
