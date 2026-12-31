@@ -921,6 +921,7 @@ fn open_secondary_window(
             &session_for_new_tab,
             &context_for_new_tab,
             &permissions_for_new_tab,
+            &threat_runtime_for_new_tab,
             &active_for_new_tab,
             &next_for_new_tab,
             &controls_for_new_tab,
@@ -2380,6 +2381,7 @@ fn append_tab(
     session: &webkit6::NetworkSession,
     web_context: &webkit6::WebContext,
     permission_manager: &Rc<RefCell<PermissionManager>>,
+    threat_runtime: &Rc<RefCell<ThreatRuntime>>,
     active_id: &Rc<Cell<u32>>,
     next_id: &Rc<Cell<u32>>,
     controls: &Controls,
@@ -2983,6 +2985,8 @@ fn main() -> gtk::glib::ExitCode {
                 return;
             }
         };
+        let threat_runtime = start_threat_runtime();
+
         // WebKit needs notification decisions before each new web process starts.
         // The manager has already validated the persisted document; temporary tab
         // overrides are intentionally excluded because this API is process-scoped.
@@ -3828,6 +3832,7 @@ fn main() -> gtk::glib::ExitCode {
         let settings_for_new_tab = Rc::clone(&settings);
         let context_for_new_tab = web_context.clone();
         let permissions_for_new_tab = Rc::clone(&permission_manager);
+        let threat_runtime_for_new_tab = Rc::clone(&threat_runtime);
         let active_for_new_tab = Rc::clone(&active_id);
         let next_for_new_tab = Rc::clone(&next_id);
         let controls_for_new_tab = controls.clone();
@@ -3841,6 +3846,7 @@ fn main() -> gtk::glib::ExitCode {
                 &session_for_new_tab,
                 &context_for_new_tab,
                 &permissions_for_new_tab,
+                &threat_runtime_for_new_tab,
                 &active_for_new_tab,
                 &next_for_new_tab,
                 &controls_for_new_tab,
@@ -3857,6 +3863,7 @@ fn main() -> gtk::glib::ExitCode {
         let settings_for_menu = Rc::clone(&settings);
         let context_for_menu = web_context.clone();
         let permissions_for_menu = Rc::clone(&permission_manager);
+        let threat_runtime_for_menu = Rc::clone(&threat_runtime);
         let active_for_menu = Rc::clone(&active_id);
         let next_for_menu = Rc::clone(&next_id);
         let controls_for_menu = controls.clone();
@@ -3866,7 +3873,7 @@ fn main() -> gtk::glib::ExitCode {
         menu_new_tab.connect_clicked(move |_| {
             append_tab(
                 &tab_view_for_menu, &tabs_for_menu, &settings_for_menu, &session_for_menu, &context_for_menu,
-                &permissions_for_menu, &active_for_menu, &next_for_menu, &controls_for_menu,
+                &permissions_for_menu, &threat_runtime_for_menu, &active_for_menu, &next_for_menu, &controls_for_menu,
                 Some(&history_for_menu), &history_list_for_menu, None, false,
             );
             menu_popover_for_new_tab.popdown();
@@ -3889,6 +3896,7 @@ fn main() -> gtk::glib::ExitCode {
                 Rc::clone(&permissions_for_new_window),
                 Rc::clone(&history_for_new_window),
                 &history_list_for_new_window,
+                Rc::clone(&threat_runtime),
             );
             menu_for_new_window.popdown();
         });
@@ -3897,6 +3905,7 @@ fn main() -> gtk::glib::ExitCode {
         let tabs_for_private = Rc::clone(&tabs);
         let settings_for_private = Rc::clone(&settings);
         let context_for_private = web_context.clone();
+        let threat_runtime_for_private = Rc::clone(&threat_runtime);
         let active_for_private = Rc::clone(&active_id);
         let next_for_private = Rc::clone(&next_id);
         let controls_for_private = controls.clone();
@@ -3922,6 +3931,7 @@ fn main() -> gtk::glib::ExitCode {
                 &session,
                 &context_for_private,
                 &private_permissions,
+                &threat_runtime_for_private,
                 &active_for_private,
                 &next_for_private,
                 &controls_for_private,
@@ -4538,6 +4548,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
         let settings_for_keys = Rc::clone(&settings);
         let context_for_keys = web_context.clone();
         let permissions_for_keys = Rc::clone(&permission_manager);
+        let threat_runtime_for_keys = Rc::clone(&threat_runtime);
         let active_for_keys = Rc::clone(&active_id);
         let next_for_keys = Rc::clone(&next_id);
         let controls_for_keys = controls.clone();
@@ -4660,7 +4671,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
                 gtk::gdk::Key::t => {
                     append_tab(
                         &tab_view_for_keys, &tabs_for_keys, &settings_for_keys, &session_for_keys,
-                        &context_for_keys, &permissions_for_keys, &active_for_keys,
+                        &context_for_keys, &permissions_for_keys, &threat_runtime_for_keys, &active_for_keys,
                         &next_for_keys, &controls_for_keys, Some(&history_for_keys),
                         &history_list_for_keys, None, false,
                     );
@@ -4722,7 +4733,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
             &session,
             &web_context,
             &permission_manager,
-            &threat_runtime_for_new_tab,
+            &threat_runtime,
             &active_id,
             &next_id,
             &controls,
@@ -4741,7 +4752,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
         window.present();
         *controller.borrow_mut() = Some(BrowserController {
             window, tab_view, tabs, session, web_context,
-            permission_manager, active_id, next_id, controls, history, history_list, settings,
+            permission_manager, threat_runtime, active_id, next_id, controls, history, history_list, settings,
         });
         });
     }
