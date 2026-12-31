@@ -710,17 +710,30 @@ fn choose_alert(
         .choose(parent, None::<&gtk::gio::Cancellable>, callback);
 }
 
-/// Open an additional browser window sharing the current normal profile.
-fn open_secondary_window(
-    app: &gtk::Application,
+/// Shared resources used to create a secondary window.
+struct SecondaryWindowContext<'a> {
+    app: &'a gtk::Application,
     settings: Rc<RefCell<settings::BrowserSettings>>,
-    session: &webkit6::NetworkSession,
-    web_context: &webkit6::WebContext,
+    session: &'a webkit6::NetworkSession,
+    web_context: &'a webkit6::WebContext,
     permission_manager: Rc<RefCell<PermissionManager>>,
     history: Rc<RefCell<VisitHistory>>,
-    history_list: &gtk::Box,
+    history_list: &'a gtk::Box,
     threat_runtime: Rc<RefCell<ThreatRuntime>>,
-) {
+}
+
+/// Open an additional browser window sharing the current normal profile.
+fn open_secondary_window(context: SecondaryWindowContext<'_>) {
+    let SecondaryWindowContext {
+        app,
+        settings,
+        session,
+        web_context,
+        permission_manager,
+        history,
+        history_list,
+        threat_runtime,
+    } = context;
     let tabs: Tabs = Rc::new(RefCell::new(HashMap::new()));
     let active_id = Rc::new(Cell::new(0_u32));
     let next_id = Rc::new(Cell::new(1_u32));
@@ -3938,16 +3951,16 @@ fn main() -> gtk::glib::ExitCode {
         let threat_runtime_for_new_window = Rc::clone(&threat_runtime);
         let menu_for_new_window = main_menu.clone();
         menu_new_window.connect_clicked(move |_| {
-            open_secondary_window(
-                &app_for_new_window,
-                Rc::clone(&settings_for_new_window),
-                &session_for_new_window,
-                &context_for_new_window,
-                Rc::clone(&permissions_for_new_window),
-                Rc::clone(&history_for_new_window),
-                &history_list_for_new_window,
-                Rc::clone(&threat_runtime_for_new_window),
-            );
+            open_secondary_window(SecondaryWindowContext {
+                app: &app_for_new_window,
+                settings: Rc::clone(&settings_for_new_window),
+                session: &session_for_new_window,
+                web_context: &context_for_new_window,
+                permission_manager: Rc::clone(&permissions_for_new_window),
+                history: Rc::clone(&history_for_new_window),
+                history_list: &history_list_for_new_window,
+                threat_runtime: Rc::clone(&threat_runtime_for_new_window),
+            });
             menu_for_new_window.popdown();
         });
 
