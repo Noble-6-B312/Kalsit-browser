@@ -331,8 +331,10 @@ mod tests {
     #[test]
     fn invalid_background_is_rejected_on_save() {
         let path = temporary_path();
-        let mut settings = BrowserSettings::default();
-        settings.start_background = "file:///etc/passwd".to_string();
+        let settings = BrowserSettings {
+            start_background: "file:///etc/passwd".to_string(),
+            ..Default::default()
+        };
 
         assert!(settings.save_to_path(&path).is_err());
         assert!(!path.exists());
