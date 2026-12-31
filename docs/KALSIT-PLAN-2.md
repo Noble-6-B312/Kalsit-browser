@@ -420,3 +420,14 @@
 - El diff indicó dos ajustes de formato en `src/threat_runtime.rs` (variante `Unavailable` y estructura del `match`).
 - Corregidos ambos ajustes en el commit `380e178e33d489104fc46b53bb8ef161e054e964`; CI #489 quedó en cola al registrar esta nota.
 - No hay evidencia todavía de compilación ni de ejecución de las siete pruebas. No conectar el runtime a navegación hasta obtener CI completo satisfactorio.
+
+
+### 31-12-2026 — Integración inicial del runtime de amenazas
+
+- CI #489 aprobó formato, compilación, tests y Clippy para el runtime aislado (`380e178e33d489104fc46b53bb8ef161e054e964`).
+- Se inició la integración desde `main.rs`: el servicio se arranca una sola vez por activación de la aplicación y su resultado se recoge mediante sondeo GLib no bloqueante cada 250 ms. Los errores de preparación/ruta o arranque dejan el runtime en estado no disponible; no se interpretan como lista limpia.
+- El mismo `Rc<RefCell<ThreatRuntime>>` se comparte entre pestañas, ventanas secundarias y pestañas privadas. El feed se descarga una sola vez y la lista verificada queda en memoria; no se añade persistencia de actividad privada.
+- El interceptor existente `attach_navigation_policy` consulta la lista para navegaciones HTTP(S). Si hay coincidencia exacta de hostname, mantiene la decisión de WebKit pendiente y presenta una advertencia con las opciones «Volver» y «Continuar una vez». No se añade excepción persistente ni se inspeccionan subrecursos.
+- Commits de esta tanda: `bd24a20` (arranque del servicio), `82b1b8c` / `ea6bdf1` (propagación y compartición del runtime), `05e1fc2` (aviso de coincidencias) y `4fea9aa` (ajuste de firma).
+- CI #494 (`https://github.com/Noble-6-B312/Kalsit-browser/actions/runs/53009791586`) está en ejecución sobre `4fea9aa51e329110118ff6df7fb324a45e79ede4`. La integración aún no se considera validada hasta que termine.
+- Pendientes antes de dar por cerrada esta fase: verificar compilación y Clippy; exponer claramente el estado Loading/Active/Stale/Unavailable en la interfaz para no sugerir protección activa cuando falta caché; añadir pruebas de integración/manuales para navegación normal, ventanas nuevas, redirects, caché ausente/caducada y decisión de continuar una vez. No declarar protección completa ni activar subrecursos.
