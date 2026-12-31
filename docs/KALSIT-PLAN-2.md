@@ -498,3 +498,14 @@
 
 - Seguimiento CI del panel: la primera ejecución `53014016881` falló únicamente en `cargo fmt --all -- --check`; no llegó a compilación, pruebas ni Clippy. El log identificó diferencias de formato en el nuevo helper `refresh_threat_panel`, no un error de compilación.
 - Se aplicó el formato exacto indicado por rustfmt en commit `e942fe819b43200cf5ed48ecb87cac1e8ca87b69`. La validación completa del panel queda pendiente de la siguiente CI; no declarar el cambio validado hasta que finalicen compilación, tests y Clippy.
+
+
+### Diseño técnico previo — preferencias del centro de protección (31-12-2026)
+
+- Auditoría de reutilización: `src/permissions.rs` ya contiene `OriginKey`, que normaliza orígenes HTTP(S), IDN y puertos predeterminados, rechaza credenciales y conserva separados esquema/puerto/subdominio. Su parser canónico y pruebas de no-herencia son una referencia sólida para la identidad por sitio.
+- `src/permission_store.rs` aporta patrones de persistencia que conviene seguir (esquema versionado, rechazo de campos desconocidos/corrupción/symlinks, límites de tamaño, escritura atómica y permisos privados). No se debe reutilizar `PermissionManager` como almacén de protecciones: permisos web y protecciones de navegación son dominios distintos.
+- Diseño propuesto: módulo puro independiente `site_protection` con catálogo tipado de protecciones, valores globales y overrides por `OriginKey`; almacén separado `site_protection_store`; sin GTK, WebKit, red ni filesystem en el modelo de política.
+- Precedencia prevista: valor predeterminado global → override del origen exacto → estado de capacidad del motor. Si el motor no está implementado, el control se presenta como no disponible y ninguna preferencia debe fingir que produce protección.
+- Incógnito: instancia efímera del modelo/overlay en memoria, no carga ni escribe el almacén persistente; al cerrar la sesión privada desaparecen sus cambios. No reutilizar el ID de pestaña como identidad de origen ni permitir herencia a subdominios.
+- Antes de implementar: decidir catálogo/IDs estables y versión del esquema; definir migración/rechazo de versiones futuras; añadir pruebas para normalización IDN, puertos, HTTP frente a HTTPS, subdominios, origen inválido, precedencia global/sitio, corrupción, escritura fallida y aislamiento privado.
+- Esta nota es diseño/auditoría; no introduce aún código ni controles operativos. La CI del panel sigue siendo el bloqueo previo.
