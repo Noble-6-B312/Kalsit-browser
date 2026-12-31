@@ -3,8 +3,6 @@ mod downloads;
 mod history;
 mod navigation;
 mod settings;
-pub mod site_protection;
-pub mod site_protection_store;
 pub mod threat_guard;
 pub mod threat_list;
 pub mod threat_metadata;
