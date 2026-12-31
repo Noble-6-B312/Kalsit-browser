@@ -482,3 +482,15 @@
 - Diagnóstico exacto: `clippy::too_many_arguments` en `open_secondary_window` de `src/main.rs:714` (8 argumentos frente al máximo predeterminado de 7). No es un error de compilación ni un fallo de tests.
 - No se añadirá un `allow` genérico sin necesidad: revisar agrupación del estado compartido de ventana y reducir argumentos con una estructura/contexto si el cambio es pequeño y seguro.
 - La CI #497 no se considera verde. No se ha ejecutado el navegador ni se ha validado manualmente el diálogo de advertencia.
+
+
+### 31-12-2026 — Primer panel del centro de protección
+
+- CI #497 corregida para `2ce65880d175244802072ca6e46ec8c3c318e01a`: workflow completo aprobado; formato, compilación, pruebas y Clippy en verde.
+- Commit `b9f7a1c1e51b669fc7fce79808e348b46f031310` añade el primer panel contextual de protección por sitio en `src/main.rs`.
+- Ubicación confirmada: botón escudo al extremo derecho de la barra, después del indicador de descargas (normalmente oculto) e inmediatamente antes del menú principal. No se modifica la barra superior ni los controles de ventana.
+- Al abrir el panel, el dominio se obtiene de la pestaña activa sin mostrar ruta, query ni credenciales. El estado y la fecha de lista proceden de `ThreatRuntime` y su caché verificada.
+- El panel distingue carga, caché fresca, caché desactualizada, falta de lista y error de actualización con caché fresca/desactualizada.
+- Se muestran rastreadores, anuncios, cookies de terceros, huella digital, scripts y política HTTPS como pendientes explícitos; no se presentan interruptores falsos ni se afirma que esos motores ya existan.
+- **Alcance aún incompleto:** el escudo/panel es la primera fase visual y de lectura. Todavía no hay toggles operativos, preferencias globales/por sitio, persistencia de excepciones, ni controles efímeros de incógnito. La protección contra sitios peligrosos sigue siendo la política de navegación ya integrada y no tiene un switch de desactivación desde el panel.
+- CI del nuevo commit `b9f7a1c` lanzada como run `53014016881`; se encontraba en cola al registrar esta nota. Código todavía no verificado por esa ejecución.
