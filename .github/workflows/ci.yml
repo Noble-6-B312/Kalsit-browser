@@ -17,7 +17,7 @@ jobs:
       - name: Install Git for checkout
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl git
       - name: Check out source
         uses: actions/checkout@v4
       - name: Install system dependencies
@@ -25,14 +25,16 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             build-essential \
-            cargo \
-            rust-clippy \
             libadwaita-1-dev \
             libgtk-4-dev \
             libwebkitgtk-6.0-dev \
-            pkg-config \
-            rustc \
-            rustfmt
+            pkg-config
+      - name: Install stable Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --component clippy --component rustfmt
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Show Rust toolchain
+        run: rustc --version && cargo --version
       - name: Apply rustfmt
         run: cargo fmt --all
       - name: Commit formatting fixes
