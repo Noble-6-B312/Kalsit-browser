@@ -1192,7 +1192,7 @@ fn attach_navigation_policy(
                         }
                     };
                     let detail = format!(
-                        "Kalsit encontró el dominio {hostname} en su lista local de sitios peligrosos.\\n\\n{freshness}\\n\\nPuedes volver o continuar una sola vez."
+                        "Kalsit encontró el dominio {hostname} en su lista local de sitios peligrosos.\n\n{freshness}\n\nPuedes volver o continuar una sola vez."
                     );
                     choose_alert(
                         parent.as_ref(),
