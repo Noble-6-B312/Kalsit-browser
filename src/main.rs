@@ -517,56 +517,56 @@ fn open_settings_window(
                         return;
                     }
                 };
-            let Some(path) = file.path() else {
-                if let Some(parent) = parent_for_response.upgrade() {
-                    show_alert(
-                        Some(&parent),
-                        "No se pudo importar la imagen",
-                        "No se pudo obtener la ruta del archivo.",
-                    );
-                }
-                return;
-            };
-            let imported = match rhovian_browser::start_backgrounds::import_image(&path) {
-                Ok(item) => item,
-                Err(error) => {
+                let Some(path) = file.path() else {
                     if let Some(parent) = parent_for_response.upgrade() {
-                        show_alert(Some(&parent), "No se pudo importar la imagen", &error);
+                        show_alert(
+                            Some(&parent),
+                            "No se pudo importar la imagen",
+                            "No se pudo obtener la ruta del archivo.",
+                        );
+                    }
+                    return;
+                };
+                let imported = match rhovian_browser::start_backgrounds::import_image(&path) {
+                    Ok(item) => item,
+                    Err(error) => {
+                        if let Some(parent) = parent_for_response.upgrade() {
+                            show_alert(Some(&parent), "No se pudo importar la imagen", &error);
+                        }
+                        return;
+                    }
+                };
+                let previous = settings_for_response.borrow().start_background.clone();
+                settings_for_response.borrow_mut().start_background = imported.id.clone();
+                if let Err(error) = settings_for_response.borrow_mut().save() {
+                    settings_for_response.borrow_mut().start_background = previous;
+                    let _ = rhovian_browser::start_backgrounds::remove(&imported.id);
+                    if let Some(parent) = parent_for_response.upgrade() {
+                        show_alert(Some(&parent), "No se pudo guardar el fondo", &error);
                     }
                     return;
                 }
-            };
-            let previous = settings_for_response.borrow().start_background.clone();
-            settings_for_response.borrow_mut().start_background = imported.id.clone();
-            if let Err(error) = settings_for_response.borrow_mut().save() {
-                settings_for_response.borrow_mut().start_background = previous;
-                let _ = rhovian_browser::start_backgrounds::remove(&imported.id);
-                if let Some(parent) = parent_for_response.upgrade() {
-                    show_alert(Some(&parent), "No se pudo guardar el fondo", &error);
-                }
-                return;
-            }
-            items_for_response.borrow_mut().push(imported.clone());
-            items_for_response
-                .borrow_mut()
-                .sort_by(|a, b| a.id.cmp(&b.id));
-            let labels: Vec<String> = items_for_response
-                .borrow()
-                .iter()
-                .enumerate()
-                .map(|(index, _)| format!("Fondo personalizado {}", index + 1))
-                .collect();
-            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-            picker_for_response.set_model(Some(&gtk::StringList::new(&refs)));
-            picker_for_response.set_sensitive(true);
-            remove_for_response.set_sensitive(true);
-            let selected = items_for_response
-                .borrow()
-                .iter()
-                .position(|item| item.id == imported.id)
-                .unwrap_or(0);
-            picker_for_response.set_selected(selected as u32);
-            apply_start_background_to_tabs(&tabs_for_response, &imported.id);
+                items_for_response.borrow_mut().push(imported.clone());
+                items_for_response
+                    .borrow_mut()
+                    .sort_by(|a, b| a.id.cmp(&b.id));
+                let labels: Vec<String> = items_for_response
+                    .borrow()
+                    .iter()
+                    .enumerate()
+                    .map(|(index, _)| format!("Fondo personalizado {}", index + 1))
+                    .collect();
+                let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+                picker_for_response.set_model(Some(&gtk::StringList::new(&refs)));
+                picker_for_response.set_sensitive(true);
+                remove_for_response.set_sensitive(true);
+                let selected = items_for_response
+                    .borrow()
+                    .iter()
+                    .position(|item| item.id == imported.id)
+                    .unwrap_or(0);
+                picker_for_response.set_selected(selected as u32);
+                apply_start_background_to_tabs(&tabs_for_response, &imported.id);
             },
         );
     });
