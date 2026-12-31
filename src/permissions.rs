@@ -408,21 +408,21 @@ mod tests {
     fn notification_origins_include_only_persistent_notification_allow_and_deny() {
         let document = PermissionDocument {
             entries: vec![
-            StoredPermission {
-                origin: "https://allow.example".to_string(),
-                capability: Capability::Notifications,
-                decision: Decision::Allow,
-            },
-            StoredPermission {
-                origin: "https://deny.example".to_string(),
-                capability: Capability::Notifications,
-                decision: Decision::Deny,
-            },
-            StoredPermission {
-                origin: "https://camera.example".to_string(),
-                capability: Capability::Camera,
-                decision: Decision::Allow,
-            },
+                StoredPermission {
+                    origin: "https://allow.example".to_string(),
+                    capability: Capability::Notifications,
+                    decision: Decision::Allow,
+                },
+                StoredPermission {
+                    origin: "https://deny.example".to_string(),
+                    capability: Capability::Notifications,
+                    decision: Decision::Deny,
+                },
+                StoredPermission {
+                    origin: "https://camera.example".to_string(),
+                    capability: Capability::Camera,
+                    decision: Decision::Allow,
+                },
             ],
             ..Default::default()
         };
