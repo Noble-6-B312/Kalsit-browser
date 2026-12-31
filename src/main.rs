@@ -2433,7 +2433,6 @@ fn append_tab(
     history_list: &gtk::Box,
     related_source: Option<&webkit6::WebView>,
     defer_presentation: bool,
-    threat_runtime: &Rc<RefCell<ThreatRuntime>>,
 ) -> (webkit6::WebView, gtk::glib::WeakRef<gtk::Box>) {
     let id = allocate_tab_id(tabs, next_id);
     let is_private = session.is_ephemeral();
