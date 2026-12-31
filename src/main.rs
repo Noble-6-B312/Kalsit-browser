@@ -713,6 +713,7 @@ fn open_secondary_window(
     permission_manager: Rc<RefCell<PermissionManager>>,
     history: Rc<RefCell<VisitHistory>>,
     history_list: &gtk::Box,
+    threat_runtime: Rc<RefCell<ThreatRuntime>>,
 ) {
     let tabs: Tabs = Rc::new(RefCell::new(HashMap::new()));
     let active_id = Rc::new(Cell::new(0_u32));
@@ -911,6 +912,7 @@ fn open_secondary_window(
     let controls_for_new_tab = controls.clone();
     let history_for_new_tab = Rc::clone(&history);
     let history_list_for_new_tab = history_list.clone();
+    let threat_runtime_for_new_tab = Rc::clone(&threat_runtime);
     new_tab_button.connect_clicked(move |_| {
         append_tab(
             &tab_view_for_new_tab,
@@ -936,6 +938,7 @@ fn open_secondary_window(
         session,
         web_context,
         &permission_manager,
+        &threat_runtime,
         &active_id,
         &next_id,
         &controls,
@@ -966,6 +969,7 @@ struct BrowserController {
     session: webkit6::NetworkSession,
     web_context: webkit6::WebContext,
     permission_manager: Rc<RefCell<PermissionManager>>,
+    threat_runtime: Rc<RefCell<ThreatRuntime>>,
     active_id: Rc<Cell<u32>>,
     next_id: Rc<Cell<u32>>,
     controls: Controls,
@@ -999,6 +1003,7 @@ impl BrowserController {
                 &self.session,
                 &self.web_context,
                 &self.permission_manager,
+                &self.threat_runtime,
                 &self.active_id,
                 &self.next_id,
                 &self.controls,
@@ -1119,8 +1124,12 @@ fn confirm_external_uri(
     );
 }
 
-fn attach_navigation_policy(web_view: &webkit6::WebView) {
-    web_view.connect_decide_policy(|view, decision, decision_type| {
+fn attach_navigation_policy(
+    web_view: &webkit6::WebView,
+    threat_runtime: &Rc<RefCell<ThreatRuntime>>,
+) {
+    let threat_runtime = Rc::clone(threat_runtime);
+    web_view.connect_decide_policy(move |view, decision, decision_type| {
         if !matches!(
             decision_type,
             webkit6::PolicyDecisionType::NavigationAction
@@ -2378,6 +2387,7 @@ fn append_tab(
     history_list: &gtk::Box,
     related_source: Option<&webkit6::WebView>,
     defer_presentation: bool,
+    threat_runtime: &Rc<RefCell<ThreatRuntime>>,
 ) -> (webkit6::WebView, gtk::glib::WeakRef<gtk::Box>) {
     let id = allocate_tab_id(tabs, next_id);
     let is_private = session.is_ephemeral();
@@ -2416,7 +2426,7 @@ fn append_tab(
         query.finish(state);
         true
     });
-    attach_navigation_policy(&web_view);
+    attach_navigation_policy(&web_view, threat_runtime);
 
     // Add the missing browser-level "open in new tab" action while preserving
     // WebKit's native context menu and its editing/media actions.
@@ -2433,6 +2443,7 @@ fn append_tab(
     let session_for_context = session.clone();
     let web_context_for_context = web_context.clone();
     let permission_manager_for_context = Rc::clone(permission_manager);
+    let threat_runtime_for_context = Rc::clone(threat_runtime);
     let active_for_context = Rc::clone(active_id);
     let next_for_context = Rc::clone(next_id);
     let controls_for_context = controls.clone();
@@ -2460,6 +2471,7 @@ fn append_tab(
             &session_for_context,
             &web_context_for_context,
             &permission_manager_for_context,
+            &threat_runtime_for_context,
             &active_for_context,
             &next_for_context,
             &controls_for_context,
@@ -2707,6 +2719,7 @@ fn append_tab(
     let settings_for_create = Rc::clone(settings);
     let web_context_for_create = web_context.clone();
     let permission_manager_for_create = Rc::clone(permission_manager);
+    let threat_runtime_for_create = Rc::clone(threat_runtime);
     let active_for_create = Rc::clone(active_id);
     let next_for_create = Rc::clone(next_id);
     let controls_for_create = controls.clone();
@@ -2732,6 +2745,7 @@ fn append_tab(
             &session_for_create,
             &web_context_for_create,
             &permission_manager_for_create,
+            &threat_runtime_for_create,
             &active_for_create,
             &next_for_create,
             &controls_for_create,
@@ -4708,6 +4722,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
             &session,
             &web_context,
             &permission_manager,
+            &threat_runtime_for_new_tab,
             &active_id,
             &next_id,
             &controls,
