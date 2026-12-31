@@ -566,6 +566,7 @@ fn available_destination(directory: &Path, suggested: &str) -> PathBuf {
 ///
 /// The manager retains active WebKit Download objects independently of their
 /// originating WebViews. Closing a tab therefore does not cancel its transfer.
+#[allow(clippy::too_many_arguments)] // La API conecta explícitamente los widgets del panel de descargas.
 pub fn attach(
     session: &webkit6::NetworkSession,
     list: &gtk::Box,
