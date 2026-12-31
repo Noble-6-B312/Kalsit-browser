@@ -495,7 +495,7 @@ fn open_settings_window(
     let items_for_remove = Rc::clone(&custom_background_items);
     let picker_for_remove = custom_background_picker.clone();
     let remove_parent = window.downgrade();
-    remove_custom_background.connect_clicked(move |_| {
+    remove_custom_background.clone().connect_clicked(move |_| {
         let selected = custom_background_picker.selected() as usize;
         let Some(item) = items_for_remove.borrow().get(selected).cloned() else { return };
         let Some(parent) = remove_parent.upgrade() else { return };
@@ -2281,8 +2281,6 @@ fn append_tab(tab_view: &adw::TabView, tabs: &Tabs, settings: &Rc<RefCell<settin
             if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
                 // Keep engine-specific termination details out of the UI.
                 tab.process_failure = Some("interrumpido".to_string());
-                tab.translation.cancel_document();
-                tab.translation_adapter_ready = false;
                 tab.tab_page.set_loading(false);
             }
             refresh_active(id, &Rc::downgrade(&tabs), &active_for_process, &controls_for_process);
@@ -3731,8 +3729,8 @@ fn main() -> gtk::glib::ExitCode {
                     if let Some(manager) = data_manager {
                         manager.clear(
                             webkit6::WebsiteDataTypes::ALL,
-                            0,
-                            None,
+                            webkit6::glib::TimeSpan(0),
+                            None::<&webkit6::gio::Cancellable>,
                             move |result| {
                                 match result {
                                     Ok(()) => eprintln!("Kalsit: datos de sitios web eliminados."),
@@ -3759,6 +3757,7 @@ fn main() -> gtk::glib::ExitCode {
         let permissions_for_settings = Rc::clone(&permission_manager);
         let clear_data_for_settings = menu_clear_data.clone();
         let menu_for_settings = main_menu.clone();
+        let light_style_for_menu = light_style_for_settings.clone();
         menu_settings.connect_clicked(move |button| {
             let Some(parent) = button.root()
                 .and_then(|root| root.downcast::<gtk::Window>().ok()) else {
@@ -3772,7 +3771,7 @@ fn main() -> gtk::glib::ExitCode {
                 Rc::clone(&permissions_for_settings),
                 clear_data_for_settings.clone(),
                 gtk::prelude::WidgetExt::display(&parent),
-                light_style_for_settings.clone(),
+                light_style_for_menu.clone(),
             );
         });
 
