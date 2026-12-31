@@ -432,3 +432,53 @@
 - CI #494 (`https://github.com/Noble-6-B312/Kalsit-browser/actions/runs/53009791586`) falló únicamente en `cargo fmt --check`; compilación, tests y Clippy quedaron omitidos. Se corrigió el formato de imports y del helper de sondeo en `0c6c28534ffd56db4244b81a9ec9c3cd8e964bd7`. La integración aún no se considera validada: falta una ejecución CI sobre ese commit.
 - CI #495 confirmó que el formato estaba correcto y encontró un único error de ownership: el `Rc<RefCell<ThreatRuntime>>` se movía a la closure de nueva ventana. Se corrigió clonando el `Rc` antes de crear la closure (`80da764bab4fce2f433a4c4cf0dc38ba0990c39c`). También se corrigieron los saltos de línea literales de la advertencia (`44438cdc8a680613983935438333cfab7265dd9f`). CI #497 valida ambos cambios.
 - Pendientes antes de dar por cerrada esta fase: verificar compilación y Clippy; exponer claramente el estado Loading/Active/Stale/Unavailable en la interfaz para no sugerir protección activa cuando falta caché; añadir pruebas de integración/manuales para navegación normal, ventanas nuevas, redirects, caché ausente/caducada y decisión de continuar una vez. No declarar protección completa ni activar subrecursos.
+
+
+### 3.2.3 Centro de protección por sitio — diseño acordado, implementación pendiente
+
+**Decisión de producto (31-12-2026)**
+- El escudo de Kalsit será un centro de controles de protección por sitio, no solo un indicador del estado de la lista de amenazas.
+- Ubicación: en la barra de navegación, inmediatamente a la derecha del campo de búsqueda/dirección y justo a la izquierda del botón del menú principal. No se coloca en la barra superior junto a los controles de ventana.
+- El botón permanece visible en ventanas normales y privadas. Su panel contextual muestra el sitio actual, el estado general y los controles disponibles.
+- Las opciones serán independientes y cada una tendrá estado real: activada, desactivada o no disponible/pendiente. No se presentarán controles funcionales hasta que exista un motor conectado.
+
+**Catálogo inicial previsto**
+- Sitios peligrosos: usa el runtime y la lista verificada ya integrados en navegación. El panel debe distinguir lista fresca, caducada, no disponible y error de actualización.
+- Rastreadores y anuncios: módulos separados, desactivados/pendientes hasta auditar listas, licencias, actualización, falsos positivos y filtrado WebKit compatible.
+- Cookies de terceros: pendiente de definir política compatible con WebKit y controles de almacenamiento por sitio.
+- Protección contra huella digital: pendiente de investigación; no prometer resistencia ni alterar APIs sin medir compatibilidad.
+- Scripts: no incluir un interruptor genérico hasta diseñar controles granulares y una recuperación clara de páginas rotas.
+- HTTPS: estudiar como política de navegación/conexión separada; no confundirlo con filtrado de contenido.
+
+**Modelo de preferencias**
+- Preferencias globales como valor predeterminado y overrides explícitos por origen/sitio.
+- El perfil normal podrá persistir los overrides localmente.
+- Incógnito usará overrides efímeros y nunca escribirá preferencias privadas en el perfil normal.
+- El panel compartirá la interfaz, pero cada protección conservará su propio módulo, política, pruebas y estado de disponibilidad.
+- No permitir que un error de actualización o una lista ausente se muestre como protección activa.
+
+**Estructura visual**
+- Encabezado con dominio/origen del sitio y estado general.
+- Sección «Protecciones» con filas independientes, descripción breve y control activable/desactivable cuando esté implementado.
+- Para controles pendientes, mostrar disponibilidad y motivo; no simular interruptores.
+- Resumen de la protección contra sitios peligrosos: estado de runtime y fecha de actualización solo si la metadata disponible la permite mostrar.
+- Las excepciones por sitio deben limitarse al origen exacto y mostrar claramente su alcance. No usar coincidencias por sufijo ni heredar automáticamente a subdominios.
+
+**Implementación por fases**
+1. Resolver el aviso Clippy de la integración actual y dejar CI completamente verde.
+2. Añadir el botón y panel contextual conectados al runtime real de sitios peligrosos.
+3. Definir y probar el almacén de preferencias globales/por sitio y el aislamiento normal/incógnito antes de habilitar overrides persistentes.
+4. Auditar e integrar filtros de rastreadores/anuncios como motores independientes.
+5. Evaluar cookies, huella digital, scripts y HTTPS por separado, sin agregar dependencias ni permisos amplios sin justificación.
+
+**Límites**
+- Esta entrada registra diseño y alcance; todavía no se ha añadido el botón, el panel ni los toggles.
+- No se han implementado bloqueo de anuncios/rastreadores, control de cookies, mitigación de huella digital ni bloqueo de scripts.
+- La preferencia de usuario es que el escudo siga fijo junto a la barra de búsqueda y antes del menú principal; se descarta situarlo junto a los controles de ventana.
+
+### 31-12-2026 — Resultado de CI #497 y siguiente corrección
+
+- CI #497 para commit `44438cdc8a680613983935438333cfab7265dd9f`: formato, compilación y pruebas aprobados (145 pruebas en total entre los conjuntos reportados); Clippy falló.
+- Diagnóstico exacto: `clippy::too_many_arguments` en `open_secondary_window` de `src/main.rs:714` (8 argumentos frente al máximo predeterminado de 7). No es un error de compilación ni un fallo de tests.
+- No se añadirá un `allow` genérico sin necesidad: revisar agrupación del estado compartido de ventana y reducir argumentos con una estructura/contexto si el cambio es pequeño y seguro.
+- La CI #497 no se considera verde. No se ha ejecutado el navegador ni se ha validado manualmente el diálogo de advertencia.
