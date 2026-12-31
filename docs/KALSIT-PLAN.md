@@ -2,6 +2,8 @@
 
 > **Documento único de seguimiento.** Este archivo sustituye los planes anteriores de Kalsit; no mantener hojas de ruta paralelas.
 >
+> **Seguimiento técnico:** las auditorías, el estado de las ramas, los commits y la consolidación se registran en [Plan 2](KALSIT-PLAN-2.md).
+>
 > - Rama de trabajo: `ui/pestanas-propias`
 > - Repositorio: `Noble-6-B312/Kalsit-browser`
 > - Plataforma de desarrollo/prueba principal: Debian 13, KDE, Wayland.
