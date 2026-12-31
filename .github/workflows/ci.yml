@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   linux-debian:
@@ -35,41 +35,6 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Show Rust toolchain
         run: rustc --version && cargo --version
-      - name: Apply rustfmt
-        run: cargo fmt --all
-      - name: Commit formatting fixes
-        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/compilacion'
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git -C "$GITHUB_WORKSPACE" add -- \
-            src/lib.rs \
-            src/permission_store.rs \
-            src/permissions.rs \
-            src/profile.rs \
-            src/start_backgrounds.rs \
-            src/translation.rs \
-            src/translation_page.rs \
-            src/bookmarks.rs \
-            src/downloads.rs \
-            src/history.rs \
-            src/main.rs \
-            src/navigation.rs \
-            src/settings.rs \
-            src/threat_list.rs \
-            src/threat_metadata.rs \
-            src/threat_service.rs \
-            src/threat_state.rs \
-            src/threat_store.rs \
-            src/threat_update.rs \
-            src/threat_worker.rs \
-            src/ui/mod.rs \
-            src/ui/new_tab.rs
-          if ! git -C "$GITHUB_WORKSPACE" diff --cached --quiet; then
-            git -C "$GITHUB_WORKSPACE" config user.name "github-actions[bot]"
-            git -C "$GITHUB_WORKSPACE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git -C "$GITHUB_WORKSPACE" commit -m "style: apply rustfmt formatting"
-            git -C "$GITHUB_WORKSPACE" push origin HEAD:fix/compilacion
-          fi
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check compilation
