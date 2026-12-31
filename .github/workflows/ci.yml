@@ -38,6 +38,7 @@ jobs:
       - name: Commit formatting fixes
         if: github.event_name == 'push' && github.ref == 'refs/heads/fix/compilacion'
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git -C "$GITHUB_WORKSPACE" add -- \
             src/lib.rs \
             src/permission_store.rs \
