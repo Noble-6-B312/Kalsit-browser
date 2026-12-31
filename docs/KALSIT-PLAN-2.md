@@ -65,6 +65,7 @@
 - [ ] Generar y revisar `Cargo.lock` en el árbol local del usuario; no inventar ni fabricar el archivo desde una revisión remota.
 - [ ] Determinar el MSRV real y alinear `rust-version`.
 - [ ] Tras añadir el lockfile, usar flags `--locked` en CI para impedir resolución silenciosa de dependencias.
+- [ ] Evaluar `cargo-deny` (herramienta de desarrollo, no dependencia del navegador) para revisar avisos de seguridad, licencias, fuentes y dependencias duplicadas; hacerlo después de añadir `Cargo.lock` y fijar la política de licencias.
 
 ## 3. Auditoría funcional
 
