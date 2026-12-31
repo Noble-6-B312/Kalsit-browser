@@ -406,8 +406,8 @@ mod tests {
 
     #[test]
     fn notification_origins_include_only_persistent_notification_allow_and_deny() {
-        let mut document = PermissionDocument::default();
-        document.entries = vec![
+        let document = PermissionDocument {
+            entries: vec![
             StoredPermission {
                 origin: "https://allow.example".to_string(),
                 capability: Capability::Notifications,
@@ -423,7 +423,9 @@ mod tests {
                 capability: Capability::Camera,
                 decision: Decision::Allow,
             },
-        ];
+            ],
+            ..Default::default()
+        };
 
         let (allowed, disallowed) = document.notification_origins();
         assert_eq!(allowed, vec!["https://allow.example"]);
