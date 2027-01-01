@@ -776,3 +776,66 @@ Estado consultado: PR #4 abierto, draft, base `main`, head `fix/compilacion`, `m
 - No se detectó una razón para desechar los modelos de permisos, persistencia o descarga de amenazas; son componentes separados con validación y límites explícitos.
 - La brecha funcional prioritaria es integrar el modelo de protección por sitio con controles reales y estado por origen. Mantener las protecciones no implementadas claramente como pendientes.
 - No se modificó código funcional, no se ejecutó CI ni compilación local, no se tocó `main`, no se fusionó el PR y no se alteró el árbol local. Esta entrada documenta revisión estática del HEAD `748599638b6b84c4531c28b85da052521510ebd1`.
+### Plan de validación para primera ronda de pruebas internas (01-01-2027)
+
+#### Punto de partida
+
+- HEAD remoto de `fix/compilacion`: `1bec101873dbff520d7d13c7f6a035537ed449d5` (consulta del 01-01-2027). PR #4: abierto, draft, sin merge, 705 commits y 84 archivos; GitHub informa `mergeable=true`. Esto solo describe el estado de integración, no certifica compilación ni funcionamiento.
+- `Cargo.toml`: paquete/binario `rhovian-browser` 0.1.0, edition 2024, `rust-version=1.85`; dependencias principales GTK4 0.11.4, libadwaita 0.9.2 y WebKitGTK 6 vía `webkit6` 0.6.1. El entorno del usuario (Debian 13, Rust 1.101, GTK 4.18, WebKitGTK 2.54) supera la versión mínima declarada, pero eso no sustituye la comprobación real.
+- La revisión de código de GitHub es estática. No se ejecutaron `cargo check`, `cargo test`, `cargo run`, `cargo fmt` ni CI en esta auditoría. Todos los resultados de ejecución permanecen como NO VERIFICADOS.
+- Antes de probar, comparar el árbol local del usuario con este HEAD. El árbol local es fuente de verdad para sus cambios no subidos; no sobrescribirlo ni sincronizarlo automáticamente. Elegir explícitamente qué copia se va a compilar.
+
+#### Secuencia técnica inicial
+
+1. Confirmar rama, commit y cambios locales; guardar un punto de restauración/commit antes de actualizar dependencias o tocar código.
+2. `cargo fmt --check` para detectar formato inconsistente sin modificar archivos.
+3. `cargo check` para validar compilación de desarrollo.
+4. `cargo test` para ejecutar pruebas unitarias e integración existentes.
+5. `cargo clippy --all-targets --all-features -- -D warnings` como diagnóstico posterior; no bloquear la primera ronda por warnings preexistentes sin revisarlos.
+6. `cargo run` y pruebas manuales con perfil de prueba separado, sin arriesgar el perfil cotidiano.
+7. Registrar cada resultado con commit exacto, comando, entorno, resultado y evidencia/error. No marcar una función como probada por el mero hecho de compilar.
+
+#### Matriz funcional manual
+
+| Área | Casos mínimos | Resultado esperado | Estado al iniciar |
+|---|---|---|---|
+| Arranque y cierre | Inicio limpio, cierre normal, segundo inicio | Ventana usable; sin bloqueo; datos persistentes recuperables | Pendiente de ejecutar |
+| Navegación | URL HTTP/HTTPS, búsqueda, atrás, adelante, recargar, detener | Navegación correcta y controles sincronizados | Pendiente de ejecutar |
+| Pestañas | Crear, cambiar, cerrar activa/inactiva, cerrar última, reordenar, abrir enlace en pestaña nueva | Identidad y selección coherentes; sin vistas huérfanas | Pendiente de ejecutar |
+| Ventanas | Nueva ventana, varias ventanas, cerrar una, cerrar principal | Cada ventana conserva sus pestañas/estado sin cerrar otras por error | Pendiente de ejecutar |
+| Nueva pestaña | Abrir, usar búsqueda, abrir accesos, fondo predeterminado y personalizado | UI estable; acciones abren destino correcto; fondo persiste | Pendiente de ejecutar |
+| Menú y barra | Abrir/cerrar popovers, buscar acción, ejecutar cada acción, atajos | Acción correcta; popovers anclados y sin duplicar callbacks | Pendiente de ejecutar |
+| Marcadores e historial | Añadir, abrir, quitar; visitar, buscar y borrar historial | Persistencia correcta y UI actualizada | Pendiente de ejecutar |
+| Descargas | Descarga normal, cancelar, nombre duplicado, ruta sin permiso, archivo grande | Guardado/cancelación claros; no perder ni sobrescribir archivos silenciosamente | Pendiente de ejecutar |
+| Configuración | Cambiar buscador, tema, fondo; reiniciar | Preferencias persisten y se aplican a ventanas pertinentes | Pendiente de ejecutar |
+| Permisos | Permitir, denegar, recordar, revocar; cerrar/reabrir; pestaña privada | Origen correcto; decisiones temporales no sobreviven a su ámbito | Pendiente de ejecutar |
+| Privacidad | Sesión privada, cookies/almacenamiento, cierre de sesión privada; ITP | Sesión efímera aislada; ITP activo en sesiones normal y privada | Pendiente de ejecutar |
+| Sitios peligrosos | Coincidencia de lista, dominio normal, subdominio, lista ausente/desactualizada, permitir una vez | Advertencia solo ante coincidencia; estado de lista honesto; override de una sola navegación | Pendiente de ejecutar |
+| Datos corruptos | JSON truncado, versión futura, archivo demasiado grande, symlink, permisos restrictivos | Fallo seguro y diagnóstico; no sobrescribir datos válidos silenciosamente | Pendiente de ejecutar |
+| Estabilidad | 10/25/50 pestañas, páginas pesadas, varias ventanas, suspender/reanudar | Sin crash, bloqueo persistente ni crecimiento descontrolado | Pendiente de ejecutar |
+
+#### Límites funcionales que deben quedar explícitos
+
+- WebKit ITP está habilitado en las sesiones normal y privada; comprobar comportamiento observable en pruebas, sin atribuir a Kalsit capacidades de bloqueo que pertenezcan al motor de WebKit.
+- La lista local verificada de sitios peligrosos tiene un flujo de clasificación y advertencia. La coincidencia actual es por hostname exacto; no hereda a subdominios. Incluir ese caso en las pruebas y documentar el alcance.
+- Las preferencias granulares por sitio (rastreadores, anuncios, cookies de terceros, fingerprinting, scripts y actualización HTTPS) aún no están conectadas al motor/UI; se prueban como NO IMPLEMENTADAS, no como controles funcionales.
+- No incluir la traducción CT2 en el criterio de aprobación del navegador general: es una POC separada y debe validarse con su propio corpus/harness y su estado local actual.
+- No usar el perfil de usuario cotidiano para pruebas destructivas de borrado de datos, permisos o almacenamiento. Crear un perfil de prueba dedicado y confirmar rutas antes de ejecutar esas acciones.
+
+#### Criterio de salida de la primera ronda
+
+- Bloqueante: cualquier fallo de compilación, crash al arrancar/cerrar, pérdida/corrupción de datos, cruce entre sesiones privadas y normales, permiso concedido al origen equivocado o navegación peligrosa que se presenta como segura.
+- Alto: acciones principales de pestañas/ventanas, navegación, descargas, historial, marcadores o configuración que no funcionan de forma reproducible.
+- Medio: problemas visuales, etiquetas incorrectas, popovers, accesibilidad y rendimiento no crítico; registrar y priorizar, sin ocultar los defectos.
+- Una ronda se considera completada solo cuando todos los casos mínimos se ejecutan y registran. La beta exige además corregir bloqueantes/altos, repetir regresiones y validar instalación/actualización en un entorno limpio.
+
+#### Registro de ejecución
+
+Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resultado (PASS/FAIL/BLOCKED/NOT RUN) | evidencia | issue/acción`. No rellenar PASS por inspección estática. Mantener el primer baseline separado de las rondas posteriores.
+
+#### Restricciones de trabajo
+
+- No ejecutar GitHub Actions sin autorización expresa; la cuota está limitada.
+- No fusionar PR #4, no borrar ramas ni limpiar recursos durante esta primera ronda.
+- No asumir que GitHub es más reciente que el árbol local. Revisar diff y pedir confirmación antes de sustituir archivos locales.
+- No afirmar que el asistente compiló o probó el navegador si solo se inspeccionó el repositorio remoto.
