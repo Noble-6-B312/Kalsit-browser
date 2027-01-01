@@ -689,3 +689,9 @@
 - Existe además un conversor separado en `experiments/translation-ct2rs/convert_checkpoint.py` (SHA `7f2a51d16149fbed90c2b3be500828c945bb9625`, 299 líneas), con un flujo distinto basado en Transformers y comprobaciones explícitas de carga/mapeo. No confundir estos dos directorios ni asumir que sus conversores son intercambiables.
 - El PR #4 muestra actualmente 84 archivos, 80.585 adiciones y 850 eliminaciones. La comparación confirma que el único solapamiento de ruta entre ramas es el SVG del dragón; no obstante, el PR completo sigue sin fusionarse.
 - No se resolvió el conflicto, no se hizo merge, no se ejecutó CI ni se cambió código funcional. Se preservan ambas variantes del dragón y todos los archivos de conversión de la POC.
+### SVG canónico del dragón confirmado por el usuario (01-01-2027)
+
+- El usuario proporcionó el SVG que debe usarse como referencia canónica. Se confirma el color principal `#B1ACFF`; queda revocada la decisión provisional anterior de preferir la variante `#B7A6FF` de `fix/compilacion`.
+- Se actualizó `kalsit-dragon.svg` en `fix/compilacion` con el cambio de color correspondiente. El nuevo blob SHA es `018929e98aecae4cc624c71d9da84a09644a89eb`, idéntico al de la variante de `main`; por tanto, ambas ramas ya tienen el mismo contenido para esa ruta.
+- Commit de actualización: `88a5d0d5891c78aec372e00b8a155b3514b071c3` (`Use canonical Kalsit dragon SVG color`). Esto prepara la ruta para que deje de ser un conflicto add/add de contenido al integrar el PR #4, pero no equivale a fusionar el PR ni confirma por sí solo que GitHub haya actualizado su estado de mergeabilidad.
+- No se modificó `main`, no se fusionó el PR #4, no se ejecutó CI y no se alteró el árbol local del usuario.
