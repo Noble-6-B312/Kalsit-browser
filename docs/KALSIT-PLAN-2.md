@@ -22,9 +22,9 @@
 | Área | Estado | Observación |
 |---|---|---|
 | Rama de integración | En uso | `fix/compilacion`, derivada de `ui/pestanas-propias` |
-| CI | Aprobado en última ejecución registrada | Formato, compilación, 138 pruebas y Clippy |
+| CI | Aprobado en #509 | Formato, compilación, 157 pruebas y Clippy |
 | Permisos por sitio | Parcial | Backend presente; ciclo completo de UI por terminar |
-| Protección web | Parcial | Módulos presentes; conexión con navegación por verificar/implementar |
+| Protección web | Parcial, navegación conectada | Runtime y bloqueo de destinos peligrosos integrados; preferencias del centro aún no conectadas |
 | Traducción del navegador | Parcial | Adaptador y estructuras; motor y enrutamiento integrados pendientes |
 | POC CT2RS | Separada | No mezclar ni sobrescribir con cambios remotos |
 | Perfiles | Base presente | Migración de identidad/rutas pendiente |
@@ -528,3 +528,15 @@
 - CI #53015240625 falló únicamente en `cargo fmt --all -- --check`; compilación, pruebas y Clippy se omitieron.
 - El log señaló formato en los dos módulos nuevos y orden de módulos en `main.rs`/`lib.rs`, además de una línea larga en `profile.rs`. No hubo diagnóstico de compilación porque ese paso no se ejecutó.
 - Se aplicó el formato indicado por rustfmt y se mantuvo el alcance funcional sin cambios. La siguiente CI debe validar formato, compilación, tests y Clippy antes de integrar el almacén al panel.
+
+
+### Validación del almacén de preferencias y auditoría de integración — 31-12-2026
+
+- La CI #508, sobre `14f013cd81970d5f30301a33fa89f2489df5addc`, aprobó formato, compilación y las 157 pruebas; Clippy falló por `clippy::items_after_test_module` en `src/profile.rs`: la función `site_protection_store_path()` estaba después del módulo de pruebas.
+- Commit correctivo `94a075c904d1d23ed255d7cbf6a2c02a9cb2e787`: mueve la función antes de `#[cfg(test)] mod tests` sin cambiar su lógica.
+- CI #509: [ejecución completa aprobada](https://github.com/Noble-6-B312/Kalsit-browser/actions/runs/53065441646). Formato, compilación, pruebas y Clippy pasaron. Es la evidencia vigente para el commit `94a075c`.
+- Auditoría estática posterior: `site_protection` y `site_protection_store` están declarados en `src/lib.rs`; la ruta XDG `profile::site_protection_store_path()` está implementada. Sin embargo, no se encontró uso de `SiteProtectionStore::open`, `SiteProtectionStore::ephemeral` ni de sus setters desde `src/main.rs`. Por tanto, el almacén está probado como módulo independiente, pero todavía no participa en el ciclo de vida real del navegador.
+- El panel actual sigue siendo de lectura: muestra el estado de `ThreatRuntime` y etiqueta las demás protecciones como pendientes. No se deben añadir interruptores hasta conectar de forma segura el almacén global/por origen y definir el estado real de capacidad de cada motor.
+- **Siguiente fase recomendada:** integrar el almacén con el ciclo de vida de la aplicación y de las ventanas, con una instancia persistente para navegación normal y una instancia `ephemeral()` separada para incógnito. La UI debe mostrar preferencias efectivas diferenciadas de capacidad del motor; nunca presentar una preferencia activada como protección operativa si el motor no existe.
+- Antes de conectar controles, añadir pruebas para aislamiento normal/incógnito, persistencia tras reinicio, overrides exactos de origen, cambios de pestaña/origen y errores de guardado. Evitar I/O de disco en callbacks GTK; persistir desde operaciones controladas y manejar errores visibles.
+- No se modificó `main`, no se hizo merge/PR y no se alteró el árbol local del usuario.
