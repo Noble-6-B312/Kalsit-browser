@@ -32,6 +32,7 @@ use threat_service::{ThreatServiceResult, ThreatUpdateStatus, start_threat_servi
 use webkit6::LoadEvent;
 use webkit6::{gtk, prelude::*};
 use ui::controls::Controls;
+use ui::tabs::{TabRecord, Tabs};
 
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_TITLE: &str = "Nueva pestaña";
@@ -1014,17 +1015,6 @@ fn open_secondary_window(context: SecondaryWindowContext<'_>) {
     window.present();
 }
 
-pub(crate) struct TabRecord {
-    page: gtk::Box,
-    tab_page: adw::TabPage,
-    stack: gtk::Stack,
-    web_view: webkit6::WebView,
-    load_failure: Option<String>,
-    process_failure: Option<String>,
-    _session: webkit6::NetworkSession,
-}
-
-pub(crate) type Tabs = Rc<RefCell<HashMap<u32, TabRecord>>>;
 
 struct BrowserController {
     window: adw::ApplicationWindow,
