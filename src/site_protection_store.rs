@@ -251,6 +251,48 @@ mod tests {
         assert!(store.path.is_none());
     }
 
+    #[test]
+    fn ephemeral_store_is_isolated_from_persistent_store() {
+        let directory = temp_dir();
+        let path = directory.join("preferences.json");
+        let mut persistent = SiteProtectionStore::open(&path).unwrap();
+        persistent.set_global(Protection::Trackers, false).unwrap();
+
+        let mut private = SiteProtectionStore::ephemeral();
+        private.set_global(Protection::Trackers, true).unwrap();
+        private.set_site(
+            OriginKey::from_url("https://private.example/path").unwrap(),
+            Protection::Ads,
+            false,
+        )
+        .unwrap();
+
+        assert!(!persistent.document().global_value(Protection::Trackers));
+        assert!(persistent.document().sites.is_empty());
+        let reopened = SiteProtectionStore::open(&path).unwrap();
+        assert!(!reopened.document().global_value(Protection::Trackers));
+        assert!(reopened.document().sites.is_empty());
+        assert!(private.document().global_value(Protection::Trackers));
+        assert_eq!(private.document().sites.len(), 1);
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn failed_persistent_write_does_not_publish_candidate_state() {
+        let directory = temp_dir();
+        let path = directory.join("preferences.json");
+        let mut store = SiteProtectionStore::open(&path).unwrap();
+        store.set_global(Protection::Ads, false).unwrap();
+
+        fs::write(&path, b"{corrupt").unwrap();
+        assert!(store.set_global(Protection::Trackers, false).is_err());
+        assert!(!store.document().global_value(Protection::Ads));
+        assert!(store.document().global_value(Protection::Trackers));
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
     #[cfg(unix)]
     #[test]
     fn rejects_symlink_destination_and_preserves_target() {
