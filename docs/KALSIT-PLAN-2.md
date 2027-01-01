@@ -563,3 +563,14 @@
 - CI #510 falló únicamente en formato: rustfmt solicitó reubicar la llamada a `private.set_site(...).unwrap()` en `src/site_protection_store.rs`. Se corrigió con el commit `8563fe9eb292b630748a24d6dd9987b432a06b7c`.
 - A la consulta posterior no se encontró ejecución CI ni estado de checks para ese commit. La corrección de formato está aplicada, pero compilación, pruebas y Clippy siguen pendientes de validación.
 - No se eliminó ninguna rama, no se modificó `main`, no se hizo merge/PR y no se tocó el árbol local.
+
+
+### Auditoría de recuperación de ramas — continuación (01-01-2027)
+
+- Se confirmó que `poc/conversion-marian` tiene exactamente un commit exclusivo: `f9a6dd43529f990d1f269c1a1ffda80e644c0b8c`, con el mensaje «Corrige y verifica la conversion Marian a Safetensors (falta probar con pesos reales)».
+- El cambio refuerza sustancialmente `experiments/translation-ct2rs/convert_checkpoint.py`: lectura independiente de tensores Flax/TensorFlow, normalización de nombres, reconstrucción de aliases y posiciones sinusoidales, comparación tensor a tensor antes y después de guardar Safetensors y metadatos de procedencia. También actualiza las instrucciones del POC.
+- Este cambio pertenece al POC aislado y no debe trasladarse al runtime del navegador. Es importante conservarlo íntegro. La rama sigue divergiendo de `fix/compilacion` (un commit exclusivo y 110 commits de diferencia en la otra dirección); no es seguro eliminarla todavía.
+- La rama `ui/tab-strip-separation` tiene 11 commits exclusivos, pero su diff final sobre el ancestro común solo modifica el orden de la barra y el cuaderno de pestañas e introduce `src/tab_strip.rs` basado en `GtkNotebook`. La arquitectura actual usa `AdwTabView`; importar ese módulo completo no es compatible ni recomendable. Se conserva la rama como referencia hasta decidir formalmente su cierre, sin copiar el módulo.
+- Se revisó `src/translation_router.rs` de `main`. No es integrable directamente: depende de `crate::translation::WorkerEvent` y de variantes `TranslationBatchResponse/TranslationBatchError`, tipos que no existen en el módulo `translation.rs` actual de `fix/compilacion`. El módulo actual define tipos de solicitud/lote y validación; el adaptador de página mantiene su propio lote pendiente. No se debe añadir el router ni declarar su módulo sin rediseñarlo contra el protocolo real.
+- Los cuatro commits exclusivos de `main` incluyen recursos de marca/imagen y el router anterior. La recuperación de recursos debe ser selectiva y comparar rutas/uso actual antes de copiar archivos; el router queda descartado como cherry-pick directo, no como idea de diseño.
+- No se han eliminado ramas, no se ha modificado `main`, no se ha hecho merge/PR y no se ha tocado el árbol local.
