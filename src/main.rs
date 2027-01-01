@@ -993,7 +993,7 @@ fn open_secondary_window(context: SecondaryWindowContext<'_>) {
                 controls: &controls_for_new_tab,
                 history: Some(&history_for_new_tab),
                 history_list: &history_list_for_new_tab,
-            }
+            },
             TabOpenOptions {
                 related_source: None,
                 defer_presentation: false,
@@ -1015,7 +1015,7 @@ fn open_secondary_window(context: SecondaryWindowContext<'_>) {
                 controls: &controls,
                 history: Some(&history),
                 history_list: history_list,
-            }
+            },
             TabOpenOptions {
                 related_source: None,
                 defer_presentation: false,
@@ -2488,7 +2488,7 @@ pub(crate) fn append_tab(
                 controls: &controls_for_context,
                 history: history_for_context.as_ref(),
                 history_list: &history_list,
-            }
+            },
             TabOpenOptions {
                 related_source: Some(&source_view),
                 defer_presentation: false,
@@ -2766,7 +2766,7 @@ pub(crate) fn append_tab(
                 controls: &controls_for_create,
                 history: history_for_create.as_ref(),
                 history_list: &history_list,
-            }
+            },
             TabOpenOptions {
                 related_source: Some(source_view),
                 defer_presentation: true,
@@ -3956,7 +3956,7 @@ fn main() -> gtk::glib::ExitCode {
                 controls: &controls_for_new_tab,
                 history: Some(&history_for_new_tab),
                 history_list: &history_list_for_new_tab,
-            }
+            },
             TabOpenOptions {
                 related_source: None,
                 defer_presentation: false,
@@ -3992,7 +3992,7 @@ fn main() -> gtk::glib::ExitCode {
                 controls: &controls_for_menu,
                 history: Some(&history_for_menu),
                 history_list: &history_list_for_menu,
-            }
+            },
             TabOpenOptions {
                 related_source: None,
                 defer_presentation: false,
@@ -4061,7 +4061,7 @@ fn main() -> gtk::glib::ExitCode {
                 controls: &controls_for_private,
                 history: None,
                 history_list: &history_list_for_private,
-            }
+            },
             TabOpenOptions {
                 related_source: None,
                 defer_presentation: false,
@@ -4810,7 +4810,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
                 controls: &controls_for_keys,
                 history: Some(&history_for_keys),
                 history_list: &history_list_for_keys,
-            }
+            },
             TabOpenOptions {
                 related_source: None,
                 defer_presentation: false,
@@ -4881,7 +4881,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
                 controls: &controls,
                 history: Some(&history),
                 history_list: &history_list,
-            }
+            },
             TabOpenOptions {
                 related_source: None,
                 defer_presentation: false,
