@@ -4,7 +4,8 @@
 //! navegador ni crea la interfaz. Así los controladores pueden actualizar la
 //! barra sin mantener referencias fuertes que prolonguen la vida de los widgets.
 
-use super::{gtk, prelude::*};
+use super::gtk;
+use gtk::prelude::*;
 
 #[derive(Clone)]
 pub(crate) struct Controls {
