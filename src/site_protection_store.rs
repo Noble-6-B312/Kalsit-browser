@@ -260,12 +260,13 @@ mod tests {
 
         let mut private = SiteProtectionStore::ephemeral();
         private.set_global(Protection::Trackers, true).unwrap();
-        private.set_site(
-            OriginKey::from_url("https://private.example/path").unwrap(),
-            Protection::Ads,
-            false,
-        )
-        .unwrap();
+        private
+            .set_site(
+                OriginKey::from_url("https://private.example/path").unwrap(),
+                Protection::Ads,
+                false,
+            )
+            .unwrap();
 
         assert!(!persistent.document().global_value(Protection::Trackers));
         assert!(persistent.document().sites.is_empty());
