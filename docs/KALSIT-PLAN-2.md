@@ -703,3 +703,12 @@
 - La ejecución CI asociada al head del PR aparece completada con conclusión `success`. No se lanzó manualmente ninguna ejecución durante esta revisión. Esto no sustituye la compilación y prueba local en Debian 13 ni una revisión funcional de la UI.
 - El diff del PR conserva los recursos exclusivos de `main` que no fueron modificados por `fix/compilacion`; no se eliminaron ni migraron los fondos e iconos de `main`. En particular, `kalsit-fondo.png` y las variantes de iconos deben seguir bajo revisión de procedencia/licencia y uso antes de cualquier limpieza.
 - El PR sigue en borrador y no se fusionó. La siguiente revisión debe centrarse en la conservación de los recursos de `main`, los 84 archivos del diff y las pruebas locales; no iniciar otra ejecución de Actions sin decisión expresa del usuario.
+
+### Auditoría de recursos exclusivos de `main` para PR #4 (01-01-2027)
+
+- Se revisaron los recursos heredados de `main`: `1798245470604.jpg`, `kalsit-fondo.png`, `discord.svg`, `github.svg`, `steam.svg`, `youtube.svg`. El antiguo `src/translation_router.rs` ya no está presente en `main` tras la limpieza previa.
+- `1798245470604.jpg` es el mismo blob que `data/kalsit-night-landscape.jpg` en la rama de trabajo; es un duplicado binario con distinto nombre/ruta.
+- Los SVG de Discord y YouTube de la raíz de `main` coinciden con sus copias en `assets/icons/`. GitHub y Steam tienen variantes de color y no se deben tratar como duplicados exactos.
+- `kalsit-fondo.png` es una variante del fondo del castillo distinta del JPG actual. No se elimina: falta determinar procedencia/licencia, calidad y si se quiere conservar como alternativa de personalización.
+- No se encontró evidencia de referencias a los nombres de esos recursos en la búsqueda de código realizada; esta búsqueda no sustituye una revisión local completa de rutas dinámicas, CSS, documentación y empaquetado. Por tanto, no se declara ningún archivo seguro para borrar todavía.
+- Recomendación: integrar conservando los recursos de `main`; después de la integración, hacer una auditoría de referencias y procedencia y solo entonces consolidar duplicados. No se borró ningún recurso.
