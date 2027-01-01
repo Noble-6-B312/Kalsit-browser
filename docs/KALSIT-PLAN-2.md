@@ -712,3 +712,28 @@
 - `kalsit-fondo.png` es una variante del fondo del castillo distinta del JPG actual. No se elimina: falta determinar procedencia/licencia, calidad y si se quiere conservar como alternativa de personalización.
 - No se encontró evidencia de referencias a los nombres de esos recursos en la búsqueda de código realizada; esta búsqueda no sustituye una revisión local completa de rutas dinámicas, CSS, documentación y empaquetado. Por tanto, no se declara ningún archivo seguro para borrar todavía.
 - Recomendación: integrar conservando los recursos de `main`; después de la integración, hacer una auditoría de referencias y procedencia y solo entonces consolidar duplicados. No se borró ningún recurso.
+
+### Auditoría de arquitectura de UI en PR #4 (01-01-2027)
+
+Estado consultado: PR #4 abierto, draft, base `main`, head `fix/compilacion`, `mergeable=true`; HEAD `748599638b6b84c4531c28b85da052521510ebd1`. Esto indica que GitHub no detecta conflictos de merge en esta consulta, no que el código esté revisado o validado localmente.
+
+#### Hallazgos estructurales
+
+- `src/main.rs` tiene 4.954 líneas y sigue siendo el centro de composición de la aplicación. La extracción de `src/ui/` es parcial: `menu.rs` tiene 27 líneas y solo aporta `action_button`; `toolbar.rs` tiene 19 líneas y solo ensambla cinco widgets ya creados; `new_tab.rs` contiene 375 líneas con la vista de nueva pestaña.
+- La composición real del menú principal permanece en `main.rs` (aprox. líneas 3.580–3.725) y sus callbacks/acciones continúan distribuidos en el mismo archivo hasta más allá de la línea 4.400. El nuevo módulo `ui::menu` no es todavía propietario del menú ni de su estado.
+- `open_settings_window` permanece en `main.rs` (aprox. líneas 275–736), con creación de controles, persistencia, selección de tema/fondo, permisos y acciones de privacidad en una función extensa.
+- `ui::toolbar::build` solo crea la fila visual. Los handlers de navegación, pestañas y controles siguen conectados desde `main.rs`; la función se llama tanto para la ventana principal como para ventanas secundarias.
+- `ui::new_tab::build` sí extrae una vista sustancial, pero conserva acoplamiento con `main.rs`: `ui/mod.rs` reexporta numerosos tipos, stores `thread_local!`, funciones de fondos, buscadores y accesos definidos en el punto de entrada. El módulo no es todavía una unidad independiente con dependencias explícitas pequeñas.
+- Hay duplicación de construcción visual del menú: el closure local `flat_row` en `main.rs` vuelve a crear la estructura icono/etiqueta/atajo que también implementa `ui::menu::action_button`. No son idénticos en márgenes y comportamiento, pero comparten responsabilidad.
+
+#### Deuda de estilos
+
+- `assets/kalsit-ui.css` tiene 345 líneas y varias reglas repetidas por acumulación de iteraciones visuales: `.kalsit-start-logo` aparece 4 veces; `button.kalsit-shortcut`, `.kalsit-shortcut-icon-tile`, `.kalsit-shortcut-icon-tile image` y `.kalsit-shortcut-label` aparecen 3 veces cada una; `.kalsit-search-pill` y sus selectores internos también se redefinen.
+- Las redefiniciones pueden ser intencionales para corregir iteraciones, pero dificultan saber qué valor es canónico y aumentan el riesgo de regresión. Conviene consolidar cada selector en una regla final por componente, preservando el aspecto actual.
+- `.kalsit-start-logo-backing` está definido en CSS, pero no se encontró uso en los archivos Rust de UI revisados; verificar referencias globales antes de retirarlo.
+
+#### Evaluación y siguiente paso
+
+- No se considera terminada la modularización. La dirección correcta es extraer por responsabilidades y contratos: primero estado/controladores compartidos de pestañas y navegación; después menú y configuración; mantener `main.rs` como punto de ensamblaje y arranque, no como contenedor de todas las vistas y callbacks.
+- Antes de mover código, inventariar dependencias y callbacks de cada bloque para evitar crear ciclos `ui -> main -> ui` o duplicar estado. Definir structs de contexto específicos por vista en lugar de reexportar una lista amplia desde `ui/mod.rs`.
+- No se modificó código funcional, no se ejecutó CI ni compilación local, no se tocó `main`, no se fusionó el PR y no se alteró el árbol local. Esta sección solo registra la auditoría estática del HEAD indicado.
