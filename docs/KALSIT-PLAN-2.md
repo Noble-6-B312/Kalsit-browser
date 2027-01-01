@@ -616,3 +616,26 @@
 - Revisión del único commit exclusivo de `poc/conversion-marian`: `f9a6dd43529f990d1f269c1a1ffda80e644c0b8c`, «Corrige y verifica la conversion Marian a Safetensors (falta probar con pesos reales)». Añade `scipy` a las dependencias Flax y sustituye la validación basada en mensajes de Transformers por lectura independiente de tensores Flax/TensorFlow, verificación tensor a tensor antes y después de guardar/recargar Safetensors, tratamiento explícito de alias de embeddings y posiciones sinusoidales, y hashes SHA-256 de los archivos Safetensors. Es trabajo técnico sustantivo y todavía declara pendiente la prueba con pesos reales; conservar la rama y no cherry-pickearla ni eliminarla.
 - `main` continúa divergida respecto de `fix/compilacion`: el compare informa 4 commits exclusivos de main. Se identificaron: `97364394686098bb9b3fb24ea484781ca85a3c1e` (SVG del dragón), `272a0e013650fad2ccf8b6fa30823e120bbce9e9` (recursos de imagen), `243be79aaf6ca8b422a285e93ea4af02b5f2677e` (iconos de servicios) y `7ba42e2093605973ef84d41e8b806bd07e620263` (router de eventos de traducción por pestaña). El router sigue sin ser compatible con los contratos actuales; los recursos requieren selección individual y revisión de procedencia/licencia/uso. No fusionar ni copiar en bloque.
 - No se realizaron cambios de código ni operaciones de merge. La única acción documental es este apunte en Plan 2, rama `fix/compilacion`. No se ha modificado `main`, las ramas conservadas ni el árbol local del usuario.
+
+## Auditoría adicional de `main` y limpieza del router (2027-01-01)
+
+### Router de traducción
+
+- Se volvió a leer `main/src/translation_router.rs` y se buscó su uso en `main/src/main.rs`: el archivo no está declarado ni referenciado desde el punto de entrada. Era código huérfano.
+- El router depende de `crate::translation::WorkerEvent`, `TranslationBatchResponse` y `TranslationBatchError`. Esos contratos no existen en `fix/compilacion/src/translation.rs`; el módulo vigente contiene `TranslationRequest`, `TranslationBatchItem`, `TranslatedBatchItem`, validación y `TranslationSession`.
+- Se eliminó únicamente el archivo huérfano de `main` mediante el commit `a87ecfbe39728505073bf1ff44c228a6ee20ff9a` («Remove orphaned legacy translation event router»). No se eliminó ninguna API vigente ni se modificó `fix/compilacion`.
+- Los tres tests del router histórico no justifican conservar una implementación desconectada y basada en tipos inexistentes. Si el futuro protocolo necesita enrutamiento por pestaña/generación, debe diseñarse sobre los contratos actuales y probarse como parte de esa integración.
+
+### Recursos exclusivos de `main`: clasificación
+
+- `1798245470604.jpg` (SHA `148730b96f997104e5989f7d1a6fbc82cf991bd5`) es exactamente el mismo blob que `fix/compilacion/data/kalsit-night-landscape.jpg). El recurso ya está conservado en la rama de trabajo con una ruta descriptiva.
+- `kalsit-fondo.png` (SHA `381dcca492a7e7f84ef6cac1a0946b500e83e1a8`) muestra la misma composición del castillo lunar, en otro formato/tamaño. No se elimina en esta fase: podría ser una variante de mayor resolución y su procedencia/licencia no está documentada aquí.
+- Los iconos raíz `discord.svg` y `youtube.svg` tienen los mismos SHA que `assets/icons/discord.svg` y `assets/icons/youtube.svg` de `fix/compilacion`. `github.svg` y `steam.svg` representan los mismos logotipos, pero con diferencias de color respecto a los recursos canónicos actuales. Son duplicados históricos candidatos a retirar durante la consolidación, después de comprobar referencias.
+- `kalsit-dragon.svg` existe en ambas ramas con SHA distintos (`018929e98aecae4cc624c71d9da84a09644a89eb` en `main`; `54277468c9d95bdab46e8d3c301314962c5d4966` en `fix/compilacion`). No se reemplaza el recurso vigente ni se descarta la variante de `main` sin una comparación visual/procedencia adicional.
+- No se ha hecho limpieza destructiva de imágenes ni iconos; los recursos restantes requieren verificar referencias y procedencia antes de decidir.
+
+### Estado de la divergencia
+
+- Tras eliminar el router huérfano, la comparación actual informa `fix/compilacion` 693 commits por delante y `main` 5 commits por delante, con el mismo ancestro común `a1bf1a3b51d8cca4ef5995c969ffea17c5780fac`. Los cinco commits exclusivos actuales incluyen los cuatro commits históricos de recursos más el commit de eliminación del router.
+- La diferencia no se resuelve con un reset ni con un merge automático: primero hay que recuperar selectivamente los recursos válidos de `main`, documentar su procedencia y comprobar el estado de CI de `fix/compilacion`. La POC de traducción debe permanecer intacta.
+- El PR #1 «UI/new tab experience» fue cerrado sin fusionar porque su head no contiene commits exclusivos frente a `fix/compilacion`; su contenido ya está integrado en la rama de trabajo.
