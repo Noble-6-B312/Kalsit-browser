@@ -540,3 +540,14 @@
 - **Siguiente fase recomendada:** integrar el almacén con el ciclo de vida de la aplicación y de las ventanas, con una instancia persistente para navegación normal y una instancia `ephemeral()` separada para incógnito. La UI debe mostrar preferencias efectivas diferenciadas de capacidad del motor; nunca presentar una preferencia activada como protección operativa si el motor no existe.
 - Antes de conectar controles, añadir pruebas para aislamiento normal/incógnito, persistencia tras reinicio, overrides exactos de origen, cambios de pestaña/origen y errores de guardado. Evitar I/O de disco en callbacks GTK; persistir desde operaciones controladas y manejar errores visibles.
 - No se modificó `main`, no se hizo merge/PR y no se alteró el árbol local del usuario.
+
+
+### 01-01-2027 — Pruebas adicionales de aislamiento del almacén de protección
+
+- Se revisó el ciclo de vida actual en `main.rs`: las ventanas secundarias normales reciben recursos compartidos del perfil; la navegación privada crea una sesión efímera por pestaña y las ventanas emergentes relacionadas reutilizan la sesión de su vista de origen.
+- El almacén de preferencias todavía no se propaga por esos contextos. No se conectó a la UI ni se añadieron toggles.
+- Se añadieron dos pruebas en `site_protection_store.rs`: aislamiento entre almacén persistente y efímero (incluida reapertura desde disco), y garantía de que un fallo de escritura no publica el estado candidato en memoria.
+- Commit: `2133d7bb49b315d885e3ee2902daaaa5e13e0784`.
+- La consulta inmediata de ejecuciones CI no devolvió una ejecución asociada al evento push. Por tanto, estas pruebas nuevas aún no se consideran ejecutadas ni validadas por CI.
+- Siguiente paso: integrar una instancia persistente compartida en el controlador normal y una instancia efímera por contexto privado, propagándolas a pestañas y ventanas emergentes relacionadas. Después conectar únicamente la lectura de preferencias al panel; la disponibilidad del motor seguirá siendo un estado separado.
+- No se modificó `main`, no se hizo merge/PR y no se tocó el árbol local del usuario.
