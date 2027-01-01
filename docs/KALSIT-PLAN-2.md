@@ -695,3 +695,11 @@
 - Se actualizó `kalsit-dragon.svg` en `fix/compilacion` con el cambio de color correspondiente. El nuevo blob SHA es `018929e98aecae4cc624c71d9da84a09644a89eb`, idéntico al de la variante de `main`; por tanto, ambas ramas ya tienen el mismo contenido para esa ruta.
 - Commit de actualización: `88a5d0d5891c78aec372e00b8a155b3514b071c3` (`Use canonical Kalsit dragon SVG color`). Esto prepara la ruta para que deje de ser un conflicto add/add de contenido al integrar el PR #4, pero no equivale a fusionar el PR ni confirma por sí solo que GitHub haya actualizado su estado de mergeabilidad.
 - No se modificó `main`, no se fusionó el PR #4, no se ejecutó CI y no se alteró el árbol local del usuario.
+
+### Estado del PR #4 tras adoptar el SVG canónico (01-01-2027)
+
+- Se consultó de nuevo el PR #4 después del commit `08f71a87d8fc0ba4bf90b042592a3f45c4ce1223` (`Record canonical Kalsit dragon SVG`). GitHub informa `mergeable: true` y `mergeable_state: clean`: actualmente no detecta conflictos de integración.
+- Snapshot consultado: abierto, draft, base `main`, head `fix/compilacion`; 701 commits, 84 archivos, 80.600 adiciones y 850 eliminaciones. Estos valores son el estado de la consulta y pueden cambiar con nuevos commits.
+- La ejecución CI asociada al head del PR aparece completada con conclusión `success`. No se lanzó manualmente ninguna ejecución durante esta revisión. Esto no sustituye la compilación y prueba local en Debian 13 ni una revisión funcional de la UI.
+- El diff del PR conserva los recursos exclusivos de `main` que no fueron modificados por `fix/compilacion`; no se eliminaron ni migraron los fondos e iconos de `main`. En particular, `kalsit-fondo.png` y las variantes de iconos deben seguir bajo revisión de procedencia/licencia y uso antes de cualquier limpieza.
+- El PR sigue en borrador y no se fusionó. La siguiente revisión debe centrarse en la conservación de los recursos de `main`, los 84 archivos del diff y las pruebas locales; no iniciar otra ejecución de Actions sin decisión expresa del usuario.
