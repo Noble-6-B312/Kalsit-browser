@@ -1,5 +1,6 @@
 //! Vistas GTK de Kalsit. El estado del navegador permanece en main.rs.
 
+pub(crate) mod browser_controller;
 pub(crate) mod controls;
 pub(crate) mod menu;
 pub(crate) mod new_tab;
