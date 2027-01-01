@@ -737,3 +737,42 @@ Estado consultado: PR #4 abierto, draft, base `main`, head `fix/compilacion`, `m
 - No se considera terminada la modularización. La dirección correcta es extraer por responsabilidades y contratos: primero estado/controladores compartidos de pestañas y navegación; después menú y configuración; mantener `main.rs` como punto de ensamblaje y arranque, no como contenedor de todas las vistas y callbacks.
 - Antes de mover código, inventariar dependencias y callbacks de cada bloque para evitar crear ciclos `ui -> main -> ui` o duplicar estado. Definir structs de contexto específicos por vista en lugar de reexportar una lista amplia desde `ui/mod.rs`.
 - No se modificó código funcional, no se ejecutó CI ni compilación local, no se tocó `main`, no se fusionó el PR y no se alteró el árbol local. Esta sección solo registra la auditoría estática del HEAD indicado.
+### Auditoría de privacidad, permisos y protección contra amenazas (01-01-2027)
+
+#### Protecciones realmente activas
+
+- `src/profile.rs` activa explícitamente WebKit ITP (`set_itp_enabled(true)`) tanto en la sesión persistente como en la sesión efímera privada. Por tanto, la etiqueta general «Protección contra el rastreo» en Configuración tiene una base real: se refiere a la protección integrada de WebKit, no a un filtro propio de Kalsit.
+- El almacenamiento de credenciales HTTP persistentes está desactivado explícitamente en ambas sesiones (`set_persistent_credential_storage_enabled(false)`).
+- `src/threat_guard.rs` y `attach_navigation_policy` aplican la lista local verificada de dominios peligrosos durante navegación HTTP(S). Si hay coincidencia exacta, Kalsit muestra una advertencia y permite volver o continuar una sola vez. La ausencia de caché no se presenta como «sitio limpio».
+- La clasificación compara hostname exacto y no hereda coincidencias a subdominios. Es una decisión explícita para evitar falsos positivos sin una política PSL; implica menor cobertura y debe mantenerse documentada.
+
+#### Preferencias por sitio: modelo y persistencia, todavía sin conexión
+
+- `src/site_protection.rs` define preferencias globales y por origen exacto para sitios peligrosos, rastreadores, anuncios, cookies de terceros, fingerprinting, scripts y actualización HTTPS. `src/site_protection_store.rs` implementa persistencia validada y un almacén efímero para sesiones privadas.
+- El punto de entrada `src/main.rs` no importa ni utiliza `SiteProtectionStore`, `Protection` ni `site_protection_store_path`. La búsqueda en el archivo completo no encontró ninguna referencia de integración. El módulo está exportado por `src/lib.rs`, pero no hay conexión visible con la UI, la sesión WebKit ni los motores de protección.
+- El panel de protección confirma el estado actual: rastreadores, anuncios, cookies de terceros, fingerprinting, scripts y HTTPS aparecen como «Pendiente»; no hay interruptores funcionales. La protección de sitios peligrosos sí existe por el flujo independiente de `ThreatRuntime`, pero todavía no consulta los overrides de `Protection::DangerousSites`.
+- No confundir WebKit ITP activo con el futuro conjunto de controles granulares de Kalsit. La próxima integración debe conectar cada opción a un mecanismo real y reflejar el estado efectivo, incluidos los overrides por origen y el aislamiento privado. No mostrar interruptores activos mientras solo se persisten preferencias.
+
+#### Revisión de permisos y almacenamiento
+
+- `OriginKey` acepta solo HTTP(S), rechaza credenciales embebidas, normaliza IDN/puertos predeterminados y usa origen exacto. El documento rechaza versiones desconocidas, entradas `Ask` persistidas, orígenes no canónicos y pares origen/capacidad duplicados.
+- `PermissionPolicy` separa decisiones persistentes de overrides temporales por pestaña. `PermissionManager::ephemeral()` mantiene las decisiones de navegación privada solo en memoria; la creación de la sesión privada también usa un `NetworkSession` efímero.
+- `permission_store.rs`, `site_protection_store.rs` y `settings.rs` limitan el tamaño de archivos, rechazan enlaces simbólicos/archivos no regulares, validan antes de escribir, usan reemplazo atómico y restringen archivos a modo Unix `0600`. Los directorios del perfil se preparan con permisos `0700`.
+- La implementación de permisos tiene una separación razonable entre modelo puro, almacenamiento y callbacks WebKit. No se detectó en esta lectura un motivo para reemplazarla por una dependencia grande.
+
+#### Descarga y caché de amenazas
+
+- `threat_update.rs` usa endpoints HTTPS fijos, desactiva redirecciones y compresión, fija timeouts y límites de tamaño, y valida bytes, cantidad, fecha y SHA-256 antes de instalar. `threat_metadata.rs` valida el feed Primary esperado; el contenido se parsea antes de reemplazar el snapshot.
+- La descarga y verificación se ejecutan en un worker separado de GTK. `threat_service.rs` conserva una caché previamente verificada si falla la actualización y distingue estados fresh/stale/clock-skew. La ausencia de caché queda como protección no disponible, no como resultado limpio.
+- `threat_worker.rs` instala snapshots versionados por SHA y actualiza después el sidecar de estado. Si falla la sincronización del directorio después del rename y antes de actualizar el sidecar, puede quedar un snapshot versionado huérfano; el sidecar anterior permanece como referencia. Es una cuestión de robustez/durabilidad para revisar, no evidencia de corrupción automática de la caché previa.
+
+#### Identidad heredada pendiente
+
+- Persisten identificadores históricos fuera de la identidad visible Kalsit: `APP_ID` es `dev.rhovian.Browser`, los directorios de WebKit usan `rhovian-browser`, y el User-Agent/nombres de workers de amenazas aún contienen `Caldris`/`caldris`.
+- No hacer un reemplazo global todavía: el `APP_ID` y los directorios determinan rutas de perfil y datos del usuario. La migración de identidad debe definir compatibilidad y traslado de datos antes de cambiar esos identificadores. Mantenerlo como tarea separada de la limpieza arquitectónica.
+
+#### Estado de esta revisión
+
+- No se detectó una razón para desechar los modelos de permisos, persistencia o descarga de amenazas; son componentes separados con validación y límites explícitos.
+- La brecha funcional prioritaria es integrar el modelo de protección por sitio con controles reales y estado por origen. Mantener las protecciones no implementadas claramente como pendientes.
+- No se modificó código funcional, no se ejecutó CI ni compilación local, no se tocó `main`, no se fusionó el PR y no se alteró el árbol local. Esta entrada documenta revisión estática del HEAD `748599638b6b84c4531c28b85da052521510ebd1`.
