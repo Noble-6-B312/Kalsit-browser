@@ -4,7 +4,7 @@ use std::{cell::{Cell, RefCell}, rc::Rc};
 
 
 use crate::{
-    append_tab, TabCreationContext, TabOpenOptions,
+    append_tab,
     history::VisitHistory,
     settings,
     threat_runtime::ThreatRuntime,
