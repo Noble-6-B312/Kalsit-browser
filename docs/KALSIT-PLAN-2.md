@@ -639,3 +639,12 @@
 - Tras eliminar el router huérfano, la comparación actual informa `fix/compilacion` 693 commits por delante y `main` 5 commits por delante, con el mismo ancestro común `a1bf1a3b51d8cca4ef5995c969ffea17c5780fac`. Los cinco commits exclusivos actuales incluyen los cuatro commits históricos de recursos más el commit de eliminación del router.
 - La diferencia no se resuelve con un reset ni con un merge automático: primero hay que recuperar selectivamente los recursos válidos de `main`, documentar su procedencia y comprobar el estado de CI de `fix/compilacion`. La POC de traducción debe permanecer intacta.
 - El PR #1 «UI/new tab experience» fue cerrado sin fusionar porque su head no contiene commits exclusivos frente a `fix/compilacion`; su contenido ya está integrado en la rama de trabajo.
+
+### PR de consolidación #4 (borrador)
+
+- Se abrió `https://github.com/Noble-6-B312/Kalsit-browser/pull/4`, desde `fix/compilacion` hacia `main`, en estado draft y sin fusionar.
+- Snapshot al abrir: 694 commits, 84 archivos, 80.544 adiciones y 850 eliminaciones. GitHub informa `mergeable=false`; no se debe fusionar ni forzar mientras no se aclare la causa de la no fusionabilidad.
+- No hay ejecuciones de GitHub Actions asociadas al HEAD consultadas para los eventos `push` ni `pull_request`. Esto no equivale a una validación satisfactoria. No se debe gastar cuota intentando relanzar workflows sin una decisión explícita.
+- La lista de archivos del PR confirma que el conjunto incluye el trabajo de UI y arquitectura actual, documentación y la POC. El bloque `translation-ct2rs/models` contiene vocabulario y artefactos auxiliares (incluido `convert_checkpoint.py.bak`); no aparece `model.bin` en el árbol rastreado. La carpeta `experiments/translation-ct2rs` contiene el harness, corpus y código Rust de pruebas.
+- La cifra elevada de adiciones se explica en buena parte por `shared_vocabulary.json` (1.276.136 bytes y 65.002 líneas), además de la documentación y código de la POC; no debe interpretarse como 80 mil líneas nuevas de lógica de navegador.
+- El PR se mantiene como borrador. Próxima revisión: determinar por qué GitHub marca `mergeable=false`, inspeccionar los conflictos/solapamientos de los archivos principales y decidir cómo incorporar las variantes de recursos de `main`. No cerrar, fusionar ni hacer force-push sin revisar.
