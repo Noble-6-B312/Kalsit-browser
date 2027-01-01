@@ -1,4 +1,6 @@
-//! Vistas GTK de Kalsit. El estado del navegador permanece en main.rs.
+//! Componentes y tipos de interfaz GTK de Kalsit.
+//! La composición principal sigue en main.rs; los componentes reutilizables
+//! y los tipos compartidos se organizan en módulos especializados.
 
 pub(crate) mod browser_controller;
 pub(crate) mod controls;
