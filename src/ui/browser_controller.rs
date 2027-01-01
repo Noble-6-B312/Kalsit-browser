@@ -2,17 +2,15 @@
 
 use std::{cell::{Cell, RefCell}, rc::Rc};
 
-use adw;
-use url;
-use webkit6;
 
 use crate::{
     append_tab,
     history::VisitHistory,
     settings,
     threat_runtime::ThreatRuntime,
-    rhovian_browser::permission_store::PermissionManager,
 };
+use rhovian_browser::permission_store::PermissionManager;
+
 use super::{Controls, Tabs, gtk};
 
 pub(crate) struct BrowserController {
