@@ -4,7 +4,7 @@ use std::{cell::{Cell, RefCell}, rc::Rc};
 
 
 use crate::{
-    append_tab,
+    append_tab, TabCreationContext, TabOpenOptions,
     history::VisitHistory,
     settings,
     threat_runtime::ThreatRuntime,
@@ -48,20 +48,21 @@ impl BrowserController {
             view
         } else {
             let (view, _) = append_tab(
-                &self.tab_view,
-                &self.tabs,
-                &self.settings,
-                &self.session,
-                &self.web_context,
-                &self.permission_manager,
-                &self.threat_runtime,
-                &self.active_id,
-                &self.next_id,
-                &self.controls,
-                Some(&self.history),
-                &self.history_list,
-                None,
-                false,
+                &crate::TabCreationContext {
+                    tab_view: &self.tab_view,
+                    tabs: &self.tabs,
+                    settings: &self.settings,
+                    session: &self.session,
+                    web_context: &self.web_context,
+                    permission_manager: &self.permission_manager,
+                    threat_runtime: &self.threat_runtime,
+                    active_id: &self.active_id,
+                    next_id: &self.next_id,
+                    controls: &self.controls,
+                    history: Some(&self.history),
+                    history_list: &self.history_list,
+                },
+                crate::TabOpenOptions { related_source: None, defer_presentation: false },
             );
             view
         };
