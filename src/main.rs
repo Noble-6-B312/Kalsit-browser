@@ -31,6 +31,7 @@ use threat_runtime::{ThreatRuntime, ThreatRuntimeStatus};
 use threat_service::{ThreatServiceResult, ThreatUpdateStatus, start_threat_service_async};
 use webkit6::LoadEvent;
 use webkit6::{gtk, prelude::*};
+use ui::controls::Controls;
 
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_TITLE: &str = "Nueva pestaña";
@@ -1083,43 +1084,6 @@ impl BrowserController {
     }
 }
 
-#[derive(Clone)]
-pub(crate) struct Controls {
-    address: gtk::glib::WeakRef<gtk::Entry>,
-    status: gtk::glib::WeakRef<gtk::Label>,
-    back: gtk::glib::WeakRef<gtk::Button>,
-    forward: gtk::glib::WeakRef<gtk::Button>,
-    reload: gtk::glib::WeakRef<gtk::Button>,
-    stop: gtk::glib::WeakRef<gtk::Button>,
-    home: gtk::glib::WeakRef<gtk::Button>,
-}
-
-impl Controls {
-    fn new(
-        address: &gtk::Entry,
-        status: &gtk::Label,
-        back: &gtk::Button,
-        forward: &gtk::Button,
-        reload: &gtk::Button,
-        stop: &gtk::Button,
-        home: &gtk::Button,
-    ) -> Self {
-        fn weak<T: gtk::glib::object::ObjectType>(object: &T) -> gtk::glib::WeakRef<T> {
-            let reference = gtk::glib::WeakRef::new();
-            reference.set(Some(object));
-            reference
-        }
-        Self {
-            address: weak(address),
-            status: weak(status),
-            back: weak(back),
-            forward: weak(forward),
-            reload: weak(reload),
-            stop: weak(stop),
-            home: weak(home),
-        }
-    }
-}
 
 fn create_private_permission_manager() -> Result<PermissionManager, String> {
     Ok(PermissionManager::ephemeral())
