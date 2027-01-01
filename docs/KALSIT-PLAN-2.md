@@ -551,3 +551,15 @@
 - La consulta inmediata de ejecuciones CI no devolvió una ejecución asociada al evento push. Por tanto, estas pruebas nuevas aún no se consideran ejecutadas ni validadas por CI.
 - Siguiente paso: integrar una instancia persistente compartida en el controlador normal y una instancia efímera por contexto privado, propagándolas a pestañas y ventanas emergentes relacionadas. Después conectar únicamente la lectura de preferencias al panel; la disponibilidad del motor seguirá siendo un estado separado.
 - No se modificó `main`, no se hizo merge/PR y no se tocó el árbol local del usuario.
+
+
+### 01-01-2027 — Auditoría inicial para reducir ramas
+
+- Ramas remotas encontradas: `main`, `fix/compilacion`, `poc/conversion-marian`, `ui/adw-tab-view`, `ui/kalsit-browser-chrome`, `ui/new-tab-experience`, `ui/pestanas-propias` y `ui/tab-strip-separation`.
+- `ui/adw-tab-view`, `ui/kalsit-browser-chrome`, `ui/new-tab-experience` y `ui/pestanas-propias` son ancestros de `fix/compilacion` según la comparación de GitHub (0 commits exclusivos de esas ramas frente a fix). Son candidatas a cierre una vez revisado el estado del repositorio y confirmada la conservación de sus commits.
+- `poc/conversion-marian` conserva 1 commit que no está en `fix/compilacion`; no cerrar hasta revisar y recuperar o documentar ese commit. `ui/tab-strip-separation` conserva 11 commits exclusivos; no cerrar hasta auditar su aporte, especialmente `src/tab_strip.rs`.
+- `main` tiene 4 commits posteriores al ancestro común de las ramas de trabajo. El diff incluye `src/translation_router.rs` y recursos de identidad/imagen; estos cambios deben revisarse y recuperarse selectivamente antes de integrar fix.
+- La rama `fix/compilacion` continúa 686 commits por delante y 4 por detrás de `main`; no hacer merge automático ni rebase destructivo.
+- CI #510 falló únicamente en formato: rustfmt solicitó reubicar la llamada a `private.set_site(...).unwrap()` en `src/site_protection_store.rs`. Se corrigió con el commit `8563fe9eb292b630748a24d6dd9987b432a06b7c`.
+- A la consulta posterior no se encontró ejecución CI ni estado de checks para ese commit. La corrección de formato está aplicada, pero compilación, pruebas y Clippy siguen pendientes de validación.
+- No se eliminó ninguna rama, no se modificó `main`, no se hizo merge/PR y no se tocó el árbol local.
