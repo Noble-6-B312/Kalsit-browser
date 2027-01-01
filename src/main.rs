@@ -32,7 +32,7 @@ use threat_service::{ThreatServiceResult, ThreatUpdateStatus, start_threat_servi
 use webkit6::LoadEvent;
 use webkit6::{gtk, prelude::*};
 use ui::controls::Controls;
-use ui::tabs::{TabRecord, Tabs};
+use ui::tabs::{active_view, allocate_tab_id, TabRecord, Tabs};
 
 const APP_ID: &str = "dev.rhovian.Browser";
 const START_TITLE: &str = "Nueva pestaña";
@@ -1360,21 +1360,6 @@ fn refresh_capture_indicator(view: &webkit6::WebView, tab_page: &adw::TabPage) {
     }
 }
 
-fn active_view(tabs: &Tabs, active_id: &Cell<u32>) -> Option<webkit6::WebView> {
-    tabs.borrow()
-        .get(&active_id.get())
-        .map(|tab| tab.web_view.clone())
-}
-
-fn allocate_tab_id(tabs: &Tabs, next_id: &Cell<u32>) -> u32 {
-    let occupied = tabs.borrow();
-    let mut candidate = next_id.get();
-    while occupied.contains_key(&candidate) {
-        candidate = candidate.wrapping_add(1);
-    }
-    next_id.set(candidate.wrapping_add(1));
-    candidate
-}
 
 fn refresh_active(
     id: u32,
