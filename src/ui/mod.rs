@@ -1,15 +1,17 @@
 //! Vistas GTK de Kalsit. El estado del navegador permanece en main.rs.
 
+pub(crate) mod controls;
 pub(crate) mod menu;
 pub(crate) mod new_tab;
 pub(crate) mod toolbar;
 
 // Mantener el mismo GTK que utiliza WebKitGTK en main.rs.
 pub(crate) use webkit6::{gtk, prelude::*};
+pub(crate) use controls::Controls;
 
 // Contexto compartido definido en el crate root.
 pub(crate) use crate::{
-    Controls, START_SHORTCUTS, Tabs, add_search_provider_option, append_removable_start_shortcut,
+    START_SHORTCUTS, Tabs, add_search_provider_option, append_removable_start_shortcut,
     append_start_shortcut, background_id, background_index, bookmarks, kalsit_asset_image,
     navigation, register_search_provider_button, search_provider_icon, set_start_background,
     settings, shared_start_background_texture,
