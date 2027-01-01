@@ -980,14 +980,46 @@ fn open_secondary_window(context: SecondaryWindowContext<'_>) {
     let threat_runtime_for_new_tab = Rc::clone(&threat_runtime);
     new_tab_button.connect_clicked(move |_| {
         append_tab(
-            &TabCreationContext { tab_view: &tab_view_for_new_tab, tabs: &tabs_for_new_tab, settings: &settings_for_new_tab, session: &session_for_new_tab, web_context: &context_for_new_tab, permission_manager: &permissions_for_new_tab, threat_runtime: &threat_runtime_for_new_tab, active_id: &active_for_new_tab, next_id: &next_for_new_tab, controls: &controls_for_new_tab, history: Some(&history_for_new_tab), history_list: &history_list_for_new_tab },
-            TabOpenOptions { related_source: None, defer_presentation: false },
+            &TabCreationContext {
+                tab_view: &tab_view_for_new_tab,
+                tabs: &tabs_for_new_tab,
+                settings: &settings_for_new_tab,
+                session: &session_for_new_tab,
+                web_context: &context_for_new_tab,
+                permission_manager: &permissions_for_new_tab,
+                threat_runtime: &threat_runtime_for_new_tab,
+                active_id: &active_for_new_tab,
+                next_id: &next_for_new_tab,
+                controls: &controls_for_new_tab,
+                history: Some(&history_for_new_tab),
+                history_list: &history_list_for_new_tab,
+            }
+            TabOpenOptions {
+                related_source: None,
+                defer_presentation: false,
+            },
         );
     });
 
     append_tab(
-            &TabCreationContext { tab_view: &tab_view, tabs: &tabs, settings: &settings, session: session, web_context: web_context, permission_manager: &permission_manager, threat_runtime: &threat_runtime, active_id: &active_id, next_id: &next_id, controls: &controls, history: Some(&history), history_list: history_list },
-            TabOpenOptions { related_source: None, defer_presentation: false },
+            &TabCreationContext {
+                tab_view: &tab_view,
+                tabs: &tabs,
+                settings: &settings,
+                session: session,
+                web_context: web_context,
+                permission_manager: &permission_manager,
+                threat_runtime: &threat_runtime,
+                active_id: &active_id,
+                next_id: &next_id,
+                controls: &controls,
+                history: Some(&history),
+                history_list: history_list,
+            }
+            TabOpenOptions {
+                related_source: None,
+                defer_presentation: false,
+            },
         );
     window.present();
 }
@@ -2443,8 +2475,24 @@ pub(crate) fn append_tab(
         };
 
         let (new_view, _) = append_tab(
-            &TabCreationContext { tab_view: &tab_view, tabs: &tabs, settings: &settings_for_context, session: &session_for_context, web_context: &web_context_for_context, permission_manager: &permission_manager_for_context, threat_runtime: &threat_runtime_for_context, active_id: &active_for_context, next_id: &next_for_context, controls: &controls_for_context, history: history_for_context.as_ref(), history_list: &history_list },
-            TabOpenOptions { related_source: Some(&source_view), defer_presentation: false },
+            &TabCreationContext {
+                tab_view: &tab_view,
+                tabs: &tabs,
+                settings: &settings_for_context,
+                session: &session_for_context,
+                web_context: &web_context_for_context,
+                permission_manager: &permission_manager_for_context,
+                threat_runtime: &threat_runtime_for_context,
+                active_id: &active_for_context,
+                next_id: &next_for_context,
+                controls: &controls_for_context,
+                history: history_for_context.as_ref(),
+                history_list: &history_list,
+            }
+            TabOpenOptions {
+                related_source: Some(&source_view),
+                defer_presentation: false,
+            },
         );
         new_view.load_uri(&uri);
     });
@@ -2705,8 +2753,24 @@ pub(crate) fn append_tab(
         };
 
         let popup = append_tab(
-            &TabCreationContext { tab_view: &tab_view, tabs: &tabs, settings: &settings_for_create, session: &session_for_create, web_context: &web_context_for_create, permission_manager: &permission_manager_for_create, threat_runtime: &threat_runtime_for_create, active_id: &active_for_create, next_id: &next_for_create, controls: &controls_for_create, history: history_for_create.as_ref(), history_list: &history_list },
-            TabOpenOptions { related_source: Some(source_view), defer_presentation: true },
+            &TabCreationContext {
+                tab_view: &tab_view,
+                tabs: &tabs,
+                settings: &settings_for_create,
+                session: &session_for_create,
+                web_context: &web_context_for_create,
+                permission_manager: &permission_manager_for_create,
+                threat_runtime: &threat_runtime_for_create,
+                active_id: &active_for_create,
+                next_id: &next_for_create,
+                controls: &controls_for_create,
+                history: history_for_create.as_ref(),
+                history_list: &history_list,
+            }
+            TabOpenOptions {
+                related_source: Some(source_view),
+                defer_presentation: true,
+            },
         );
 
         let weak_page = popup.1;
@@ -3879,8 +3943,24 @@ fn main() -> gtk::glib::ExitCode {
         let history_list_for_new_tab = history_list.clone();
         new_tab.connect_clicked(move |_| {
             append_tab(
-            &TabCreationContext { tab_view: &tab_view_for_new_tab, tabs: &tabs_for_new_tab, settings: &settings_for_new_tab, session: &session_for_new_tab, web_context: &context_for_new_tab, permission_manager: &permissions_for_new_tab, threat_runtime: &threat_runtime_for_new_tab, active_id: &active_for_new_tab, next_id: &next_for_new_tab, controls: &controls_for_new_tab, history: Some(&history_for_new_tab), history_list: &history_list_for_new_tab },
-            TabOpenOptions { related_source: None, defer_presentation: false },
+            &TabCreationContext {
+                tab_view: &tab_view_for_new_tab,
+                tabs: &tabs_for_new_tab,
+                settings: &settings_for_new_tab,
+                session: &session_for_new_tab,
+                web_context: &context_for_new_tab,
+                permission_manager: &permissions_for_new_tab,
+                threat_runtime: &threat_runtime_for_new_tab,
+                active_id: &active_for_new_tab,
+                next_id: &next_for_new_tab,
+                controls: &controls_for_new_tab,
+                history: Some(&history_for_new_tab),
+                history_list: &history_list_for_new_tab,
+            }
+            TabOpenOptions {
+                related_source: None,
+                defer_presentation: false,
+            },
         );
         });
 
@@ -3899,8 +3979,24 @@ fn main() -> gtk::glib::ExitCode {
         let menu_popover_for_new_tab = main_menu.clone();
         menu_new_tab.connect_clicked(move |_| {
             append_tab(
-            &TabCreationContext { tab_view: &tab_view_for_menu, tabs: &tabs_for_menu, settings: &settings_for_menu, session: &session_for_menu, web_context: &context_for_menu, permission_manager: &permissions_for_menu, threat_runtime: &threat_runtime_for_menu, active_id: &active_for_menu, next_id: &next_for_menu, controls: &controls_for_menu, history: Some(&history_for_menu), history_list: &history_list_for_menu },
-            TabOpenOptions { related_source: None, defer_presentation: false },
+            &TabCreationContext {
+                tab_view: &tab_view_for_menu,
+                tabs: &tabs_for_menu,
+                settings: &settings_for_menu,
+                session: &session_for_menu,
+                web_context: &context_for_menu,
+                permission_manager: &permissions_for_menu,
+                threat_runtime: &threat_runtime_for_menu,
+                active_id: &active_for_menu,
+                next_id: &next_for_menu,
+                controls: &controls_for_menu,
+                history: Some(&history_for_menu),
+                history_list: &history_list_for_menu,
+            }
+            TabOpenOptions {
+                related_source: None,
+                defer_presentation: false,
+            },
         );
             menu_popover_for_new_tab.popdown();
         });
@@ -3952,8 +4048,24 @@ fn main() -> gtk::glib::ExitCode {
                 }
             };
             append_tab(
-            &TabCreationContext { tab_view: &tab_view_for_private, tabs: &tabs_for_private, settings: &settings_for_private, session: &session, web_context: &context_for_private, permission_manager: &private_permissions, threat_runtime: &threat_runtime_for_private, active_id: &active_for_private, next_id: &next_for_private, controls: &controls_for_private, history: None, history_list: &history_list_for_private },
-            TabOpenOptions { related_source: None, defer_presentation: false },
+            &TabCreationContext {
+                tab_view: &tab_view_for_private,
+                tabs: &tabs_for_private,
+                settings: &settings_for_private,
+                session: &session,
+                web_context: &context_for_private,
+                permission_manager: &private_permissions,
+                threat_runtime: &threat_runtime_for_private,
+                active_id: &active_for_private,
+                next_id: &next_for_private,
+                controls: &controls_for_private,
+                history: None,
+                history_list: &history_list_for_private,
+            }
+            TabOpenOptions {
+                related_source: None,
+                defer_presentation: false,
+            },
         );
             menu_for_private.popdown();
         });
@@ -4685,8 +4797,24 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
                 }
                 gtk::gdk::Key::t => {
                     append_tab(
-            &TabCreationContext { tab_view: &tab_view_for_keys, tabs: &tabs_for_keys, settings: &settings_for_keys, session: &session_for_keys, web_context: &context_for_keys, permission_manager: &permissions_for_keys, threat_runtime: &threat_runtime_for_keys, active_id: &active_for_keys, next_id: &next_for_keys, controls: &controls_for_keys, history: Some(&history_for_keys), history_list: &history_list_for_keys },
-            TabOpenOptions { related_source: None, defer_presentation: false },
+            &TabCreationContext {
+                tab_view: &tab_view_for_keys,
+                tabs: &tabs_for_keys,
+                settings: &settings_for_keys,
+                session: &session_for_keys,
+                web_context: &context_for_keys,
+                permission_manager: &permissions_for_keys,
+                threat_runtime: &threat_runtime_for_keys,
+                active_id: &active_for_keys,
+                next_id: &next_for_keys,
+                controls: &controls_for_keys,
+                history: Some(&history_for_keys),
+                history_list: &history_list_for_keys,
+            }
+            TabOpenOptions {
+                related_source: None,
+                defer_presentation: false,
+            },
         );
                 }
                 gtk::gdk::Key::r => {
@@ -4740,8 +4868,24 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
         window.add_controller(pointer);
 
         append_tab(
-            &TabCreationContext { tab_view: &tab_view, tabs: &tabs, settings: &settings, session: &session, web_context: &web_context, permission_manager: &permission_manager, threat_runtime: &threat_runtime, active_id: &active_id, next_id: &next_id, controls: &controls, history: Some(&history), history_list: &history_list },
-            TabOpenOptions { related_source: None, defer_presentation: false },
+            &TabCreationContext {
+                tab_view: &tab_view,
+                tabs: &tabs,
+                settings: &settings,
+                session: &session,
+                web_context: &web_context,
+                permission_manager: &permission_manager,
+                threat_runtime: &threat_runtime,
+                active_id: &active_id,
+                next_id: &next_id,
+                controls: &controls,
+                history: Some(&history),
+                history_list: &history_list,
+            }
+            TabOpenOptions {
+                related_source: None,
+                defer_presentation: false,
+            },
         );
 
         if let Some(error) = settings_error {
