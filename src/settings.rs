@@ -1,7 +1,7 @@
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use webkit6::gtk::glib;
 
@@ -10,19 +10,61 @@ use crate::profile;
 
 const MAX_SETTINGS_BYTES: u64 = 16 * 1024;
 const SETTINGS_GROUP: &str = "search";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorScheme {
+    System,
+    Light,
+    Dark,
+}
+
+impl ColorScheme {
+    fn from_setting(value: &str) -> Option<Self> {
+        match value {
+            "system" => Some(Self::System),
+            "light" => Some(Self::Light),
+            "dark" => Some(Self::Dark),
+            _ => None,
+        }
+    }
+
+    pub fn as_setting(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+}
 static SETTINGS_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BrowserSettings {
     pub search_provider: SearchProvider,
+    pub start_background: String,
+    pub color_scheme: ColorScheme,
 }
 
 impl Default for BrowserSettings {
     fn default() -> Self {
         Self {
             search_provider: SearchProvider::duckduckgo(),
+            start_background: "castle".to_string(),
+            color_scheme: ColorScheme::System,
         }
     }
+}
+
+fn valid_start_background(value: &str) -> bool {
+    if matches!(
+        value,
+        "castle" | "aurora" | "dusk" | "forest" | "ocean" | "night"
+    ) {
+        return true;
+    }
+    rhovian_browser::start_backgrounds::list()
+        .map(|items| items.iter().any(|item| item.id == value))
+        .unwrap_or(false)
 }
 
 impl BrowserSettings {
@@ -85,6 +127,21 @@ impl BrowserSettings {
             .string(SETTINGS_GROUP, "provider-template")
             .map_err(|error| error.to_string())?;
         let provider = SearchProvider::new(id, name, template);
+        // Older settings files predate start-page backgrounds.
+        let start_background = key_file
+            .string(SETTINGS_GROUP, "start-background")
+            .map(|value| value.to_string())
+            .unwrap_or_else(|_| "castle".to_string());
+        if !valid_start_background(start_background.as_str()) {
+            return Err("El fondo de inicio guardado no existe o no es válido.".to_string());
+        }
+        // Older settings files predate the color-scheme preference.
+        let color_scheme_value = key_file.string(SETTINGS_GROUP, "color-scheme");
+        let color_scheme = match color_scheme_value {
+            Ok(value) => ColorScheme::from_setting(value.as_str())
+                .ok_or_else(|| "El modo de color guardado no es válido.".to_string())?,
+            Err(_) => ColorScheme::System,
+        };
 
         provider
             .build_search_url("validation")
@@ -92,6 +149,8 @@ impl BrowserSettings {
 
         Ok(Self {
             search_provider: provider,
+            start_background,
+            color_scheme,
         })
     }
 
@@ -104,10 +163,15 @@ impl BrowserSettings {
         self.search_provider
             .build_search_url("validation")
             .map_err(|error| error.to_string())?;
+        if !valid_start_background(self.start_background.as_str()) {
+            return Err("El fondo de inicio no existe o no es válido.".to_string());
+        }
 
         match fs::symlink_metadata(path) {
             Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
-                return Err("Se rechazó reemplazar una ruta de configuración no regular.".to_string());
+                return Err(
+                    "Se rechazó reemplazar una ruta de configuración no regular.".to_string(),
+                );
             }
             Ok(_) => {
                 // Preserve malformed or newer settings instead of silently
@@ -128,13 +192,23 @@ impl BrowserSettings {
             "provider-template",
             &self.search_provider.template,
         );
+        key_file.set_string(SETTINGS_GROUP, "start-background", &self.start_background);
+        key_file.set_string(
+            SETTINGS_GROUP,
+            "color-scheme",
+            self.color_scheme.as_setting(),
+        );
         write_settings_atomically(path, key_file.to_data().as_bytes())
     }
 }
 
 fn write_settings_atomically(path: &Path, contents: &[u8]) -> Result<(), String> {
-    let parent = path.parent().ok_or_else(|| "La configuración no tiene directorio padre.".to_string())?;
-    let filename = path.file_name().ok_or_else(|| "La configuración no tiene nombre de archivo.".to_string())?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| "La configuración no tiene directorio padre.".to_string())?;
+    let filename = path
+        .file_name()
+        .ok_or_else(|| "La configuración no tiene nombre de archivo.".to_string())?;
     let mut temporary = None;
 
     for _ in 0..32 {
@@ -142,7 +216,11 @@ fn write_settings_atomically(path: &Path, contents: &[u8]) -> Result<(), String>
         let mut temporary_name = filename.to_os_string();
         temporary_name.push(format!(".{}.{}.tmp", std::process::id(), sequence));
         let candidate = parent.join(temporary_name);
-        match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
             Ok(file) => {
                 temporary = Some((candidate, file));
                 break;
@@ -152,8 +230,9 @@ fn write_settings_atomically(path: &Path, contents: &[u8]) -> Result<(), String>
         }
     }
 
-    let (temporary_path, mut file) = temporary
-        .ok_or_else(|| "No se pudo reservar un archivo temporal para la configuración.".to_string())?;
+    let (temporary_path, mut file) = temporary.ok_or_else(|| {
+        "No se pudo reservar un archivo temporal para la configuración.".to_string()
+    })?;
 
     let write_result = (|| {
         #[cfg(unix)]
@@ -162,7 +241,8 @@ fn write_settings_atomically(path: &Path, contents: &[u8]) -> Result<(), String>
             file.set_permissions(fs::Permissions::from_mode(0o600))
                 .map_err(|error| error.to_string())?;
         }
-        file.write_all(contents).map_err(|error| error.to_string())?;
+        file.write_all(contents)
+            .map_err(|error| error.to_string())?;
         file.sync_all().map_err(|error| error.to_string())?;
         drop(file);
         fs::rename(&temporary_path, path).map_err(|error| error.to_string())?;
@@ -210,6 +290,8 @@ mod tests {
                 "Example Search",
                 "https://search.example/find?q=%s",
             ),
+            start_background: "forest".to_string(),
+            color_scheme: super::ColorScheme::Dark,
         };
 
         settings.save_to_path(&path).unwrap();
@@ -217,6 +299,45 @@ mod tests {
         let _ = std::fs::remove_file(&path);
 
         assert_eq!(loaded, settings);
+    }
+
+    #[test]
+    fn legacy_settings_without_background_default_to_castle() {
+        let path = temporary_path();
+        std::fs::write(
+            &path,
+            "[search]\nprovider-id=duckduckgo\nprovider-name=DuckDuckGo\nprovider-template=https://duckduckgo.com/?q=%s\n",
+        ).unwrap();
+
+        let loaded = BrowserSettings::load_from_path(&path).unwrap();
+        assert_eq!(loaded.start_background, "castle");
+        assert_eq!(loaded.color_scheme, super::ColorScheme::System);
+        assert_eq!(loaded.color_scheme, super::ColorScheme::System);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn invalid_persisted_color_scheme_is_rejected() {
+        let path = temporary_path();
+        std::fs::write(
+            &path,
+            "[search]\nprovider-id=duckduckgo\nprovider-name=DuckDuckGo\nprovider-template=https://duckduckgo.com/?q=%s\ncolor-scheme=neon\n",
+        ).unwrap();
+
+        assert!(BrowserSettings::load_from_path(&path).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn invalid_background_is_rejected_on_save() {
+        let path = temporary_path();
+        let settings = BrowserSettings {
+            start_background: "file:///etc/passwd".to_string(),
+            ..Default::default()
+        };
+
+        assert!(settings.save_to_path(&path).is_err());
+        assert!(!path.exists());
     }
 
     #[test]
@@ -240,6 +361,8 @@ mod tests {
                 "Google",
                 "https://www.google.com/search?q=%s",
             ),
+            start_background: "aurora".to_string(),
+            color_scheme: super::ColorScheme::System,
         };
         assert!(replacement.save_to_path(&path).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), original);
@@ -298,6 +421,8 @@ mod tests {
                 "Insecure",
                 "http://search.example/?q=%s",
             ),
+            start_background: "aurora".to_string(),
+            color_scheme: super::ColorScheme::System,
         };
 
         assert!(invalid.save_to_path(&path).is_err());

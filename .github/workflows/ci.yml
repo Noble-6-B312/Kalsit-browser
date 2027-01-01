@@ -2,9 +2,19 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/compilacion]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -14,6 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     container: debian:trixie
     steps:
+      - name: Install Git for checkout
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl git
       - name: Check out source
         uses: actions/checkout@v4
       - name: Install system dependencies
@@ -21,18 +35,21 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             build-essential \
-            ca-certificates \
-            cargo \
-            rust-clippy \
-            git \
+            libadwaita-1-dev \
             libgtk-4-dev \
             libwebkitgtk-6.0-dev \
-            pkg-config \
-            rustc \
-            rustfmt
+            pkg-config
+      - name: Install stable Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --component clippy --component rustfmt
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Show Rust toolchain
+        run: rustc --version && cargo --version
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check compilation
         run: cargo check --all-targets
+      - name: Run tests
+        run: cargo test --all-targets
       - name: Run Clippy
         run: cargo clippy --all-targets -- -D warnings

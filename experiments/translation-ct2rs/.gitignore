@@ -1,0 +1,7 @@
+/target/
+/models/
+/upstream/
+/results/
+/staging/
+/.venv-*/
+/*-conversion-requirements.lock.txt

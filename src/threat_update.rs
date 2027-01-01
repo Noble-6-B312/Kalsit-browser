@@ -89,7 +89,8 @@ fn require_success(response: Response, resource: &str) -> Result<Response, Strin
     }
 
     if status.as_u16() == 429 {
-        let retry_after = response.headers()
+        let retry_after = response
+            .headers()
             .get(RETRY_AFTER)
             .and_then(|value| value.to_str().ok())
             .unwrap_or("desconocido");
@@ -101,13 +102,10 @@ fn require_success(response: Response, resource: &str) -> Result<Response, Strin
     Err(format!("El proveedor rechazó {resource} (HTTP {status})"))
 }
 
-fn read_limited(
-    response: Response,
-    maximum: usize,
-    resource: &str,
-) -> Result<Vec<u8>, String> {
+fn read_limited(response: Response, maximum: usize, resource: &str) -> Result<Vec<u8>, String> {
     if let Some(length) = response.headers().get(CONTENT_LENGTH) {
-        let length = length.to_str()
+        let length = length
+            .to_str()
             .ok()
             .and_then(|value| value.parse::<u64>().ok())
             .ok_or_else(|| format!("Content-Length no válido para {resource}"))?;
@@ -127,16 +125,15 @@ fn read_limited(
     Ok(bytes)
 }
 
-fn validate_feed_snapshot(
-    bytes: &[u8],
-    metadata: &PrimaryFeedMetadata,
-) -> Result<(), String> {
+fn validate_feed_snapshot(bytes: &[u8], metadata: &PrimaryFeedMetadata) -> Result<(), String> {
     if bytes.len() != metadata.bytes {
         return Err("El tamaño descargado no coincide con los metadatos del proveedor".to_string());
     }
     let parsed = parse_primary_feed(bytes)?;
     if parsed.len() != metadata.count {
-        return Err("El número de dominios no coincide con los metadatos del proveedor".to_string());
+        return Err(
+            "El número de dominios no coincide con los metadatos del proveedor".to_string(),
+        );
     }
     if parsed.updated_at != metadata.updated_at {
         return Err("La fecha del feed no coincide con los metadatos del proveedor".to_string());
@@ -163,7 +160,8 @@ mod tests {
             "count": domains.len(),
             "updated_at": updated_at,
             "domains": domains
-        })).expect("feed serializes")
+        }))
+        .expect("feed serializes")
     }
 
     #[test]
@@ -176,18 +174,20 @@ mod tests {
     #[test]
     fn rejects_count_timestamp_and_size_mismatches() {
         let bytes = feed("2026-12-24T21:40:09Z", &["example.com"]);
-        assert!(validate_feed_snapshot(
-            &bytes,
-            &metadata(bytes.len(), 2, "2026-12-24T21:40:09Z")
-        ).is_err());
-        assert!(validate_feed_snapshot(
-            &bytes,
-            &metadata(bytes.len(), 1, "2026-12-24T21:40:10Z")
-        ).is_err());
-        assert!(validate_feed_snapshot(
-            &bytes,
-            &metadata(bytes.len() + 1, 1, "2026-12-24T21:40:09Z")
-        ).is_err());
+        assert!(
+            validate_feed_snapshot(&bytes, &metadata(bytes.len(), 2, "2026-12-24T21:40:09Z"))
+                .is_err()
+        );
+        assert!(
+            validate_feed_snapshot(&bytes, &metadata(bytes.len(), 1, "2026-12-24T21:40:10Z"))
+                .is_err()
+        );
+        assert!(
+            validate_feed_snapshot(
+                &bytes,
+                &metadata(bytes.len() + 1, 1, "2026-12-24T21:40:09Z")
+            )
+            .is_err()
+        );
     }
-
 }

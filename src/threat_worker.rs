@@ -4,11 +4,11 @@
 //! the GTK main loop; blocking network and filesystem work stays off that loop.
 
 use std::fs::{self, File, OpenOptions};
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
-use std::io::Read;
-use std::sync::Mutex;
 
 use crate::threat_state::{CachedThreatList, load_cached_snapshot, record_successful_update};
 use crate::threat_update::{UpdateReport, fetch_and_install_primary};
@@ -30,7 +30,6 @@ pub enum RefreshWorkerResult {
     },
 }
 
-
 /// Install immutable, content-addressed snapshots, then atomically switch the
 /// sidecar pointer. A crash before the sidecar replacement leaves the previous
 /// cache usable; at worst it leaves an unreferenced snapshot file.
@@ -41,15 +40,17 @@ pub(crate) fn refresh_versioned_snapshot(
     if snapshot_path.parent() != state_path.parent() {
         return Err("El snapshot y el estado deben estar en el mismo directorio".to_string());
     }
-    let parent = snapshot_path.parent()
+    let parent = snapshot_path
+        .parent()
         .ok_or_else(|| "La ruta del snapshot no tiene directorio padre".to_string())?;
-    let _lock = REFRESH_MUTEX.try_lock()
-        .map_err(|error| match error {
-            std::sync::TryLockError::WouldBlock =>
-                "Ya hay una actualización del feed en curso en esta instancia".to_string(),
-            std::sync::TryLockError::Poisoned(_) =>
-                "El bloqueo interno de actualización quedó envenenado".to_string(),
-        })?;
+    let _lock = REFRESH_MUTEX.try_lock().map_err(|error| match error {
+        std::sync::TryLockError::WouldBlock => {
+            "Ya hay una actualización del feed en curso en esta instancia".to_string()
+        }
+        std::sync::TryLockError::Poisoned(_) => {
+            "El bloqueo interno de actualización quedó envenenado".to_string()
+        }
+    })?;
     let staging_path = parent.join("primary-update.pending.json");
     let report = fetch_and_install_primary(&staging_path)?;
     let final_path = parent.join(format!("primary-{}.json", report.sha256));
@@ -60,20 +61,30 @@ pub(crate) fn refresh_versioned_snapshot(
         }
         Ok(metadata) => {
             if metadata.len() > 32 * 1024 * 1024 {
-                return Err("El snapshot versionado existente supera el límite permitido".to_string());
+                return Err(
+                    "El snapshot versionado existente supera el límite permitido".to_string(),
+                );
             }
-            let file = File::open(&final_path)
-                .map_err(|error| format!("No se pudo abrir el snapshot versionado existente: {error}"))?;
+            let file = File::open(&final_path).map_err(|error| {
+                format!("No se pudo abrir el snapshot versionado existente: {error}")
+            })?;
             let mut existing = Vec::with_capacity(metadata.len() as usize);
-            file.take(32 * 1024 * 1024 + 1).read_to_end(&mut existing)
-                .map_err(|error| format!("No se pudo verificar el snapshot versionado existente: {error}"))?;
+            file.take(32 * 1024 * 1024 + 1)
+                .read_to_end(&mut existing)
+                .map_err(|error| {
+                    format!("No se pudo verificar el snapshot versionado existente: {error}")
+                })?;
             if existing.len() > 32 * 1024 * 1024 {
-                return Err("El snapshot versionado existente supera el límite permitido".to_string());
+                return Err(
+                    "El snapshot versionado existente supera el límite permitido".to_string(),
+                );
             }
             use sha2::{Digest, Sha256};
             let digest = format!("{:x}", Sha256::digest(&existing));
             if digest != report.sha256 {
-                return Err("El snapshot versionado existente no coincide con su nombre".to_string());
+                return Err(
+                    "El snapshot versionado existente no coincide con su nombre".to_string()
+                );
             }
             fs::remove_file(&staging_path)
                 .map_err(|error| format!("No se pudo retirar el snapshot temporal: {error}"))?;
@@ -82,12 +93,19 @@ pub(crate) fn refresh_versioned_snapshot(
             fs::rename(&staging_path, &final_path)
                 .map_err(|error| format!("No se pudo fijar el snapshot versionado: {error}"))?;
         }
-        Err(error) => return Err(format!("No se pudo inspeccionar el snapshot versionado: {error}")),
+        Err(error) => {
+            return Err(format!(
+                "No se pudo inspeccionar el snapshot versionado: {error}"
+            ));
+        }
     }
 
-    let directory = OpenOptions::new().read(true).open(parent)
+    let directory = OpenOptions::new()
+        .read(true)
+        .open(parent)
         .map_err(|error| format!("No se pudo abrir el directorio de snapshots: {error}"))?;
-    directory.sync_all()
+    directory
+        .sync_all()
         .map_err(|error| format!("No se pudo sincronizar el directorio de snapshots: {error}"))?;
 
     record_successful_update(&final_path, state_path, &report)?;

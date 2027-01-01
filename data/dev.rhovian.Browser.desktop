@@ -9,4 +9,5 @@ Terminal=false
 Type=Application
 Categories=Network;WebBrowser;
 MimeType=x-scheme-handler/http;x-scheme-handler/https;
+Icon=dev.rhovian.Browser
 StartupNotify=true

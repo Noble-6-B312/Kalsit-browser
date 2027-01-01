@@ -8,6 +8,15 @@ use webkit6::{NetworkSession, gtk::glib};
 /// Website data and cache are kept in separate XDG locations. Keeping these
 /// paths explicit makes the profile boundary predictable and leaves room for
 /// a future private context backed by an ephemeral NetworkSession.
+/// Create an isolated, non-persistent session for private browsing.
+/// WebKit keeps cookies and website storage only for the lifetime of this session.
+pub fn create_ephemeral_session() -> NetworkSession {
+    let session = NetworkSession::new_ephemeral();
+    session.set_itp_enabled(true);
+    session.set_persistent_credential_storage_enabled(false);
+    session
+}
+
 pub fn create_persistent_session() -> Result<NetworkSession, String> {
     let data_directory = glib::user_data_dir()
         .join("rhovian-browser")
@@ -38,9 +47,8 @@ fn prepare_directory(path: &Path) -> Result<(), String> {
     match fs::symlink_metadata(path) {
         Ok(metadata) => validate_profile_directory(path, &metadata)?,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            fs::create_dir_all(path).map_err(|error| {
-                format!("No se pudo preparar {}: {error}", path.display())
-            })?;
+            fs::create_dir_all(path)
+                .map_err(|error| format!("No se pudo preparar {}: {error}", path.display()))?;
         }
         Err(error) => {
             return Err(format!(
@@ -51,16 +59,16 @@ fn prepare_directory(path: &Path) -> Result<(), String> {
     }
 
     let metadata = fs::symlink_metadata(path).map_err(|error| {
-        format!("No se pudo verificar el directorio {}: {error}", path.display())
+        format!(
+            "No se pudo verificar el directorio {}: {error}",
+            path.display()
+        )
     })?;
     validate_profile_directory(path, &metadata)?;
     set_private_directory_permissions(path)
 }
 
-fn validate_profile_directory(
-    path: &Path,
-    metadata: &fs::Metadata,
-) -> Result<(), String> {
+fn validate_profile_directory(path: &Path, metadata: &fs::Metadata) -> Result<(), String> {
     if metadata.file_type().is_symlink() {
         return Err(format!(
             "Se rechazó un enlace simbólico en el directorio del perfil: {}",
@@ -81,7 +89,10 @@ fn set_private_directory_permissions(path: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
 
     fs::set_permissions(path, fs::Permissions::from_mode(0o700)).map_err(|error| {
-        format!("No se pudieron restringir los permisos de {}: {error}", path.display())
+        format!(
+            "No se pudieron restringir los permisos de {}: {error}",
+            path.display()
+        )
     })
 }
 
@@ -92,10 +103,12 @@ fn set_private_directory_permissions(_path: &Path) -> Result<(), String> {
 
 fn path_as_utf8(path: &Path) -> Result<&str, String> {
     path.to_str().ok_or_else(|| {
-        format!("La ruta del perfil no se puede representar como UTF-8: {}", path.display())
+        format!(
+            "La ruta del perfil no se puede representar como UTF-8: {}",
+            path.display()
+        )
     })
 }
-
 
 /// Prepare the private directory used for browser configuration.
 pub fn settings_path() -> Result<std::path::PathBuf, String> {
@@ -111,6 +124,46 @@ pub fn download_history_path() -> Result<std::path::PathBuf, String> {
     Ok(directory.join("download-history.json"))
 }
 
+/// Prepare the private directory and return the persistent bookmark document path.
+pub fn bookmarks_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir().join("rhovian-browser");
+    prepare_directory(&directory)?;
+    Ok(directory.join("bookmarks.json"))
+}
+
+/// Return the separate persistent store used by custom start-page shortcuts.
+/// Private persistent history document in the application profile.
+pub fn history_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir().join("rhovian-browser");
+    prepare_directory(&directory)?;
+    Ok(directory.join("history.json"))
+}
+
+pub fn start_shortcuts_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir().join("rhovian-browser");
+    prepare_directory(&directory)?;
+    Ok(directory.join("start-shortcuts.json"))
+}
+
+/// Prepare the private directory containing user-imported start-page images.
+pub fn start_backgrounds_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir()
+        .join("rhovian-browser")
+        .join("start-backgrounds");
+    prepare_directory(&directory)?;
+    Ok(directory)
+}
+
+/// Prepare the private directory holding verified, decompressed translation model files.
+pub fn translation_models_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir()
+        .join("rhovian-browser")
+        .join("translation")
+        .join("models");
+    prepare_directory(&directory)?;
+    Ok(directory)
+}
+
 /// Prepare the private directory used for verified local threat-feed snapshots.
 pub fn threat_cache_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let directory = glib::user_data_dir()
@@ -118,10 +171,7 @@ pub fn threat_cache_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), 
         .join("threats");
     prepare_directory(&directory)?;
 
-    Ok((
-        directory.join("primary.json"),
-        directory.join("state.json"),
-    ))
+    Ok((directory.join("primary.json"), directory.join("state.json")))
 }
 
 /// Prepare the private directory and return the persistent permission document path.
@@ -131,6 +181,15 @@ pub fn permission_store_path() -> Result<std::path::PathBuf, String> {
         .join("permissions");
     prepare_directory(&directory)?;
     Ok(directory.join("permissions.json"))
+}
+
+/// Prepare the private directory and return the separate site-protection preferences path.
+pub fn site_protection_store_path() -> Result<std::path::PathBuf, String> {
+    let directory = glib::user_data_dir()
+        .join("rhovian-browser")
+        .join("site-protection");
+    prepare_directory(&directory)?;
+    Ok(directory.join("preferences.json"))
 }
 
 #[cfg(test)]
@@ -167,7 +226,11 @@ mod tests {
 
         assert!(result.is_err());
         assert_eq!(
-            fs::metadata(&target).expect("target metadata").permissions().mode() & 0o777,
+            fs::metadata(&target)
+                .expect("target metadata")
+                .permissions()
+                .mode()
+                & 0o777,
             0o755
         );
         fs::remove_dir_all(root).expect("temporary directory removed");

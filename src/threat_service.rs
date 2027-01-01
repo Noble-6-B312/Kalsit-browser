@@ -7,9 +7,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
-use crate::threat_state::{
-    CacheFreshness, CachedThreatList, load_cached_snapshot,
-};
+use crate::threat_state::{CacheFreshness, CachedThreatList, load_cached_snapshot};
 use crate::threat_update::UpdateReport;
 use crate::threat_worker::refresh_versioned_snapshot;
 
@@ -134,17 +132,26 @@ mod tests {
 
     #[test]
     fn fresh_cache_under_six_hours_does_not_refresh() {
-        assert!(!refresh_is_due(Some(&cache(REFRESH_AFTER_SECONDS - 1, CacheFreshness::Fresh))));
+        assert!(!refresh_is_due(Some(&cache(
+            REFRESH_AFTER_SECONDS - 1,
+            CacheFreshness::Fresh
+        ))));
     }
 
     #[test]
     fn fresh_cache_at_six_hours_refreshes() {
-        assert!(refresh_is_due(Some(&cache(REFRESH_AFTER_SECONDS, CacheFreshness::Fresh))));
+        assert!(refresh_is_due(Some(&cache(
+            REFRESH_AFTER_SECONDS,
+            CacheFreshness::Fresh
+        ))));
     }
 
     #[test]
     fn stale_cache_refreshes_but_remains_available_to_caller() {
-        assert!(refresh_is_due(Some(&cache(STALE_AFTER_SECONDS + 1, CacheFreshness::Stale))));
+        assert!(refresh_is_due(Some(&cache(
+            STALE_AFTER_SECONDS + 1,
+            CacheFreshness::Stale
+        ))));
     }
 
     #[test]

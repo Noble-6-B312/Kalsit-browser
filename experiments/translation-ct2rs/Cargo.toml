@@ -1,0 +1,15 @@
+[package]
+name = "kalsit-translation-ct2rs-poc"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+anyhow = "1.0"
+sentencepiece = "0.14"
+# Pin the transitive oneDNN source crate exactly; ct2rs-sys requests ^0.1.24.
+onednn-src = { version = "=0.1.24", default-features = false, features = ["inference"] }
+# Keep this experiment isolated from Kalsit's root Cargo.toml.
+# Disable defaults: ct2rs defaults to Ruy and all tokenizer implementations.
+# Select SentencePiece, oneDNN, and GNU OpenMP explicitly; do not enable MKL/CUDA.
+ct2rs = { version = "=0.12.0", default-features = false, features = ["sentencepiece", "dnnl", "openmp-runtime-comp"] }

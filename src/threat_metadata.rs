@@ -60,8 +60,8 @@ pub fn parse_primary_metadata(bytes: &[u8]) -> Result<PrimaryFeedMetadata, Strin
     let primary = catalogue.lists.primary;
     let file = primary.files.json;
 
-    let url = Url::parse(&file.url)
-        .map_err(|_| "La URL del feed Primary no es válida".to_string())?;
+    let url =
+        Url::parse(&file.url).map_err(|_| "La URL del feed Primary no es válida".to_string())?;
     if url.as_str() != PRIMARY_JSON_URL {
         return Err("La URL del feed no coincide con el endpoint Primary autorizado".to_string());
     }
@@ -78,9 +78,7 @@ pub fn parse_primary_metadata(bytes: &[u8]) -> Result<PrimaryFeedMetadata, Strin
     {
         return Err("La fecha de actualización no tiene el formato UTC esperado".to_string());
     }
-    if file.sha256.len() != 64
-        || !file.sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
-    {
+    if file.sha256.len() != 64 || !file.sha256.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err("El SHA-256 anunciado no contiene 64 dígitos hexadecimales".to_string());
     }
 
@@ -112,7 +110,8 @@ mod tests {
                     }
                 }
             }
-        })).expect("catalogue serializes")
+        }))
+        .expect("catalogue serializes")
     }
 
     #[test]
@@ -139,24 +138,36 @@ mod tests {
 
     #[test]
     fn rejects_unreasonable_size_count_and_checksum() {
-        assert!(parse_primary_metadata(&catalogue(
-            PRIMARY_JSON_URL, MAX_FEED_BYTES + 1, &"a".repeat(64), 1
-        )).is_err());
-        assert!(parse_primary_metadata(&catalogue(
-            PRIMARY_JSON_URL, 100, &"a".repeat(64), MAX_FEED_ENTRIES + 1
-        )).is_err());
-        assert!(parse_primary_metadata(&catalogue(
-            PRIMARY_JSON_URL, 100, "not-a-hash", 1
-        )).is_err());
+        assert!(
+            parse_primary_metadata(&catalogue(
+                PRIMARY_JSON_URL,
+                MAX_FEED_BYTES + 1,
+                &"a".repeat(64),
+                1
+            ))
+            .is_err()
+        );
+        assert!(
+            parse_primary_metadata(&catalogue(
+                PRIMARY_JSON_URL,
+                100,
+                &"a".repeat(64),
+                MAX_FEED_ENTRIES + 1
+            ))
+            .is_err()
+        );
+        assert!(
+            parse_primary_metadata(&catalogue(PRIMARY_JSON_URL, 100, "not-a-hash", 1)).is_err()
+        );
     }
 
     #[test]
     fn rejects_zero_entries_and_zero_bytes() {
-        assert!(parse_primary_metadata(&catalogue(
-            PRIMARY_JSON_URL, 100, &"a".repeat(64), 0
-        )).is_err());
-        assert!(parse_primary_metadata(&catalogue(
-            PRIMARY_JSON_URL, 0, &"a".repeat(64), 1
-        )).is_err());
+        assert!(
+            parse_primary_metadata(&catalogue(PRIMARY_JSON_URL, 100, &"a".repeat(64), 0)).is_err()
+        );
+        assert!(
+            parse_primary_metadata(&catalogue(PRIMARY_JSON_URL, 0, &"a".repeat(64), 1)).is_err()
+        );
     }
 }

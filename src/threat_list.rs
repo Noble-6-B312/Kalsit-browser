@@ -110,10 +110,14 @@ fn normalize_domain(value: &str) -> Result<String, String> {
         return Err("se esperaba un hostname simple, sin URL ni espacios".to_string());
     }
 
-    let parsed = Url::parse(&format!("https://{value}/"))
-        .map_err(|_| "hostname mal formado".to_string())?;
-    if parsed.path() != "/" || parsed.query().is_some() || parsed.fragment().is_some()
-        || !parsed.username().is_empty() || parsed.password().is_some() || parsed.port().is_some()
+    let parsed =
+        Url::parse(&format!("https://{value}/")).map_err(|_| "hostname mal formado".to_string())?;
+    if parsed.path() != "/"
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.port().is_some()
     {
         return Err("se esperaba un hostname sin ruta, credenciales ni puerto".to_string());
     }
@@ -127,7 +131,7 @@ fn normalize_domain(value: &str) -> Result<String, String> {
                 return Err("el hostname contiene puntos finales repetidos".to_string());
             }
             without_root_dot.to_ascii_lowercase()
-        },
+        }
         Some(Host::Ipv4(_)) | Some(Host::Ipv6(_)) | None => {
             return Err("no se aceptan direcciones IP".to_string());
         }
@@ -138,9 +142,13 @@ fn normalize_domain(value: &str) -> Result<String, String> {
     }
 
     for label in host.split('.') {
-        if label.is_empty() || label.len() > 63
-            || label.starts_with('-') || label.ends_with('-')
-            || !label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        if label.is_empty()
+            || label.len() > 63
+            || label.starts_with('-')
+            || label.ends_with('-')
+            || !label
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
         {
             return Err("el hostname contiene una etiqueta DNS no válida".to_string());
         }
