@@ -31,6 +31,7 @@ use threat_runtime::{ThreatRuntime, ThreatRuntimeStatus};
 use threat_service::{ThreatServiceResult, ThreatUpdateStatus, start_threat_service_async};
 use webkit6::LoadEvent;
 use webkit6::{gtk, prelude::*};
+use ui::browser_controller::BrowserController;
 use ui::controls::Controls;
 use ui::tabs::{active_view, allocate_tab_id, TabRecord, Tabs};
 
@@ -1013,65 +1014,6 @@ fn open_secondary_window(context: SecondaryWindowContext<'_>) {
         false,
     );
     window.present();
-}
-
-
-struct BrowserController {
-    window: adw::ApplicationWindow,
-    tab_view: adw::TabView,
-    tabs: Tabs,
-    session: webkit6::NetworkSession,
-    web_context: webkit6::WebContext,
-    permission_manager: Rc<RefCell<PermissionManager>>,
-    threat_runtime: Rc<RefCell<ThreatRuntime>>,
-    active_id: Rc<Cell<u32>>,
-    next_id: Rc<Cell<u32>>,
-    controls: Controls,
-    history: Rc<RefCell<VisitHistory>>,
-    history_list: gtk::Box,
-    settings: Rc<RefCell<settings::BrowserSettings>>,
-}
-
-impl BrowserController {
-    fn open_external_url(&self, uri: &url::Url, reuse_start_tab: bool) {
-        let current = self.tabs.borrow().get(&self.active_id.get()).map(|tab| {
-            let is_empty_start = tab.stack.visible_child_name().as_deref() == Some("start")
-                && tab.web_view.uri().is_none();
-            (tab.web_view.clone(), tab.stack.clone(), is_empty_start)
-        });
-
-        let reusable = if reuse_start_tab {
-            current.filter(|(_, _, is_empty_start)| *is_empty_start)
-        } else {
-            None
-        };
-
-        let view = if let Some((view, stack, _)) = reusable {
-            stack.set_visible_child_name("web");
-            view
-        } else {
-            let (view, _) = append_tab(
-                &self.tab_view,
-                &self.tabs,
-                &self.settings,
-                &self.session,
-                &self.web_context,
-                &self.permission_manager,
-                &self.threat_runtime,
-                &self.active_id,
-                &self.next_id,
-                &self.controls,
-                Some(&self.history),
-                &self.history_list,
-                None,
-                false,
-            );
-            view
-        };
-
-        view.load_uri(uri.as_str());
-        self.window.present();
-    }
 }
 
 
@@ -2419,7 +2361,7 @@ pub(crate) fn append_removable_start_shortcut(
 }
 
 #[allow(clippy::too_many_arguments)] // Contexto de creación de pestaña: se agrupará en una estructura en una refactorización dedicada.
-fn append_tab(
+pub(crate) fn append_tab(
     tab_view: &adw::TabView,
     tabs: &Tabs,
     settings: &Rc<RefCell<settings::BrowserSettings>>,
