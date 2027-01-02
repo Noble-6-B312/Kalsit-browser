@@ -2180,7 +2180,11 @@ fn main() -> gtk::glib::ExitCode {
                     .map(|entry| entry.text().to_string())
                     .unwrap_or_default();
                 refresh_history_list(
-                    &list, &history_for_popover, &Rc::downgrade(&tabs), &active_for_popover, &query,
+                    &list,
+                    &history_for_popover,
+                    &Rc::downgrade(&tabs),
+                    &active_for_popover,
+                    &query,
                 );
             }
         });
@@ -2193,7 +2197,11 @@ fn main() -> gtk::glib::ExitCode {
             if let (Some(list), Some(tabs)) =
                 (history_list_for_search.upgrade(), tabs_for_search.upgrade()) {
                 refresh_history_list(
-                    &list, &history_for_search, &Rc::downgrade(&tabs), &active_for_search, &query,
+                    &list,
+                    &history_for_search,
+                    &Rc::downgrade(&tabs),
+                    &active_for_search,
+                    &query,
                 );
             }
         });
@@ -2232,7 +2240,11 @@ fn main() -> gtk::glib::ExitCode {
                     if let (Some(list), Some(tabs)) =
                         (list_for_confirm.upgrade(), tabs_for_confirm.upgrade()) {
                         refresh_history_list(
-                            &list, &history_for_confirm, &Rc::downgrade(&tabs), &active_for_confirm, "",
+                            &list,
+                            &history_for_confirm,
+                            &Rc::downgrade(&tabs),
+                            &active_for_confirm,
+                            "",
                         );
                     }
                 },
@@ -2957,7 +2969,7 @@ fn main() -> gtk::glib::ExitCode {
         let controls_for_new_tab = controls.clone();
         let history_for_new_tab = Rc::clone(&history);
         let history_list_for_new_tab = history_list.clone();
-    let tab_strip_for_new_tab = tab_strip_ref.clone();
+        let tab_strip_for_new_tab = tab_strip_ref.clone();
         new_tab.connect_clicked(move |_| {
             append_tab(
             &TabCreationContext {
@@ -2994,7 +3006,7 @@ fn main() -> gtk::glib::ExitCode {
         let controls_for_menu = controls.clone();
         let history_for_menu = Rc::clone(&history);
         let history_list_for_menu = history_list.clone();
-    let tab_strip_for_menu = tab_strip_ref.clone();
+        let tab_strip_for_menu = tab_strip_ref.clone();
         let menu_popover_for_new_tab = main_menu.clone();
         menu_new_tab.connect_clicked(move |_| {
             append_tab(
@@ -3053,7 +3065,7 @@ fn main() -> gtk::glib::ExitCode {
         let next_for_private = Rc::clone(&next_id);
         let controls_for_private = controls.clone();
         let history_list_for_private = history_list.clone();
-    let tab_strip_for_private = tab_strip_ref.clone();
+        let tab_strip_for_private = tab_strip_ref.clone();
         let menu_for_private = main_menu.clone();
         menu_incognito.connect_clicked(move |_| {
             let session = profile::create_ephemeral_session();
