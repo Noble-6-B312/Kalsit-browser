@@ -22,7 +22,7 @@
 
 ### Ramas y límites
 - Rama activa: `work/kalsit-consolidacion-2027`.
-- HEAD vigente: `a4407ddd25aa8c6fbe04909ab06941b8b591fc94` — `Import WebKit extension traits in runtime module`.
+- HEAD funcional revisado: `a4407ddd25aa8c6fbe04909ab06941b8b591fc94` — `Import WebKit extension traits in runtime module`. El commit posterior `87f5726f47cf22579c8d2d1cafcbbd9559dad4b0` actualizó únicamente este plan.
 - Rama de respaldo: `backup/local-kalsit-2027`, no modificar.
 - `main` permanece intacta. No hacer merge, no borrar ramas y no alterar PR #4 sin autorización.
 - No usar GitHub Actions: cuota agotada. La compilación y las pruebas locales las ejecuta el usuario.

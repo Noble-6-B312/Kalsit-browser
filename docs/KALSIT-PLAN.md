@@ -536,7 +536,7 @@ No intentar implementar todas las funciones en paralelo. Seguir este orden y rev
 
 Esta etapa se realiza antes de cerrar el diseño definitivo de todas las opciones de interfaz. El objetivo es descubrir qué funciones son viables, qué tecnologías necesitan y qué podemos reutilizar sin introducir dependencias innecesarias.
 
-- [ ] Auditar la base actual de Kalsit: crates, módulos, bindings, dependencias nativas y puntos de integración.
+- [~] Auditar la base actual de Kalsit: primera pasada de módulos y punto de entrada; falta completar crates, bindings, dependencias nativas y puntos de integración.
 - [ ] Crear un mapa de lenguajes y responsabilidades reales del proyecto.
 - [ ] Auditar APIs nativas de WebKitGTK antes de buscar sustitutos externos.
 - [ ] Estudiar Epiphany como referencia directa GTK + WebKitGTK.
