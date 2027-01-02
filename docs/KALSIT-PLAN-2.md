@@ -1055,3 +1055,11 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - El JSON de WebKit mostró que las reglas con `^*` generan expresiones como `127\\.0\\.0\\.1\\^.*/allowed\\.js`: el conversor escapa el caret como literal, por lo que no coincide con la URL real que contiene `:<puerto>`.
 - Corrección experimental: usar `@@||127.0.0.1:*/*allowed.js` y `@@||127.0.0.1:*/*result*`, expresando el separador de puerto con `:` literal y el puerto/ruta con comodines. No se asume que funciona hasta inspeccionar el JSON nuevo y observar la fixture.
 - Mantener la prueba aislada. Sin cambios en el runtime, `Cargo.toml` raíz, UI, `main`, respaldo, PR #4 ni árbol local.
+
+
+## 02-01-2027 — Corrección de discrepancia entre documentación y fixture
+
+- HEAD inspeccionado: `3d2ac37c014f7e7438d420b0a3cdbf0710a7be0a`. La ejecución `53335393139` seguía en compilación durante la inspección.
+- Se detectó que el commit anterior registró los patrones explícitos de puerto en la documentación, pero `src/main.rs` conservaba las reglas antiguas `@@||127.0.0.1^*/allowed.js` y `@@||127.0.0.1^*/result`, incluso en la lista de líneas requeridas. Por tanto, no podía probar la hipótesis descrita en los documentos.
+- Corrección aplicada en `FILTER_LIST` y `required`: `@@||127.0.0.1:*/*allowed.js` y `@@||127.0.0.1:*/*result*`. La siguiente CI será la primera que ejecute realmente esos patrones.
+- No se cambia el motor, la conversión, la UI ni las dependencias del navegador. La prueba sigue aislada y el backend no está aprobado.

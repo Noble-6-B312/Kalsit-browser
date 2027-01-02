@@ -375,3 +375,8 @@ The fourth CI run (`53333281780`) compiled and launched WebKit, but the fixture 
 ## CI follow-up — explicit port wildcard
 
 The fifth CI run (`53334933675`) compiled, but the fixture still failed. Its generated JSON exposed the issue: `^*` became a regex containing an escaped literal caret (`\\^`), not a separator followed by a wildcard. The test exceptions now use an explicit colon and wildcard (`@@||127.0.0.1:*/*allowed.js` and `@@||127.0.0.1:*/*result*`) so the dynamic port is matched without relying on the converted caret semantics. This is a hypothesis for the next run, not a validated fix. The backend remains unapproved.
+
+
+## CI follow-up — código y documentación desincronizados
+
+La revisión posterior al commit de patrones explícitos detectó que la documentación había sido actualizada, pero `experiments/adblock-webkit-spike/src/main.rs` todavía contenía `^*` en `FILTER_LIST` y en la comprobación `required`. La ejecución `53335393139` por tanto no prueba la hipótesis del puerto explícito. Ambos lugares del código se corrigen ahora a `@@||127.0.0.1:*/*allowed.js` y `@@||127.0.0.1:*/*result*`. La siguiente ejecución deberá mostrar el JSON nuevo; no se considera validado el backend hasta observar los cuatro comportamientos esperados.

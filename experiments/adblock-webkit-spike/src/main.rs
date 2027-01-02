@@ -107,8 +107,8 @@ fn compile_fixture_rules() -> Result<(Vec<u8>, usize), String> {
 
     let required = [
         "||127.0.0.1^",
-        "@@||127.0.0.1^*/allowed.js",
-        "@@||127.0.0.1^*/result",
+        "@@||127.0.0.1:*/*allowed.js",
+        "@@||127.0.0.1:*/*result*",
         "127.0.0.1##.ad-slot",
     ];
     let missing: Vec<&str> = required

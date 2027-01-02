@@ -2599,3 +2599,8 @@ No se copiará código de Epiphany. Se adopta únicamente el patrón de propieda
 - La ventana principal y `BrowserController` conservan su propia referencia débil; las ventanas secundarias que usan `AdwTabBar` pasan `None`. La creación de popups propaga el mismo contexto propietario.
 - Se eliminó `HISTORY_FILTER`; `refresh_history_list` recibe el texto del `GtkEntry` que contiene la búsqueda. El campo de búsqueda es ahora la única fuente de verdad.
 - Esta es una corrección acotada de propiedad, no una extracción general de ventanas. El registro de ventanas permanece aplazado hasta que exista una necesidad concreta.
+
+
+### Spike adblock/WebKit — discrepancia de código y documentación (02-01-2027)
+
+La revisión del HEAD `3d2ac37` detectó que el commit anterior había actualizado la documentación, pero no las reglas reales de `experiments/adblock-webkit-spike/src/main.rs`: la fixture aún conservaba los patrones `^*`. Se corrigen tanto `FILTER_LIST` como la lista `required` para que el código y la validación estática usen exactamente `@@||127.0.0.1:*/*allowed.js` y `@@||127.0.0.1:*/*result*`. La ejecución `53335393139` corresponde al código anterior y no puede validar esta corrección. El motor sigue sin aprobarse.
