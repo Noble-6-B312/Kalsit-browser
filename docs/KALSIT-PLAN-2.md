@@ -22,7 +22,7 @@
 
 ### Ramas y límites
 - Rama activa: `work/kalsit-consolidacion-2027`.
-- HEAD vigente: `71d91dbbcb1fe1402bc0676c685f6b419dbeb533` — `Preserve shared permission manager interior mutability`.
+- HEAD vigente: `a4407ddd25aa8c6fbe04909ab06941b8b591fc94` — `Import WebKit extension traits in runtime module`.
 - Rama de respaldo: `backup/local-kalsit-2027`, no modificar.
 - `main` permanece intacta. No hacer merge, no borrar ramas y no alterar PR #4 sin autorización.
 - No usar GitHub Actions: cuota agotada. La compilación y las pruebas locales las ejecuta el usuario.
@@ -904,6 +904,7 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - El helper del worker de amenazas se trasladó junto con la inicialización para mantener la responsabilidad y sus dependencias juntas.
 - Reducción de `src/main.rs`: 4.592 → 4.483 líneas (109 líneas netas menos); nuevo módulo de aproximadamente 165 líneas. La reducción no es por sí misma un criterio de calidad: se conserva la frontera por responsabilidad.
 - Revisión estática posterior: se corrigió explícitamente el tipo compartido del gestor de permisos a `Rc<RefCell<PermissionManager>>`, preservando el contrato usado por callbacks existentes.
+- Ajuste de integración: `src/browser_runtime.rs` importa el prelude de WebKitGTK para los métodos de extensión usados al registrar la política de notificaciones.
 - No se ejecutó `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni GitHub Actions. La compilación y las pruebas siguen pendientes en Debian.
 - No se modificó `main`, la rama de respaldo, el PR #4 ni el árbol local.
 - Siguiente paso: revisar los bloques restantes de composición GTK y extraer únicamente límites claros, sin mover grandes secciones ni crear capas vacías.
