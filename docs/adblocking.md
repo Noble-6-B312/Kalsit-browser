@@ -358,3 +358,10 @@ La primera ejecución del workflow (`53331955714`) se detuvo en compilación: `w
 ### Segundo resultado CI — entorno de pantalla
 
 La ejecución `53332264902` compiló correctamente el spike, pero no inició la fixture: `xvfb-run` terminó con `xauth command not found`. El fallo pertenece al contenedor de CI, porque se instaló `xvfb` sin su dependencia auxiliar `xauth`. El workflow incorpora ahora ambos paquetes. Esto no demuestra todavía que WebKit acepte el filtro ni que funcionen bloqueo, excepción y regla cosmética; el motor sigue sin aprobarse hasta que la fixture pase.
+
+
+### Tercera ejecución CI — excepciones y puerto efímero
+
+La ejecución `53332807788` compiló y arrancó WebKit, y el servidor recibió el documento `/index.html`, pero no las solicitudes de scripts ni el reporte cosmético. El diagnóstico de la fixture es que el servidor asigna un puerto efímero: las excepciones anteriores colocaban la ruta inmediatamente después de `^`, sin contemplar `:<puerto>`. La regla de bloqueo del host sí alcanzaba los subrecursos, incluidos los que debían exceptuarse.
+
+Se amplían las excepciones a `@@||127.0.0.1^*/allowed.js` y `@@||127.0.0.1^*/result`. Esto mantiene bloqueado `/blocked.js` y permite que las excepciones atraviesen el puerto variable. Es una hipótesis corregida en la fixture, todavía pendiente de CI; no se declara aprobado el motor ni el filtro cosmético.

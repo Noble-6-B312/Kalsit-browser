@@ -1027,3 +1027,14 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - Se permite este CI puntual porque el usuario autorizó probar el spike en GitHub Actions; no convierte Actions en dependencia general del proyecto.
 - Resultado funcional: aún no probado. La siguiente ejecución debe demostrar carga del documento, bloqueo de `/blocked.js`, excepción de `/allowed.js` y ocultación cosmética comprobada por `/result?display=none`.
 - Sin cambios en `main`, respaldo, PR #4 ni árbol local.
+
+
+## 02-01-2027 — Tercera ejecución CI: primer fallo funcional
+
+- Ejecución `53332807788`, commit probado `9fec1a7409e32e4bea4ca8dc7027b3c50e191406`: instalación, compilación y arranque de WebKit/Xvfb correctos.
+- El servidor local solo registró `/index.html`; no recibió `/allowed.js`, `/blocked.js` ni `/result?display=none`. La fixture terminó con código 1 por resultado incompleto. Por tanto, el documento principal sí navegó, pero aún no se validó el bloqueo ni la excepción ni el filtro cosmético.
+- Diagnóstico del patrón: el servidor usa un puerto loopback efímero. Las excepciones `@@||127.0.0.1^/allowed.js` y `@@||127.0.0.1^/result` exigían que la ruta siguiera inmediatamente al separador; en la URL real aparece `:<puerto>/`. El bloqueo de host sí alcanzaba esos recursos, por lo que también bloqueaba los recursos que debían quedar exceptuados.
+- Corrección experimental: cambiar las excepciones a `@@||127.0.0.1^*/allowed.js` y `@@||127.0.0.1^*/result`, permitiendo consumir el puerto dinámico entre el separador y la ruta sin exceptuar `/blocked.js`.
+- Esto es un defecto de la fixture/reglas de excepción, no evidencia de que WebKit ignore las excepciones en general. La corrección debe probarse en una nueva ejecución antes de afirmarlo.
+- Próximo criterio: registrar `/index.html`, `/allowed.js` y `/result?display=none`; `/blocked.js` debe permanecer ausente. Si vuelve a fallar, inspeccionar el JSON convertido y los eventos de carga/errores JavaScript antes de tocar la integración.
+- Sin cambios en el runtime del navegador, dependencia raíz, `main`, respaldo, PR #4 ni árbol local.
