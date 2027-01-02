@@ -100,3 +100,42 @@ pub(crate) fn attach_navigation_events(
         }
     });
 }
+
+/// Conecta las actualizaciones del título y del favicon de una pestaña.
+pub(crate) fn attach_title_and_favicon_events(
+    web_view: &webkit6::WebView,
+    id: u32,
+    is_private: bool,
+    tab_page: &adw::TabPage,
+    tabs: &Tabs,
+    active_id: &Rc<Cell<u32>>,
+    controls: &Controls,
+    refresh_strip: Rc<dyn Fn()>,
+) {
+    let tab_page_ref = tab_page.downgrade();
+    let weak_tabs = Rc::downgrade(tabs);
+    let active_for_title = Rc::clone(active_id);
+    let controls_for_title = controls.clone();
+    let refresh_for_title = Rc::clone(&refresh_strip);
+    web_view.connect_title_notify(move |view| {
+        let value = view
+            .title()
+            .map(|value| value.to_string())
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "Nueva pestaña".to_string());
+        let display_title = if is_private {
+            format!("Incógnito · {value}")
+        } else {
+            value
+        };
+        if let Some(tab_page) = tab_page_ref.upgrade() {
+            tab_page.set_title(&display_title);
+        }
+        refresh_for_title();
+        refresh_active(id, &weak_tabs, &active_for_title, &controls_for_title);
+    });
+
+    web_view.connect_favicon_notify(move |_| {
+        refresh_strip();
+    });
+}
