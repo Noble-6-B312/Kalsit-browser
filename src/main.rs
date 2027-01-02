@@ -2406,31 +2406,7 @@ pub(crate) fn append_tab(
             .build()
     };
     attach_permission_policy(&web_view);
-    let manager_for_query = Rc::clone(permission_manager);
-    web_view.connect_query_permission_state(move |_view, query| {
-        let Some(name) = query.name() else {
-            return false;
-        };
-        let Some(capability) = Capability::from_webkit_name(name.as_str()) else {
-            return false;
-        };
-        let Some(security_origin) = query.security_origin() else {
-            return false;
-        };
-        let origin_text = security_origin.to_str();
-        let Ok(origin) = OriginKey::from_url(origin_text.as_str()) else {
-            return false;
-        };
-        let key = PermissionKey { origin, capability };
-        let decision = manager_for_query.borrow().decide(u64::from(id), &key);
-        let state = match decision {
-            Decision::Ask => webkit6::PermissionState::Prompt,
-            Decision::Allow => webkit6::PermissionState::Granted,
-            Decision::Deny => webkit6::PermissionState::Denied,
-        };
-        query.finish(state);
-        true
-    });
+    ui::permission_events::attach_query_state_event(&web_view, id, permission_manager);
     attach_navigation_policy(&web_view, threat_runtime);
 
     // Keep browser-level link/image actions isolated from tab construction.
