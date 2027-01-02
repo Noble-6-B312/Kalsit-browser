@@ -9,6 +9,7 @@ pub(crate) mod tab_lifecycle;
 pub(crate) mod menu;
 pub(crate) mod popup;
 pub(crate) mod permission_events;
+pub(crate) mod settings_window;
 pub(crate) mod new_tab;
 pub(crate) mod toolbar;
 pub(crate) mod tabs;
