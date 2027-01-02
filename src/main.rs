@@ -1311,7 +1311,7 @@ fn refresh_capture_indicator(view: &webkit6::WebView, tab_page: &adw::TabPage) {
 }
 
 
-fn refresh_active(
+pub(crate) fn refresh_active(
     id: u32,
     tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     active_id: &Cell<u32>,
@@ -1522,7 +1522,7 @@ fn append_empty_panel_state(container: &gtk::Box, icon_name: &str, message: &str
     container.append(&state);
 }
 
-fn refresh_history_list(
+pub(crate) fn refresh_history_list(
     container: &gtk::Box,
     history: &Rc<RefCell<VisitHistory>>,
     tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
@@ -2489,91 +2489,16 @@ pub(crate) fn append_tab(
     web_view.connect_notify_local(Some("display-capture-state"), move |_, _| refresh());
     refresh_capture();
 
-    let weak_tabs = Rc::downgrade(tabs);
-    let active = Rc::clone(active_id);
-    let controls_for_load = controls.clone();
-    let stack_for_load = stack.downgrade();
-    let history_for_load = if is_private { None } else { history.cloned() };
-    let history_list_ref = history_list.downgrade();
-    let tabs_for_history = Rc::downgrade(tabs);
-    let active_for_history = Rc::clone(active_id);
-    web_view.connect_load_changed(move |view, event| {
-        if event == LoadEvent::Started || event == LoadEvent::Finished {
-            if let Some(tabs) = weak_tabs.upgrade() {
-                if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
-                    tab.tab_page.set_loading(event == LoadEvent::Started);
-                    if event == LoadEvent::Started {
-                        tab.load_failure = None;
-                        tab.process_failure = None;
-                    }
-                }
-            }
-        }
-        if event == LoadEvent::Started {
-            if let Some(stack) = stack_for_load.upgrade() {
-                stack.set_visible_child_name("web");
-            }
-        }
-        if event == LoadEvent::Committed {
-            if let (Some(history), Some(uri)) = (&history_for_load, view.uri()) {
-                history.borrow_mut().record(uri.as_str());
-                // Keep an already-open history menu current, but avoid rebuilding
-                // its GTK widget tree while the menu is hidden.
-                if let (Some(list), Some(history)) = (history_list_ref.upgrade(), &history_for_load)
-                {
-                    if list.is_mapped() {
-                        refresh_history_list(
-                            &list,
-                            history,
-                            &tabs_for_history,
-                            &active_for_history,
-                        );
-                    }
-                }
-            }
-        }
-        refresh_active(id, &weak_tabs, &active, &controls_for_load);
-    });
-
-    let weak_tabs_for_error = Rc::downgrade(tabs);
-    let active_for_error = Rc::clone(active_id);
-    let controls_for_error = controls.clone();
-    web_view.connect_load_failed(move |_, _, _failing_uri, _error| {
-        if let Some(tabs) = weak_tabs_for_error.upgrade() {
-            if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
-                // Do not echo the failing URI: query strings may contain
-                // one-time codes, session tokens, or other sensitive values.
-                tab.load_failure = Some("No se pudo cargar la página.".to_string());
-                tab.tab_page.set_loading(false);
-            }
-            refresh_active(
-                id,
-                &Rc::downgrade(&tabs),
-                &active_for_error,
-                &controls_for_error,
-            );
-        }
-        false
-    });
-
-    let weak_tabs_for_process = Rc::downgrade(tabs);
-    let active_for_process = Rc::clone(active_id);
-    let controls_for_process = controls.clone();
-    web_view.connect_web_process_terminated(move |_, _reason| {
-        if let Some(tabs) = weak_tabs_for_process.upgrade() {
-            if let Some(tab) = tabs.borrow_mut().get_mut(&id) {
-                // Keep engine-specific termination details out of the UI.
-                tab.process_failure = Some("interrumpido".to_string());
-                tab.tab_page.set_loading(false);
-            }
-            refresh_active(
-                id,
-                &Rc::downgrade(&tabs),
-                &active_for_process,
-                &controls_for_process,
-            );
-        }
-    });
+    ui::tab_lifecycle::attach_navigation_events(
+        &web_view,
+        id,
+        tabs,
+        active_id,
+        controls,
+        &stack,
+        if is_private { None } else { history },
+        history_list,
+    );
 
     let tab_page_ref = tab_page.downgrade();
     let weak_tabs = Rc::downgrade(tabs);
