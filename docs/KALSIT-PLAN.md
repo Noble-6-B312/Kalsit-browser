@@ -370,8 +370,9 @@ No introducir interfaces genéricas como `ContentBlockingBackend`, `PasswordStor
 ### Estado de la extracción de runtime — 02-01-2027
 
 - [x] Extraer la inicialización de servicios compartidos desde `main.rs` a `src/browser_runtime.rs` (sesión persistente, contexto WebKit, política de notificaciones, permisos, runtime de amenazas, ajustes e historial).
-- [~] Mantener la composición de ventana y widgets GTK en `main.rs) bajo auditoría; identificar fronteras pequeñas antes de nuevas extracciones.
+- [~] Mantener la composición de ventana y widgets GTK en `main.rs` bajo auditoría; identificar fronteras pequeñas antes de nuevas extracciones.
 - [ ] Evaluar si el estado de ventana que hoy conserva `BrowserController` debe separarse del runtime compartido. No crear una abstracción `BrowserWindow` hasta demostrar que reduce acoplamiento y no duplica estado.
+- [x] Extraer la ventana de Configuración y su gestión de preferencias a `src/ui/settings_window.rs`, conservando callbacks y persistencia existentes.
 
 # 7. Interfaz y experiencia de usuario
 
@@ -698,7 +699,7 @@ Los identificadores anteriores son referencias del historial compartido; confirm
 **Continuar la consolidación arquitectónica antes de añadir nuevas funciones:**
 
 1. Consultar ambos planes y comprobar el HEAD remoto antes de cada tanda.
-2. Revisar los bloques restantes de composición GTK dentro de `connect_activate` y clasificar sus dependencias, callbacks y estado compartido.
+2. Revisar los bloques restantes de composición GTK dentro de `connect_activate`; la ventana de Configuración ya está extraída y el siguiente bloque debe elegirse tras auditar sus dependencias, callbacks y estado compartido.
 3. Extraer una responsabilidad por tanda y reutilizar los módulos existentes cuando corresponda; no crear capas vacías ni mover grandes bloques por volumen.
 4. Evaluar si `BrowserController` mezcla estado de ventana y servicios compartidos, y decidir con evidencia si requiere una separación adicional.
 5. Después de estabilizar la composición, conectar las preferencias de protección por sitio a mecanismos reales de WebKitGTK y mantener inactivos los controles sin backend.

@@ -22,7 +22,7 @@
 
 ### Ramas y límites
 - Rama activa: `work/kalsit-consolidacion-2027`.
-- HEAD funcional revisado: `a4407ddd25aa8c6fbe04909ab06941b8b591fc94` — `Import WebKit extension traits in runtime module`. El commit posterior `87f5726f47cf22579c8d2d1cafcbbd9559dad4b0` actualizó únicamente este plan.
+- HEAD funcional revisado: `30e48bf65e71d7db563c55253eaa25284a04e7d0` — `Expose settings window entry point within crate`. El siguiente commit documental registrará esta tanda.
 - Rama de respaldo: `backup/local-kalsit-2027`, no modificar.
 - `main` permanece intacta. No hacer merge, no borrar ramas y no alterar PR #4 sin autorización.
 - No usar GitHub Actions: cuota agotada. La compilación y las pruebas locales las ejecuta el usuario.
@@ -908,3 +908,17 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - No se ejecutó `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni GitHub Actions. La compilación y las pruebas siguen pendientes en Debian.
 - No se modificó `main`, la rama de respaldo, el PR #4 ni el árbol local.
 - Siguiente paso: revisar los bloques restantes de composición GTK y extraer únicamente límites claros, sin mover grandes secciones ni crear capas vacías.
+
+### 02-01-2027 — Extracción de la ventana de Configuración
+
+- Punto de partida: `8367ea9b044824180daae6f66428c6fa680f4e28`.
+- Commit de extracción: `e6b200f2376fb5ce266245850b78f138c8149a5e` — `Extract settings window into UI module`.
+- Ajuste de visibilidad: `30e48bf65e71d7db563c55253eaa25284a04e7d0` — `Expose settings window entry point within crate`.
+- Archivos modificados: `src/main.rs`, `src/ui/mod.rs`, nuevo `src/ui/settings_window.rs`.
+- Se movieron la ventana de Configuración, la lista/revocación de permisos persistentes y sus callbacks de buscador, tema, fondos integrados y personalizados, y el acceso al diálogo de eliminación de datos.
+- La llamada desde el menú ahora usa `ui::settings_window::open_settings_window`. Las funciones compartidas necesarias se exponen solo como `pub(crate)`; no se cambió su comportamiento ni la persistencia.
+- `src/main.rs`: 4.483 → 3.927 líneas (556 líneas netas menos). El módulo nuevo tiene 574 líneas, incluyendo comentarios e imports.
+- Revisión estática: módulo registrado en `src/ui/mod.rs`; punto de entrada de Configuración visible dentro del crate; los helpers requeridos permanecen definidos en `main.rs` y están expuestos al módulo.
+- No se ejecutaron `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni GitHub Actions. Compilación y pruebas locales pendientes.
+- No se modificó `main`, la rama de respaldo, el PR #4 ni el árbol local.
+- Próximo paso: revisar las responsabilidades restantes de `connect_activate`; no extraer otro bloque hasta confirmar una frontera con menor acoplamiento.
