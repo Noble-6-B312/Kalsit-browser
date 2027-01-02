@@ -109,7 +109,7 @@ fn refresh_permission_settings_rows(
     }
 }
 
-fn open_settings_window(
+pub(crate) fn open_settings_window(
     parent: &gtk::Window,
     settings: Rc<RefCell<settings::BrowserSettings>>,
     tabs: Tabs,
