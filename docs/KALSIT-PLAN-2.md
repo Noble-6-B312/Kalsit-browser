@@ -1038,3 +1038,12 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - Esto es un defecto de la fixture/reglas de excepción, no evidencia de que WebKit ignore las excepciones en general. La corrección debe probarse en una nueva ejecución antes de afirmarlo.
 - Próximo criterio: registrar `/index.html`, `/allowed.js` y `/result?display=none`; `/blocked.js` debe permanecer ausente. Si vuelve a fallar, inspeccionar el JSON convertido y los eventos de carga/errores JavaScript antes de tocar la integración.
 - Sin cambios en el runtime del navegador, dependencia raíz, `main`, respaldo, PR #4 ni árbol local.
+
+
+## 02-01-2027 — Cuarta ejecución CI: diagnóstico de conversión pendiente
+
+- Ejecución `53333281780`, commit probado `2bee96a885e832537d734b2d1b56da30d7749319`: instalación de Debian Trixie, compilación del spike y arranque de WebKit/Xvfb correctos.
+- La fixture volvió a registrar únicamente `/index.html`. No recibió `/allowed.js`, `/blocked.js` ni `/result?display=none`; por tanto, la corrección anterior del patrón de puerto no fue suficiente y la hipótesis no se considera confirmada.
+- No se debe concluir aún que las excepciones de adblock-rust o WebKit estén rotas: el resultado también puede deberse a la forma exacta del JSON convertido o a un problema de ejecución/carga de scripts.
+- Siguiente cambio acotado: imprimir en CI las líneas que el conversor declara convertidas y el JSON serializado que se guarda en WebKit. Después revisar el resultado antes de modificar patrones, añadir reglas o tocar el runtime del navegador.
+- El motor sigue sin aprobarse; no se modifica el `Cargo.toml` raíz, la UI, `main`, el respaldo, PR #4 ni el árbol local.

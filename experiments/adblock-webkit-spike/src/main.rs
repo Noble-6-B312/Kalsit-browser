@@ -124,8 +124,14 @@ fn compile_fixture_rules() -> Result<(Vec<u8>, usize), String> {
     }
 
     let rule_count = rules.len();
-    let json = serde_json::to_vec(&rules)
+    let json = serde_json::to_vec_pretty(&rules)
         .map_err(|error| format!("could not serialize converted rules: {error}"))?;
+
+    // Keep converter output visible in CI while the compatibility fixture is under diagnosis.
+    println!("CONVERTED RULE COUNT: {rule_count}");
+    println!("CONVERTED SOURCE LINES: {converted_lines:#?}");
+    println!("WEBKIT CONTENT-BLOCKING JSON:\n{}", String::from_utf8_lossy(&json));
+
     Ok((json, rule_count))
 }
 

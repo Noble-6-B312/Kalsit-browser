@@ -365,3 +365,8 @@ La ejecución `53332264902` compiló correctamente el spike, pero no inició la 
 La ejecución `53332807788` compiló y arrancó WebKit, y el servidor recibió el documento `/index.html`, pero no las solicitudes de scripts ni el reporte cosmético. El diagnóstico de la fixture es que el servidor asigna un puerto efímero: las excepciones anteriores colocaban la ruta inmediatamente después de `^`, sin contemplar `:<puerto>`. La regla de bloqueo del host sí alcanzaba los subrecursos, incluidos los que debían exceptuarse.
 
 Se amplían las excepciones a `@@||127.0.0.1^*/allowed.js` y `@@||127.0.0.1^*/result`. Esto mantiene bloqueado `/blocked.js` y permite que las excepciones atraviesen el puerto variable. Es una hipótesis corregida en la fixture, todavía pendiente de CI; no se declara aprobado el motor ni el filtro cosmético.
+
+
+## CI follow-up — converted-rule diagnostics
+
+The fourth CI run (`53333281780`) compiled and launched WebKit, but the fixture again observed only the main `/index.html` request. The widened port exceptions did not resolve the missing subresource/cosmetic requests. This is not enough evidence to blame WebKit or the exception syntax. The next isolated diagnostic prints both the converter's accepted source lines and the exact serialized content-blocking JSON passed to `UserContentFilterStore`. Inspect that output before changing filter rules or integrating the engine. The adblock backend remains unapproved.
