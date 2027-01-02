@@ -922,3 +922,14 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - No se ejecutaron `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni GitHub Actions. Compilación y pruebas locales pendientes.
 - No se modificó `main`, la rama de respaldo, el PR #4 ni el árbol local.
 - Próximo paso: revisar las responsabilidades restantes de `connect_activate`; no extraer otro bloque hasta confirmar una frontera con menor acoplamiento.
+
+
+### 02-01-2027 — Auditoría de ventanas normales y navegación privada
+
+- Se volvió a comprobar el HEAD de trabajo antes de la auditoría: `654ed9ad694db58fc5f6c847eb9e6e3a68c566fc`.
+- Archivos inspeccionados: `src/main.rs`, `src/ui/mod.rs`, `src/browser_runtime.rs` y ambos planes.
+- `SecondaryWindowContext` / `open_secondary_window` construyen una ventana normal con estado de pestañas y controles propio. Comparten sesión persistente, WebContext, preferencias, PermissionManager, historial y ThreatRuntime con la aplicación.
+- La acción «Incógnito» actual no abre una ventana privada: agrega una pestaña a la ventana activa. Crea una NetworkSession efímera y un PermissionManager efímero por activación; no entrega historial persistente a esa pestaña. La vista usa el WebContext compartido, por lo que no debe describirse como un proceso o contexto WebKit completamente separado.
+- La ventana secundaria repite handlers y composición que también aparecen en la ventana principal. Extraerla ahora solo trasladaría un bloque con dependencias amplias y referencias a helpers/tipos de `main.rs`; no se identificó todavía una frontera de módulo limpia.
+- **Decisión:** no cambiar código funcional ni extraer módulos en esta tanda. Siguiente paso: diseñar/inspeccionar la propiedad del estado por ventana y del runtime de aplicación; después decidir si conviene un constructor compartido para ventanas normales y privadas. Mantener separada la decisión de UX sobre una ventana privada dedicada.
+- No se ejecutaron `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni GitHub Actions.

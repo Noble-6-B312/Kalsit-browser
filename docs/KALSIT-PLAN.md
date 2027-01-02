@@ -2545,3 +2545,15 @@ No crear una pantalla con controles decorativos. Cada ajuste visible debe leer s
 - Fuentes de investigación: [WebKitWebExtension](https://webkitgtk.org/reference/webkit2gtk/2.24.1/WebKitWebExtension.html), [GNOME Web/Epiphany](https://wiki.gnome.org/Apps/Web/Docs/FrequentlyAskedQuestions), [implementación parcial de WebExtensions en Epiphany](https://blog.tingping.se/2022/06/29/WebExtensions-Epiphany.html), [repositorio archivado de Orion Linux](https://github.com/kagisearch/orion-linux) y [anuncio de archivo de Orion](https://blog.kagi.com/update-orion-linux-windows).
 - **Estado:** solo documentación y revisión de fuentes. No se modificó la UI ni el runtime de extensiones; no se compiló ni se ejecutaron pruebas. Sin cambios en `main`, PR o Actions.
 
+
+
+## Auditoría de ventanas y ámbito privado (02-01-2027)
+
+- [x] Identificar la ruta de creación de ventanas normales secundarias: `SecondaryWindowContext` y `open_secondary_window` en `src/main.rs`.
+- [x] Confirmar que una ventana normal secundaria crea su propio conjunto de pestañas, selección, controles y widgets, pero comparte la sesión persistente, WebContext, preferencias, permisos persistentes, historial y servicio de protección de la aplicación.
+- [x] Confirmar que la acción actual «Incógnito» crea una pestaña privada dentro de la ventana actual; no crea una ventana privada dedicada. Cada activación crea una sesión efímera y un PermissionManager efímero, y omite el historial persistente para esa pestaña.
+- [x] Determinar que la composición de la ventana secundaria duplica handlers de navegación, selección y cierre, además de la construcción de pestañas; no es todavía una frontera independiente de bajo acoplamiento.
+- [ ] No extraer `open_secondary_window` en esta tanda. Primero diseñar un único constructor de ventana reutilizable que reciba un contexto explícito de perfil/sesión y los servicios compartidos, y comparar el ciclo de vida de ventana normal y privada.
+- [ ] Evaluar por separado si Kalsit necesita una ventana privada dedicada; no confundirla con la pestaña privada actual ni cambiar el comportamiento sin decisión funcional.
+
+**Decisión:** mantener por ahora la composición en `main.rs`. Una extracción mecánica trasladaría dependencias y duplicación sin reducir el acoplamiento. La próxima revisión debe delimitar el estado propiedad de cada ventana frente a los servicios propiedad de la aplicación y comprobar el cierre de una ventana sin afectar a las demás.
