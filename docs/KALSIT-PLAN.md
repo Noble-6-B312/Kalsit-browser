@@ -2569,3 +2569,21 @@ No crear una pantalla con controles decorativos. Cada ajuste visible debe leer s
 - [ ] Definir un registro/propietario de ventanas para abrir direcciones externas y cerrar/limpiar estado sin depender exclusivamente del controlador de la ventana inicial.
 
 **Decisión:** no extraer todavía un constructor de ventanas. Primero corregir o encapsular el estado UI que hoy tiene alcance de hilo pero semántica de ventana. No convertir todos los `thread_local!` en estado por ventana: cada uno debe clasificarse según su propósito y ciclo de vida.
+
+
+## Referencia de arquitectura GTK/WebKitGTK: propiedad por ventana (02-01-2027)
+
+La inspección del código de GNOME Web/Epiphany confirma un patrón aplicable a Kalsit:
+
+- `EphyWindow` posee sus propios campos `tab_view` y `tab_bar`; cada instancia representa una ventana.
+- `setup_tab_view(window)` conecta los callbacks de selección y número de pestañas al objeto `window` mediante `g_signal_connect_object`. Los callbacks recuperan el estado de esa instancia, no un singleton de widget.
+- `EphyTabView` también encapsula su `AdwTabView` y su `AdwTabBar`; la barra se vincula explícitamente a la vista correspondiente.
+- `EphyShell` conserva el estado realmente global de la aplicación. La separación no consiste en eliminar todos los singletons, sino en asignar cada dato al propietario de su ciclo de vida.
+
+**Aplicación a Kalsit:** mantener la tira personalizada de la ventana principal como estado de esa ventana y pasar su referencia débil de forma explícita al contexto de creación de pestañas. Las ventanas secundarias que usan `AdwTabBar` no deben registrar ni refrescar la tira personalizada principal. Los callbacks de título/favicon deben refrescar únicamente la tira recibida en su contexto.
+
+El filtro del historial debe derivarse del `GtkEntry` del panel que lo presenta, o pasarse explícitamente a la función de refresco; no necesita un `thread_local!`. La auditoría actual solo encontró el panel de historial en la ventana principal, así que no se afirma que hoy exista mezcla visible entre ventanas.
+
+No se copiará código de Epiphany. Se adopta únicamente el patrón de propiedad/callbacks; su código está bajo GPL-3.0-or-later y cualquier reutilización futura de código requeriría una revisión de licencia y atribución independiente.
+
+**Fuentes:** [Epiphany HACKING.md](https://github.com/GNOME/epiphany/blob/main/HACKING.md), [ephy-window.c](https://github.com/GNOME/epiphany/blob/main/src/ephy-window.c), [ephy-tab-view.c](https://github.com/GNOME/epiphany/blob/main/src/ephy-tab-view.c).
