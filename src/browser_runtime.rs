@@ -54,7 +54,7 @@ impl BrowserRuntime {
 
         let permission_manager = profile::permission_store_path()
             .and_then(PermissionManager::open)
-            .map(Rc::new)
+            .map(|manager| Rc::new(RefCell::new(manager)))
             .map_err(|error| BrowserRuntimeError {
                 title: "No se pudo cargar la política de permisos",
                 detail: format!("{error}. El archivo se conserva sin sobrescribirlo; no se iniciará el navegador con una política vacía."),
