@@ -2481,13 +2481,7 @@ pub(crate) fn append_tab(
             refresh_capture_indicator(&view, &tab_page);
         }
     });
-    let refresh = Rc::clone(&refresh_capture);
-    web_view.connect_notify_local(Some("camera-capture-state"), move |_, _| refresh());
-    let refresh = Rc::clone(&refresh_capture);
-    web_view.connect_notify_local(Some("microphone-capture-state"), move |_, _| refresh());
-    let refresh = Rc::clone(&refresh_capture);
-    web_view.connect_notify_local(Some("display-capture-state"), move |_, _| refresh());
-    refresh_capture();
+    ui::tab_lifecycle::attach_capture_state_events(&web_view, refresh_capture);
 
     ui::tab_lifecycle::attach_navigation_events(
         &web_view,

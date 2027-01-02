@@ -139,3 +139,17 @@ pub(crate) fn attach_title_and_favicon_events(
         refresh_strip();
     });
 }
+
+/// Conecta los cambios de captura de cámara, micrófono y pantalla.
+pub(crate) fn attach_capture_state_events(
+    web_view: &webkit6::WebView,
+    refresh_capture: Rc<dyn Fn()>,
+) {
+    let refresh = Rc::clone(&refresh_capture);
+    web_view.connect_notify_local(Some("camera-capture-state"), move |_, _| refresh());
+    let refresh = Rc::clone(&refresh_capture);
+    web_view.connect_notify_local(Some("microphone-capture-state"), move |_, _| refresh());
+    let refresh = Rc::clone(&refresh_capture);
+    web_view.connect_notify_local(Some("display-capture-state"), move |_, _| refresh());
+    refresh_capture();
+}
