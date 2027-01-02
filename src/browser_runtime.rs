@@ -11,7 +11,7 @@ use rhovian_browser::{
     permission_store::PermissionManager,
     profile,
 };
-use webkit6::gtk;
+use webkit6::{gtk, prelude::*};
 
 use crate::{
     history::VisitHistory,
