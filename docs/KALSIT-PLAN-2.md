@@ -933,3 +933,15 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - La ventana secundaria repite handlers y composición que también aparecen en la ventana principal. Extraerla ahora solo trasladaría un bloque con dependencias amplias y referencias a helpers/tipos de `main.rs`; no se identificó todavía una frontera de módulo limpia.
 - **Decisión:** no cambiar código funcional ni extraer módulos en esta tanda. Siguiente paso: diseñar/inspeccionar la propiedad del estado por ventana y del runtime de aplicación; después decidir si conviene un constructor compartido para ventanas normales y privadas. Mantener separada la decisión de UX sobre una ventana privada dedicada.
 - No se ejecutaron `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni GitHub Actions.
+
+
+### 02-01-2027 — Auditoría del estado global y propiedad por ventana
+
+- HEAD comprobado antes de la revisión: `a05ae7648f3fce882745706b5a3dfc7a8d2b9a12`.
+- Revisados `src/main.rs`, `src/ui/browser_controller.rs`, `src/browser_runtime.rs`, `src/ui/mod.rs` y ambos planes.
+- `BrowserController` almacena únicamente la ventana principal y sus dependencias; `open_secondary_window` crea el estado de la ventana secundaria localmente, sin registrarla en ese controlador.
+- Hallazgo concreto: `CUSTOM_TAB_STRIP` es un `thread_local!` con un único `WeakRef<Box>`. La ventana principal lo registra al crear su tira personalizada; al crear otra tira se sobrescribe la referencia. Además, `append_tab` consulta esa referencia global desde los callbacks de título/favicon. Es un ámbito de hilo para un widget cuyo propietario real es una ventana; puede provocar refrescos cruzados o que la tira principal deje de actualizarse tras registrar otra.
+- `HISTORY_FILTER` también es un único valor global de hilo; debe revisarse junto con el panel que lo consume para confirmar si mezcla búsquedas entre ventanas.
+- No todos los globales son errores: cachés de texturas/favicons y stores compartidos pueden tener semántica legítimamente global; `SEARCH_PROVIDER_BUTTONS` parece un registro deliberado para actualizar botones de varias ventanas. No cambiar estos casos sin comprobar el ciclo de vida.
+- **Decisión:** no extraer aún el constructor de ventanas. Prioridad siguiente: corregir el propietario de la tira de pestañas y revisar el filtro de historial; después evaluar un registro de ventanas/controladores para el manejo de URLs externas y el cierre. No se modificó código funcional en esta tanda.
+- No se ejecutaron `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni GitHub Actions.

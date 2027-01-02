@@ -2557,3 +2557,15 @@ No crear una pantalla con controles decorativos. Cada ajuste visible debe leer s
 - [ ] Evaluar por separado si Kalsit necesita una ventana privada dedicada; no confundirla con la pestaña privada actual ni cambiar el comportamiento sin decisión funcional.
 
 **Decisión:** mantener por ahora la composición en `main.rs`. Una extracción mecánica trasladaría dependencias y duplicación sin reducir el acoplamiento. La próxima revisión debe delimitar el estado propiedad de cada ventana frente a los servicios propiedad de la aplicación y comprobar el cierre de una ventana sin afectar a las demás.
+
+
+### Estado por ventana frente a estado global (02-01-2027)
+
+- [x] Confirmar que `BrowserController` representa únicamente la ventana principal y retiene sus widgets, pestañas y servicios compartidos; las ventanas secundarias no se registran en un controlador equivalente.
+- [x] Identificar estado global de UI mediante `thread_local!`: `CUSTOM_TAB_STRIP` guarda una sola referencia débil a la tira de pestañas; `HISTORY_FILTER` guarda un único texto de filtro.
+- [x] Distinguir estado global intencional: cachés de texturas/favicons y el almacén de marcadores/accesos; el registro de botones del proveedor de búsqueda también parece diseñado para actualizar varias ventanas.
+- [ ] Corregir el ámbito de `CUSTOM_TAB_STRIP` antes de ampliar la gestión de varias ventanas: la última ventana que registra la tira reemplaza la referencia anterior y los eventos de pestañas de otra ventana pueden refrescar la tira equivocada.
+- [ ] Hacer que `HISTORY_FILTER` pertenezca al panel/ventana que lo muestra, si se confirma que los paneles de historial se pueden abrir en más de una ventana.
+- [ ] Definir un registro/propietario de ventanas para abrir direcciones externas y cerrar/limpiar estado sin depender exclusivamente del controlador de la ventana inicial.
+
+**Decisión:** no extraer todavía un constructor de ventanas. Primero corregir o encapsular el estado UI que hoy tiene alcance de hilo pero semántica de ventana. No convertir todos los `thread_local!` en estado por ventana: cada uno debe clasificarse según su propósito y ciclo de vida.
