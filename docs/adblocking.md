@@ -370,3 +370,8 @@ Se amplían las excepciones a `@@||127.0.0.1^*/allowed.js` y `@@||127.0.0.1^*/re
 ## CI follow-up — converted-rule diagnostics
 
 The fourth CI run (`53333281780`) compiled and launched WebKit, but the fixture again observed only the main `/index.html` request. The widened port exceptions did not resolve the missing subresource/cosmetic requests. This is not enough evidence to blame WebKit or the exception syntax. The next isolated diagnostic prints both the converter's accepted source lines and the exact serialized content-blocking JSON passed to `UserContentFilterStore`. Inspect that output before changing filter rules or integrating the engine. The adblock backend remains unapproved.
+
+
+## CI follow-up — explicit port wildcard
+
+The fifth CI run (`53334933675`) compiled, but the fixture still failed. Its generated JSON exposed the issue: `^*` became a regex containing an escaped literal caret (`\\^`), not a separator followed by a wildcard. The test exceptions now use an explicit colon and wildcard (`@@||127.0.0.1:*/*allowed.js` and `@@||127.0.0.1:*/*result*`) so the dynamic port is matched without relying on the converted caret semantics. This is a hypothesis for the next run, not a validated fix. The backend remains unapproved.

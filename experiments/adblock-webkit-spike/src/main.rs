@@ -15,8 +15,8 @@ const FILTER_ID: &str = "kalsit-local-fixture-v1";
 // All requests are directed to a loopback HTTP server. No external list or host is used.
 const FILTER_LIST: &str = r#"
 ||127.0.0.1^
-@@||127.0.0.1^*/allowed.js
-@@||127.0.0.1^*/result
+@@||127.0.0.1:*/*allowed.js
+@@||127.0.0.1:*/*result*
 127.0.0.1##.ad-slot
 "#;
 

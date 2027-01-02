@@ -1047,3 +1047,11 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - No se debe concluir aún que las excepciones de adblock-rust o WebKit estén rotas: el resultado también puede deberse a la forma exacta del JSON convertido o a un problema de ejecución/carga de scripts.
 - Siguiente cambio acotado: imprimir en CI las líneas que el conversor declara convertidas y el JSON serializado que se guarda en WebKit. Después revisar el resultado antes de modificar patrones, añadir reglas o tocar el runtime del navegador.
 - El motor sigue sin aprobarse; no se modifica el `Cargo.toml` raíz, la UI, `main`, el respaldo, PR #4 ni el árbol local.
+
+
+## 02-01-2027 — Quinta ejecución CI: hallazgo en las excepciones
+
+- Ejecución `53334933675`, commit `f7b70220ad8942facc62418fc55e5306907e238e`: compilación correcta; fixture fallida, solo se registró `/index.html`.
+- El JSON de WebKit mostró que las reglas con `^*` generan expresiones como `127\\.0\\.0\\.1\\^.*/allowed\\.js`: el conversor escapa el caret como literal, por lo que no coincide con la URL real que contiene `:<puerto>`.
+- Corrección experimental: usar `@@||127.0.0.1:*/*allowed.js` y `@@||127.0.0.1:*/*result*`, expresando el separador de puerto con `:` literal y el puerto/ruta con comodines. No se asume que funciona hasta inspeccionar el JSON nuevo y observar la fixture.
+- Mantener la prueba aislada. Sin cambios en el runtime, `Cargo.toml` raíz, UI, `main`, respaldo, PR #4 ni árbol local.
