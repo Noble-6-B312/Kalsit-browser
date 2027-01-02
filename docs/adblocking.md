@@ -353,3 +353,8 @@ cargo run --manifest-path experiments/adblock-webkit-spike/Cargo.toml
 ### Primer resultado CI y corrección
 
 La primera ejecución del workflow (`53331955714`) se detuvo en compilación: `webkit6 0.6.1` referencia `gtk::Accessible`, que requiere habilitar `gtk4/v4_10`. El spike se ha alineado con el feature flag que ya usa el navegador principal. La siguiente ejecución debe confirmar que la compilación continúa y, después, ejecutar la fixture. Este ajuste solo afecta al crate aislado.
+
+
+### Segundo resultado CI — entorno de pantalla
+
+La ejecución `53332264902` compiló correctamente el spike, pero no inició la fixture: `xvfb-run` terminó con `xauth command not found`. El fallo pertenece al contenedor de CI, porque se instaló `xvfb` sin su dependencia auxiliar `xauth`. El workflow incorpora ahora ambos paquetes. Esto no demuestra todavía que WebKit acepte el filtro ni que funcionen bloqueo, excepción y regla cosmética; el motor sigue sin aprobarse hasta que la fixture pase.

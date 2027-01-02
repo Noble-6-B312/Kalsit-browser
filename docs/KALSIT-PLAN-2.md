@@ -1016,3 +1016,14 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - El navegador principal ya solicita `gtk4/v4_10`; se alineó el spike con esa configuración sin modificar dependencias principales.
 - El fallo coincide con un problema documentado en el empaquetado de `webkit6 0.6.1`, que se corrige solicitando `gtk4/v4_10` explícitamente.
 - La corrección dispara una nueva ejecución del workflow. No considerar validado el motor hasta que compile y pase la fixture de red/cosmética.
+
+
+## 02-01-2027 — Segundo resultado CI y corrección del entorno
+
+- HEAD de partida: `c7d79c60c981ceb01be758a8719c0c58502258e1` en `work/kalsit-consolidacion-2027`.
+- Segunda ejecución del workflow: `53332264902`. La compilación del spike terminó correctamente (`cargo build`, perfil dev).
+- La prueba funcional no llegó a iniciar WebKit: `xvfb-run: error: xauth command not found` (exit code 3). Es una dependencia del entorno virtual de pantalla, no un fallo de `adblock-rust`, de la conversión ni de WebKitGTK.
+- Corrección acotada: añadir el paquete Debian `xauth` a las dependencias del workflow. No se modifica el código del spike ni el `Cargo.toml` principal.
+- Se permite este CI puntual porque el usuario autorizó probar el spike en GitHub Actions; no convierte Actions en dependencia general del proyecto.
+- Resultado funcional: aún no probado. La siguiente ejecución debe demostrar carga del documento, bloqueo de `/blocked.js`, excepción de `/allowed.js` y ocultación cosmética comprobada por `/result?display=none`.
+- Sin cambios en `main`, respaldo, PR #4 ni árbol local.

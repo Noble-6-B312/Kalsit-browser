@@ -9,7 +9,7 @@
 > - Plataforma de desarrollo/prueba principal: Debian 13, KDE, Wayland.
 > - Editor habitual: Zed.
 > - Compilación y pruebas locales: las ejecuta el usuario.
-> - Restricciones: no modificar `main`, no crear PR ni fusionar ramas sin petición expresa y no usar ni depender de GitHub Actions.
+> - Restricciones: no modificar `main`, no crear PR ni fusionar ramas sin petición expresa. GitHub Actions no es una dependencia del desarrollo; se permite CI puntual y acotado cuando el usuario lo autorice expresamente.
 
 ## Cómo mantener este plan
 
@@ -116,7 +116,7 @@ Este estado refleja los datos comunicados y las revisiones anteriores; debe actu
 - [x] Proyecto Rust con GTK4/libadwaita y WebKitGTK.
 - [x] Rama de trabajo vigente: `work/kalsit-consolidacion-2027` (actualizada el 02-01-2027).
 - [x] Política de no tocar `main`.
-- [x] Política de no depender de GitHub Actions.
+- [x] Política de no depender de GitHub Actions para el desarrollo; CI puntual solo con autorización expresa del usuario.
 - [x] El usuario realiza la compilación y las pruebas en Debian.
 - [ ] Documentar con precisión las versiones efectivas de Rust, GTK, WebKitGTK y dependencias del entorno de compilación.
 - [ ] Revisar dependencias directas y transitivas, licencias, mantenimiento y superficie de ataque.
@@ -197,7 +197,7 @@ Por eso, la unidad de reutilización preferida será **una biblioteca, algoritmo
 - [x] Investigar `adblock-rust` como biblioteca Rust independiente y confirmar su licencia MPL-2.0 y capacidades de filtrado.
 - [x] Separar el motor reutilizable de la capa de producto Shields: filtros de red/cosméticos frente a controles por sitio, cookies, fingerprinting y otras protecciones específicas del navegador.
 - [x] Comparar la ruta de conversión de `adblock-rust` con el filtro de contenido nativo de WebKitGTK y registrar limitaciones y riesgos de compatibilidad.
-- [~] Evaluar la dependencia transitiva y realizar la prueba de integración mínima en Debian 13; primer CI detectó que `webkit6 0.6.1` necesita habilitar explícitamente `gtk4/v4_10` en el spike. Corregido en el experimento; pendiente repetir compilación y prueba funcional. Todavía no se añade al `Cargo.toml` principal.
+- [~] Evaluar la dependencia transitiva y realizar la prueba de integración mínima en Debian 13. CI ya compila el spike tras habilitar `gtk4/v4_10`; la ejecución funcional quedó bloqueada por una dependencia de entorno ausente (`xauth` para `xvfb-run`), no por el motor. Se añade `xauth` al workflow y se repetirá la fixture. Todavía no se añade al `Cargo.toml` principal.
 - [ ] Diseñar controles propios por sitio, contadores y gestión de listas una vez validado el backend.
 
 **Decisión:** reutilizar el motor `adblock-rust` si supera la prueba aislada; implementar la integración y la UI de Kalsit sobre WebKitGTK. No importar Brave Core, sus componentes C++/Chromium ni afirmar paridad completa con Shields.
