@@ -42,6 +42,7 @@ Cuando una función útil exista en código abierto escrito en C o C++:
 No copiar subsistemas completos ni asumir que una versión Linux de otro navegador es compatible con Kalsit. La compatibilidad de una función se demuestra por sus dependencias y contratos, no por el lenguaje en que fue escrita.
 
 **Referencias actuales:** Epiphany para integración GTK/WebKitGTK; Brave y adblock-rust para filtrado; Firefox para políticas de privacidad/permisos; Chromium para patrones de UX y funciones generales; Orion para estudiar límites de una arquitectura WebExtensions sobre WebKit. Son fuentes de investigación, no dependencias aprobadas automáticamente.
+
 # 1. Objetivo del proyecto
 
 Desarrollar **Kalsit**, un navegador de escritorio ligero, estable, seguro, eficiente y agradable de usar, construido en Rust con GTK4/libadwaita y WebKitGTK.
@@ -166,7 +167,7 @@ Por eso, la unidad de reutilización preferida será **una biblioteca, algoritmo
 
 ### GNOME Web / Epiphany
 
-- [ ] Revisar cómo integra WebKitGTK con GTK y GObject.
+- [x] Revisar su arquitectura general de integración WebKitGTK + GTK/GObject.
 - [ ] Estudiar permisos, descargas, historial, marcadores, privacidad y extensiones.
 - [ ] Identificar lógica independiente que pueda adaptarse a Rust.
 - [ ] Revisar licencia, dependencias y acoplamiento de cada componente elegido.
@@ -175,8 +176,8 @@ Por eso, la unidad de reutilización preferida será **una biblioteca, algoritmo
 
 ### Orion para Linux
 
-- [ ] Inspeccionar los componentes de perfiles, grupos de pestañas, bloqueo de contenido, contraseñas/autocompletado y extensiones.
-- [ ] Identificar qué partes son independientes y cuáles dependen de la arquitectura interna.
+- [x] Inspeccionar la arquitectura general, el modelo de extensiones y el estado archivado del proyecto.
+- [x] Identificar el fuerte acoplamiento del motor de extensiones con el core C++20, el puente WebKit y su infraestructura propia.
 - [ ] Comprobar la licencia del repositorio y la licencia individual de dependencias y componentes de terceros.
 - [ ] Verificar el estado real de mantenimiento, actividad y seguridad antes de basar una función en él.
 
@@ -184,7 +185,7 @@ Por eso, la unidad de reutilización preferida será **una biblioteca, algoritmo
 
 ### Firefox
 
-- [ ] Estudiar patrones maduros de permisos, privacidad, gestión de datos, historial, marcadores y UX.
+- [x] Revisar a nivel general sus patrones de permisos, privacidad, perfiles y gestión de datos.
 - [ ] Buscar bibliotecas o algoritmos independientes cuando se necesite código reutilizable.
 - [ ] Descartar como candidatos directos los componentes demasiado ligados a Gecko, XPCOM o servicios internos de Firefox.
 
@@ -192,7 +193,7 @@ Por eso, la unidad de reutilización preferida será **una biblioteca, algoritmo
 
 ### Brave
 
-- [ ] Investigar el uso de bibliotecas independientes para filtrado de anuncios y rastreadores.
+- [x] Investigar `adblock-rust` como biblioteca independiente para filtrado de anuncios y rastreadores.
 - [ ] Evaluar reglas por sitio y controles de privacidad.
 - [ ] Revisar licencias, dependencias y compatibilidad con WebKitGTK antes de adoptar cualquier componente.
 

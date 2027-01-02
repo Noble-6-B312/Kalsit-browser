@@ -62,28 +62,27 @@ Commits de referencia:
 3. Priorizar integración real de las preferencias por sitio solo tras confirmar qué mecanismos WebKitGTK permite controlar; mantener desactivados los controles sin backend.
 4. Retomar matriz de pruebas locales cuando el usuario lo decida; registrar commit y resultados exactos.
 5. Para cada función nueva, investigar primero soluciones existentes en WebKitGTK/GTK y proyectos de referencia; evaluar reimplementación Rust/FFI con licencia y acoplamiento documentados.
+
 ## 1. Resumen ejecutivo
 
 | Área | Estado | Observación |
 |---|---|---|
-| Rama de integración | En uso | `fix/compilacion`, derivada de `ui/pestanas-propias` |
-| CI | Aprobado en #509 | Formato, compilación, 157 pruebas y Clippy |
+| Rama de trabajo | En uso | `work/kalsit-consolidacion-2027` |
+| Verificación del HEAD actual | No verificada | Los resultados CI históricos no validan los commits posteriores; no usar Actions por ahora |
 | Permisos por sitio | Parcial | Backend presente; ciclo completo de UI por terminar |
 | Protección web | Parcial, navegación conectada | Runtime y bloqueo de destinos peligrosos integrados; preferencias del centro aún no conectadas |
 | Traducción del navegador | Parcial | Adaptador y estructuras; motor y enrutamiento integrados pendientes |
 | POC CT2RS | Separada | No mezclar ni sobrescribir con cambios remotos |
 | Perfiles | Base presente | Migración de identidad/rutas pendiente |
 | Descargas e historial | Requieren validación funcional | CI no sustituye pruebas manuales |
-| Consolidación de ramas | Pendiente | Recuperar cambios exclusivos de forma selectiva |
+| Consolidación | En curso | Trabajo concentrado en `work/kalsit-consolidacion-2027`; respaldo preservado |
 
 ## 2. Rama activa y verificación CI
 
-### Rama de trabajo
+### Registro histórico — rama `fix/compilacion` (31-12-2026)
 
-- `fix/compilacion` parte de `ui/pestanas-propias`.
-- Comparación confirmada: 19 commits por delante y 0 por detrás de `ui/pestanas-propias`.
-- No se ha modificado `main`, no se ha creado PR y no se ha realizado merge.
-- Mantener `fix/compilacion` como única rama de integración durante esta fase.
+- Estos datos describen una fase anterior y no el estado vigente: `fix/compilacion` partía de `ui/pestanas-propias` y estaba 19 commits por delante en aquella comparación.
+- ~~Mantener `fix/compilacion` como única rama de integración durante esta fase.~~ Decisión sustituida el 02-01-2027 por `work/kalsit-consolidacion-2027`.
 
 ### Última CI aprobada
 
