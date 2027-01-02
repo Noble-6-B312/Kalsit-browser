@@ -983,3 +983,17 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - **Archivos modificados en esta tanda:** `docs/adblocking.md`, `docs/KALSIT-PLAN.md` y `docs/KALSIT-PLAN-2.md`. Sin cambios funcionales ni dependencias añadidas.
 - Siguiente paso: crear un spike aislado y determinista para comprobar conversión y aplicación real en WebKitGTK 2.54.5, con fixture local de bloqueo, excepción, documento y cosmético. Mantener el runtime normal de Kalsit intacto hasta superar esa prueba.
 - No se ejecutaron `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni Actions. `main`, el respaldo, PR #4 y el árbol local permanecen intactos.
+
+
+## 02-01-2027 — Spike aislado de adblock-rust + WebKitGTK
+
+- HEAD de partida verificado: `2f6c8bcd1f4fa2d9af475a01a250025b0722ae27` en `work/kalsit-consolidacion-2027`. Se leyeron Plan 1, Plan 2 y `docs/adblocking.md` antes de editar.
+- Confirmación estática de APIs contra `adblock 0.14.0` y `webkit6 0.6.1`: `FilterSet::new(true)`, `add_filter_list`, `into_content_blocking` (feature `content-blocking`), `UserContentFilterStore::new/save_future/load_future` y `UserContentManager::add_filter`.
+- Archivos nuevos: `experiments/adblock-webkit-spike/Cargo.toml`, `src/main.rs` y `README.md`. El experimento mantiene las dependencias fuera del `Cargo.toml` y `Cargo.lock` raíz.
+- La fixture usa exclusivamente un servidor HTTP de loopback. La regla de host bloquea recursos, el conversor añade la excepción de documento principal, dos excepciones permiten `/allowed.js` y `/result`, y una regla cosmética oculta `.ad-slot`. La página informa el estilo calculado al servidor para comprobar el filtro cosmético desde fuera del DOM.
+- Criterio PASS esperado: `/index.html` y `/allowed.js` aparecen en el registro; `/blocked.js` no aparece; el navegador solicita `/result?display=none`. Cualquier resultado incompleto se muestra como tal en la ventana.
+- No se modificó el navegador principal ni sus dependencias; no se añadió una lista externa ni se realiza tráfico fuera de `127.0.0.1`.
+- La prueba está escrita, pero **no se ejecutó**: no afirmar compatibilidad funcional hasta que el usuario la corra en Debian 13/WebKitGTK 2.54.5.
+- Decisión UI registrada por petición del usuario: añadir más adelante el acceso/panel de Protección del sitio junto a la barra de direcciones y reutilizar `kalsit-dragon.svg` como marca visual; no copiar el diseño de Brave. No se modifica la UI todavía.
+- No se ejecutaron `cargo fmt/check/test/run` ni Actions. `main`, el respaldo, PR #4 y el árbol local permanecen intactos.
+- Siguiente paso: ejecutar el spike localmente, corregir según el resultado y solo después decidir si se aprueba el motor y se diseña el panel de protección.

@@ -326,3 +326,25 @@ References:
 
 This is a design proposal, not an implementation. The exact manager transition, restart recovery, and filesystem durability behavior still require a local Debian 13 test.
 
+
+
+## Isolated Debian compatibility spike
+
+A runnable experiment now lives at `experiments/adblock-webkit-spike/`. It is deliberately separate from the browser's root manifest and uses pinned `adblock = 0.14.0` (with `content-blocking`) and `webkit6 = 0.6.1`.
+
+The fixture has four rule cases:
+
+1. A broad loopback-host block rule, with the converter's generated first-party-document exception expected to preserve the main `/index.html` navigation.
+2. An explicit exception for `/allowed.js`, which must reach the fixture server.
+3. A blocked `/blocked.js`, which must not reach the fixture server.
+4. A cosmetic rule for `.ad-slot`; the page reports its computed `display` value to the local server, which must receive `/result?display=none`.
+
+All HTTP traffic is confined to a temporary server bound to `127.0.0.1`; no remote filter lists or external hosts are contacted. The experiment saves and reloads the converted JSON through `UserContentFilterStore`, then attaches the loaded filter to a `UserContentManager`.
+
+Run it from the repository root:
+
+```sh
+cargo run --manifest-path experiments/adblock-webkit-spike/Cargo.toml
+```
+
+**Status: implementation written, runtime validation pending.** The presence of the APIs in the published Rust bindings and the upstream converter is not proof that the generated JSON is accepted or that the four behaviors work on Debian 13's WebKitGTK 2.54.5. Do not add the dependency to the browser or enable production protection until the local fixture reports PASS. The spike is a compatibility test, not the production adblock engine or a full Shields implementation.

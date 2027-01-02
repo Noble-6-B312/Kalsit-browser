@@ -136,6 +136,7 @@ Este estado refleja los datos comunicados y las revisiones anteriores; debe actu
 ## Barra superior y menú
 
 - [~] La barra superior está parcialmente separada en `src/ui/toolbar.rs`; revisar su estado actual antes de modificarla.
+- [?] Diseñar un acceso visible a **Protección del sitio** junto a la barra de direcciones y un panel contextual con el estado y controles del sitio; reutilizar como marca el SVG existente `kalsit-dragon.svg`, sin copiar la iconografía ni la UI de Brave. La implementación visual espera a que el backend de filtrado supere el spike.
 - [~] El menú sigue construido principalmente desde `src/main.rs`; valorar su extracción a `src/ui/menu.rs` sin cambiar comportamiento en el mismo paso.
 - [ ] Resolver el recorte del menú que el usuario reportó.
 - [ ] Revisar duplicaciones y cascada de reglas en `assets/kalsit-ui.css`; consolidar solo después de comprobar qué regla prevalece.
@@ -196,7 +197,7 @@ Por eso, la unidad de reutilización preferida será **una biblioteca, algoritmo
 - [x] Investigar `adblock-rust` como biblioteca Rust independiente y confirmar su licencia MPL-2.0 y capacidades de filtrado.
 - [x] Separar el motor reutilizable de la capa de producto Shields: filtros de red/cosméticos frente a controles por sitio, cookies, fingerprinting y otras protecciones específicas del navegador.
 - [x] Comparar la ruta de conversión de `adblock-rust` con el filtro de contenido nativo de WebKitGTK y registrar limitaciones y riesgos de compatibilidad.
-- [~] Evaluar la dependencia transitiva y realizar la prueba de integración mínima en Debian 13; todavía no se añade al `Cargo.toml` principal.
+- [~] Evaluar la dependencia transitiva y realizar la prueba de integración mínima en Debian 13; se creó un spike aislado, aún pendiente de ejecución local, y todavía no se añade al `Cargo.toml` principal.
 - [ ] Diseñar controles propios por sitio, contadores y gestión de listas una vez validado el backend.
 
 **Decisión:** reutilizar el motor `adblock-rust` si supera la prueba aislada; implementar la integración y la UI de Kalsit sobre WebKitGTK. No importar Brave Core, sus componentes C++/Chromium ni afirmar paridad completa con Shields.
@@ -237,10 +238,10 @@ Primero se comprobará qué ofrece actualmente Kalsit y qué puede resolver WebK
 - [x] Revisar `WebKitUserContentFilterStore`, `UserContentFilter` y `UserContentManager` en la versión de bindings usada por Kalsit.
 - [x] Elegir una única ruta inicial: `adblock-rust` convierte reglas a content-blocking JSON y WebKitGTK aplica el filtro nativo. La extensión web-process queda como alternativa bloqueada por problemas de contexto/nullability y mayor coste operativo.
 - [x] Distinguir el `ThreatRuntime` antiphishing actual de la futura protección de anuncios/rastreadores; no duplicar ambos sistemas.
-- [~] Comparar cobertura de listas, actualización, excepciones por sitio, reglas cosméticas y consumo mediante un spike local reproducible.
+- [~] Comparar cobertura de listas, actualización, excepciones por sitio, reglas cosméticas y consumo mediante un spike local reproducible. Ya existe `experiments/adblock-webkit-spike/`, que convierte una fixture local con `adblock-rust 0.14.0`, la guarda/carga en WebKitGTK y comprueba documento, bloqueo, excepción y selector cosmético; falta que el usuario lo ejecute en Debian 13.
 - [ ] Diseñar controles transparentes por sitio, contadores y gestión de listas cuando el backend demuestre compatibilidad.
 
-**Decisión vigente:** `adblock-rust` es el candidato reutilizable; no añadir aún la dependencia al `Cargo.toml` principal. Primero validar en Debian 13 una fixture local de bloqueo de red, excepción, navegación del documento y selector cosmético. No prometer paridad con Brave Shields.
+**Decisión vigente:** `adblock-rust` es el candidato reutilizable; no añadir aún la dependencia al `Cargo.toml` principal. El spike está escrito, no validado en ejecución. No prometer paridad con Brave Shields.
 
 ## Contraseñas
 
