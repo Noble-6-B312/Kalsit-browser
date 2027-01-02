@@ -1,7 +1,6 @@
 //! Creación segura de pestañas relacionadas solicitadas por una página.
 
 use crate::{append_tab, TabCreationContext, TabOpenOptions};
-use super::gtk;
 use webkit6::prelude::*;
 
 /// Permite popups únicamente cuando WebKit informa de un gesto del usuario.
