@@ -367,6 +367,12 @@ Antes de crear un módulo:
 
 No introducir interfaces genéricas como `ContentBlockingBackend`, `PasswordStoreBackend` o `ExtensionBackend` hasta que exista una necesidad concreta y al menos una implementación real que justifique esa abstracción.
 
+### Estado de la extracción de runtime — 02-01-2027
+
+- [x] Extraer la inicialización de servicios compartidos desde `main.rs` a `src/browser_runtime.rs` (sesión persistente, contexto WebKit, política de notificaciones, permisos, runtime de amenazas, ajustes e historial).
+- [~] Mantener la composición de ventana y widgets GTK en `main.rs) bajo auditoría; identificar fronteras pequeñas antes de nuevas extracciones.
+- [ ] Evaluar si el estado de ventana que hoy conserva `BrowserController` debe separarse del runtime compartido. No crear una abstracción `BrowserWindow` hasta demostrar que reduce acoplamiento y no duplica estado.
+
 # 7. Interfaz y experiencia de usuario
 
 ## Lenguaje visual acordado
@@ -689,16 +695,15 @@ Los identificadores anteriores son referencias del historial compartido; confirm
 
 # 13. Próximo paso inmediato
 
-**Iniciar la auditoría técnica antes de cerrar el diseño definitivo del menú y las funciones avanzadas:**
+**Continuar la consolidación arquitectónica antes de añadir nuevas funciones:**
 
-1. Auditar dependencias, módulos y lenguajes reales de Kalsit.
-2. Revisar primero las capacidades nativas de WebKitGTK y Epiphany.
-3. Estudiar Orion por componentes, sin copiar su arquitectura completa.
-4. Continuar la evaluación aislada del motor de traducción (ct2rs/CTranslate2 + oneDNN) sin integrar dependencias en la aplicación; validar primero conversión de modelos, compilación y empaquetado en Debian.
-5. Comparar licencias, dependencias, consumo, integración y mantenimiento.
-6. Decidir qué funciones son viables y qué tecnología utilizar.
-7. Actualizar el menú y los ajustes conforme a las capacidades aprobadas.
-8. Después cerrar la tanda visual pendiente y validar localmente.
+1. Consultar ambos planes y comprobar el HEAD remoto antes de cada tanda.
+2. Revisar los bloques restantes de composición GTK dentro de `connect_activate` y clasificar sus dependencias, callbacks y estado compartido.
+3. Extraer una responsabilidad por tanda y reutilizar los módulos existentes cuando corresponda; no crear capas vacías ni mover grandes bloques por volumen.
+4. Evaluar si `BrowserController` mezcla estado de ventana y servicios compartidos, y decidir con evidencia si requiere una separación adicional.
+5. Después de estabilizar la composición, conectar las preferencias de protección por sitio a mecanismos reales de WebKitGTK y mantener inactivos los controles sin backend.
+6. Retomar las auditorías de componentes externos con la política de reimplementación Rust/FFI, revisando licencia, dependencias y acoplamiento.
+7. Programar la validación local del estado resultante cuando el usuario esté listo.
 
 **El plan es vivo:** iremos marcando, revisando y tachando tareas conforme exista evidencia. No se considera una promesa de que todas las funciones se implementarán; cada una debe superar la evaluación técnica antes de entrar en Kalsit.
 

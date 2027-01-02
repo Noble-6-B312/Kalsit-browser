@@ -22,7 +22,7 @@
 
 ### Ramas y límites
 - Rama activa: `work/kalsit-consolidacion-2027`.
-- HEAD de partida: `4bc273956a261b36bad0edf069e2c0c9c75e5685` — `Move external open handling into browser controller`.
+- HEAD vigente: `71d91dbbcb1fe1402bc0676c685f6b419dbeb533` — `Preserve shared permission manager interior mutability`.
 - Rama de respaldo: `backup/local-kalsit-2027`, no modificar.
 - `main` permanece intacta. No hacer merge, no borrar ramas y no alterar PR #4 sin autorización.
 - No usar GitHub Actions: cuota agotada. La compilación y las pruebas locales las ejecuta el usuario.
@@ -36,8 +36,9 @@
 - [x] Extraer creación de pestañas emergentes a `src/ui/popup.rs`.
 - [x] Extraer consulta de estado de permisos a `src/ui/permission_events.rs`.
 - [x] Extraer apertura de URI externa a `src/ui/browser_controller.rs`.
-- [~] Continuar reduciendo responsabilidades de `src/main.rs` con extracciones pequeñas y contratos explícitos. No mover bloques grandes sin inventariar dependencias y ciclos.
-- [ ] Separar con criterio el bootstrap/runtime de la composición de ventana; primero estudiar dependencias, no crear módulos vacíos.
+- [x] Extraer la inicialización de servicios compartidos a `src/browser_runtime.rs`: sesión persistente, contexto WebKit, política de notificaciones, permisos, runtime de amenazas, ajustes e historial.
+- [~] Continuar reduciendo responsabilidades de `src/main.rs` con extracciones pequeñas y contratos explícitos. La composición GTK de la ventana sigue principalmente en `main.rs`.
+- [~] Separar con criterio bootstrap/runtime de composición de ventana; la primera frontera ya existe, falta auditar y separar la composición UI sin crear módulos paralelos.
 
 Commits de referencia:
 - `7452301afdccd99e4595ef1ba65a2ae2da464f21` — contexto de creación de pestañas.
@@ -58,9 +59,9 @@ Commits de referencia:
 
 ### Próxima secuencia
 1. Seguir leyendo Plan 1 y Plan 2 antes de cada tanda.
-2. Continuar la auditoría del punto de entrada y separar responsabilidades de `src/main.rs` sin crear arquitectura paralela.
-3. Priorizar integración real de las preferencias por sitio solo tras confirmar qué mecanismos WebKitGTK permite controlar; mantener desactivados los controles sin backend.
-4. Retomar matriz de pruebas locales cuando el usuario lo decida; registrar commit y resultados exactos.
+2. Auditar los bloques restantes de composición GTK dentro de `connect_activate`; extraer una responsabilidad por vez y solo cuando sus dependencias y callbacks tengan una frontera clara.
+3. Después de estabilizar esa separación, integrar las preferencias de protección por sitio con mecanismos reales de WebKitGTK; mantener desactivados los controles sin backend.
+4. Retomar la matriz de pruebas locales cuando el usuario lo decida; registrar commit y resultados exactos.
 5. Para cada función nueva, investigar primero soluciones existentes en WebKitGTK/GTK y proyectos de referencia; evaluar reimplementación Rust/FFI con licencia y acoplamiento documentados.
 
 ## 1. Resumen ejecutivo
@@ -892,3 +893,17 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - `Cargo.toml` en el head mantiene paquete/binario `rhovian-browser` 0.1.0, edition 2024 y `rust-version=1.85`; añade libadwaita 0.9.2. La revisión de manifiesto no prueba que el entorno local compile.
 - Próximo paso seguro: comparar el árbol local del usuario con `fix/compilacion` y conservar sus cambios no subidos; luego ejecutar la matriz local con un perfil de prueba separado. En paralelo, si se requiere resolver la incertidumbre del PR, obtener la lista exacta de commits de `main` posteriores al ancestro común y revisar sus cambios antes de actualizar la rama. No hacer merge, reset, force-push ni limpieza.
 - No se modificó código funcional, no se tocó `main`, no se fusionó el PR, no se ejecutó CI y no se alteró el árbol local.
+
+### 02-01-2027 — Extracción inicial del runtime compartido
+
+- Punto de partida: `075ab818b099fbb00743f30f7e0135fefb125280`.
+- Commit de extracción: `6bc7ee57705f62fbc3d67d6d75992d2663bf3151` — `Extract shared browser runtime initialization`.
+- Corrección de ownership/interior mutability: `71d91dbbcb1fe1402bc0676c685f6b419dbeb533` — `Preserve shared permission manager interior mutability`.
+- Archivo nuevo: `src/browser_runtime.rs`. Añade `BrowserRuntime::initialize()` y un error de arranque con título/detalle. La inicialización agrupa sesión persistente, contexto WebKit, apertura del almacén de permisos, política de notificaciones, runtime de amenazas, ajustes e historial.
+- `src/main.rs` ahora solicita el runtime y conserva la composición de GTK, configuración del tema, habilitación de favicons, pestañas, marcadores y controles de ventana.
+- El helper del worker de amenazas se trasladó junto con la inicialización para mantener la responsabilidad y sus dependencias juntas.
+- Reducción de `src/main.rs`: 4.592 → 4.483 líneas (109 líneas netas menos); nuevo módulo de aproximadamente 165 líneas. La reducción no es por sí misma un criterio de calidad: se conserva la frontera por responsabilidad.
+- Revisión estática posterior: se corrigió explícitamente el tipo compartido del gestor de permisos a `Rc<RefCell<PermissionManager>>`, preservando el contrato usado por callbacks existentes.
+- No se ejecutó `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni GitHub Actions. La compilación y las pruebas siguen pendientes en Debian.
+- No se modificó `main`, la rama de respaldo, el PR #4 ni el árbol local.
+- Siguiente paso: revisar los bloques restantes de composición GTK y extraer únicamente límites claros, sin mover grandes secciones ni crear capas vacías.
