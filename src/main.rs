@@ -2522,67 +2522,8 @@ pub(crate) fn append_tab(
         }
     });
 
-    // A page may request a related browsing context via target=_blank/window.open().
-    let weak_tab_view_for_create = tab_view.downgrade();
-    let weak_tabs_for_create = Rc::downgrade(tabs);
-    let session_for_create = session.clone();
-    let settings_for_create = Rc::clone(settings);
-    let web_context_for_create = web_context.clone();
-    let permission_manager_for_create = Rc::clone(permission_manager);
-    let threat_runtime_for_create = Rc::clone(threat_runtime);
-    let active_for_create = Rc::clone(active_id);
-    let next_for_create = Rc::clone(next_id);
-    let controls_for_create = controls.clone();
-    let history_for_create = history.cloned();
-    let history_list_for_create = history_list.downgrade();
-    web_view.connect_create(move |source_view, navigation_action| {
-        if !navigation_action.is_user_gesture() {
-            return None;
-        }
-
-        let (Some(tab_view), Some(tabs), Some(history_list)) = (
-            weak_tab_view_for_create.upgrade(),
-            weak_tabs_for_create.upgrade(),
-            history_list_for_create.upgrade(),
-        ) else {
-            return None;
-        };
-
-        let popup = append_tab(
-            &TabCreationContext {
-                tab_view: &tab_view,
-                tabs: &tabs,
-                settings: &settings_for_create,
-                session: &session_for_create,
-                web_context: &web_context_for_create,
-                permission_manager: &permission_manager_for_create,
-                threat_runtime: &threat_runtime_for_create,
-                active_id: &active_for_create,
-                next_id: &next_for_create,
-                controls: &controls_for_create,
-                history: history_for_create.as_ref(),
-                history_list: &history_list,
-            },
-            TabOpenOptions {
-                related_source: Some(source_view),
-                defer_presentation: true,
-            },
-        );
-
-        let weak_page = popup.1;
-        let popup_view = popup.0;
-        let weak_tab_view = tab_view.downgrade();
-        popup_view.connect_ready_to_show(move |_| {
-            let (Some(page), Some(tab_view)) = (weak_page.upgrade(), weak_tab_view.upgrade())
-            else {
-                return;
-            };
-            page.set_visible(true);
-            let tab_page = tab_view.page(&page);
-            tab_view.set_selected_page(&tab_page);
-        });
-        Some(popup_view.upcast())
-    });
+    // Popup creation is isolated from the main tab-construction flow.
+    ui::popup::attach_create_event(&web_view, context);
 
     refresh_active(id, &Rc::downgrade(tabs), active_id, controls);
     (web_view, page.downgrade())

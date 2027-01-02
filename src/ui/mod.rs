@@ -7,6 +7,7 @@ pub(crate) mod controls;
 pub(crate) mod context_menu;
 pub(crate) mod tab_lifecycle;
 pub(crate) mod menu;
+pub(crate) mod popup;
 pub(crate) mod new_tab;
 pub(crate) mod toolbar;
 pub(crate) mod tabs;
