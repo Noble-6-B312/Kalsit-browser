@@ -1,12 +1,13 @@
 # Kalsit — Plan 2: auditoría, estado y consolidación
 
-> Documento complementario de `KALSIT-PLAN.md`. Aquí se registra el estado comprobado del repositorio, las auditorías técnicas, las ramas, los commits y el avance de consolidación. La hoja de ruta general y las decisiones de arquitectura permanecen en el Plan 1.
+> Documento operativo complementario de [Plan 1](KALSIT-PLAN.md). Este documento registra evidencia, auditorías, estado remoto, ramas, commits, validaciones y consolidación.
 >
 > - Repositorio: `Noble-6-B312/Kalsit-browser`
-> - Rama activa de integración: `fix/compilacion`
-> - Rama estable: `main`
-> - Última actualización inicial: 31-12-2026
-> - Este documento no autoriza merges, PR, eliminación de ramas ni cambios en archivos locales.
+> - Rama única de trabajo vigente: `work/kalsit-consolidacion-2027`
+> - Rama de respaldo inmutable: `backup/local-kalsit-2027`
+> - `main` intacta; PR #4 no se fusiona ni se modifica sin autorización.
+> - Última actualización: 02-01-2027
+> - El árbol local del usuario no se sobrescribe ni se sincroniza automáticamente.
 
 ## Cómo usar este documento
 
@@ -17,6 +18,50 @@
 - Actualizar las secciones existentes; no crear registros paralelos para el mismo tema.
 - El Plan 1 conserva objetivos, arquitectura, reglas de las 4 D y decisiones técnicas generales.
 
+## Estado vigente — 02-01-2027 (prevalece sobre auditorías históricas anteriores)
+
+### Ramas y límites
+- Rama activa: `work/kalsit-consolidacion-2027`.
+- HEAD de partida: `4bc273956a261b36bad0edf069e2c0c9c75e5685` — `Move external open handling into browser controller`.
+- Rama de respaldo: `backup/local-kalsit-2027`, no modificar.
+- `main` permanece intacta. No hacer merge, no borrar ramas y no alterar PR #4 sin autorización.
+- No usar GitHub Actions: cuota agotada. La compilación y las pruebas locales las ejecuta el usuario.
+- No modificar ni sincronizar el árbol local del usuario; es una fuente distinta y debe compararse explícitamente antes de cualquier actualización.
+
+### Refactors completados en la rama activa
+- [x] Introducir `TabCreationContext` y `TabOpenOptions` para reducir argumentos de creación de pestañas.
+- [x] Extraer el menú contextual a `src/ui/context_menu.rs`.
+- [x] Extraer eventos de navegación/ciclo de vida, título/favicon y captura a `src/ui/tab_lifecycle.rs`.
+- [x] Extraer cierre de pestañas a `src/ui/tabs.rs`.
+- [x] Extraer creación de pestañas emergentes a `src/ui/popup.rs`.
+- [x] Extraer consulta de estado de permisos a `src/ui/permission_events.rs`.
+- [x] Extraer apertura de URI externa a `src/ui/browser_controller.rs`.
+- [~] Continuar reduciendo responsabilidades de `src/main.rs` con extracciones pequeñas y contratos explícitos. No mover bloques grandes sin inventariar dependencias y ciclos.
+- [ ] Separar con criterio el bootstrap/runtime de la composición de ventana; primero estudiar dependencias, no crear módulos vacíos.
+
+Commits de referencia:
+- `7452301afdccd99e4595ef1ba65a2ae2da464f21` — contexto de creación de pestañas.
+- `37fb2bbdc99348d49f465fcaf748952b639e13d5` — menú contextual.
+- `40ea228313a2cef7abb6f9b9cd48514d806eea282` — ciclo de navegación.
+- `ad0da959f965b55088223630e314fb81514d81cb` — título/favicon.
+- `6bfffd2373ee35d768ddaff7e3c4ca2f7a6fb565` — captura multimedia.
+- `4059ceb4515cb1b3d30798acb4c58ec8a9c5d7ab` — cierre de pestaña.
+- `c35b7ce` — creación de pestañas relacionadas para popups.
+- `a688e7abda30b1e4917e9520e836543423b93046` — consulta de estado de permisos.
+- `4bc273956a261b36bad0edf069e2c0c9c75e5685` — apertura de URI externa.
+
+### Verificación y limitaciones
+- Las extracciones anteriores se revisaron estáticamente en GitHub; no se ejecutaron compilación ni pruebas en el equipo del usuario para estos commits.
+- No afirmar que el estado actual compila o funciona hasta recibir evidencia local del usuario.
+- La antigua referencia de rama activa a `fix/compilacion` queda **obsoleta**; se conserva en las entradas históricas únicamente para entender auditorías anteriores.
+- Los antiguos estados del PR #4, CI #477/#485/#509 y snapshots de `fix/compilacion` son históricos y no describen el HEAD actual.
+
+### Próxima secuencia
+1. Seguir leyendo Plan 1 y Plan 2 antes de cada tanda.
+2. Continuar la auditoría del punto de entrada y separar responsabilidades de `src/main.rs` sin crear arquitectura paralela.
+3. Priorizar integración real de las preferencias por sitio solo tras confirmar qué mecanismos WebKitGTK permite controlar; mantener desactivados los controles sin backend.
+4. Retomar matriz de pruebas locales cuando el usuario lo decida; registrar commit y resultados exactos.
+5. Para cada función nueva, investigar primero soluciones existentes en WebKitGTK/GTK y proyectos de referencia; evaluar reimplementación Rust/FFI con licencia y acoplamiento documentados.
 ## 1. Resumen ejecutivo
 
 | Área | Estado | Observación |

@@ -1,10 +1,10 @@
 # Kalsit — Plan maestro de desarrollo
 
-> **Documento único de seguimiento.** Este archivo sustituye los planes anteriores de Kalsit; no mantener hojas de ruta paralelas.
+> **Plan maestro vigente.** Define objetivos, arquitectura, decisiones y hoja de ruta. [Plan 2](KALSIT-PLAN-2.md) es su complemento operativo: auditorías, estado comprobado, ramas, commits y consolidación. No crear planes paralelos.
 >
-> **Seguimiento técnico:** las auditorías, el estado de las ramas, los commits y la consolidación se registran en [Plan 2](KALSIT-PLAN-2.md).
->
-> - Rama de trabajo: `ui/pestanas-propias`
+> - Rama de trabajo vigente: `work/kalsit-consolidacion-2027`
+> - Rama de respaldo inmutable: `backup/local-kalsit-2027`
+> - `main` permanece intacta; no fusionar ni eliminar ramas sin autorización.
 > - Repositorio: `Noble-6-B312/Kalsit-browser`
 > - Plataforma de desarrollo/prueba principal: Debian 13, KDE, Wayland.
 > - Editor habitual: Zed.
@@ -18,11 +18,30 @@
 - `[ ]` pendiente.
 - `[?]` requiere investigación o decisión antes de implementarse.
 - No marcar una función como terminada solo porque existe un botón o callback.
-- Actualizar este documento al cerrar cada tanda: archivos, commit, comprobaciones, limitaciones y siguiente paso.
+- Antes de cada tanda, leer este plan y Plan 2; comprobar el estado remoto vigente y las decisiones previas.
+- Actualizar ambos documentos al cerrar cada tanda: Plan 1 para decisiones/roadmap; Plan 2 para evidencia, archivos, commits, comprobaciones, limitaciones y siguiente paso.
+- Marcar `[x]` lo completado con evidencia; usar `[~]` si falta validación; tachar (`~~texto~~`) o mover a historial lo obsoleto, duplicado o descartado, indicando brevemente el motivo.
+- No borrar decisiones históricas útiles ni convertir inspecciones estáticas en pruebas ejecutadas.
 - Cuando una decisión cambie, actualizar la sección correspondiente en lugar de conservar instrucciones contradictorias.
 
 ---
 
+## Política permanente de investigación y reimplementación
+
+Antes de diseñar una función, consultar este plan y Plan 2, revisar qué existe ya en Kalsit y estudiar si WebKitGTK, GTK o una biblioteca independiente resuelven la necesidad.
+
+Cuando una función útil exista en código abierto escrito en C o C++:
+
+1. Inspeccionar su implementación y delimitar el algoritmo o responsabilidad que interesa.
+2. Revisar licencia, atribuciones, dependencias, mantenimiento, seguridad y acoplamiento con el motor/arquitectura original.
+3. Preferir una reimplementación idiomática en Rust cuando sea viable y su coste de mantenimiento sea razonable.
+4. Usar FFI/interoperabilidad para conservar el componente original solo cuando reescribirlo no compense y la frontera sea estable y segura.
+5. Usar herramientas de traducción automática de código únicamente como ayuda; el resultado requiere revisión, pruebas y adaptación, nunca se considera Rust seguro por conversión automática.
+6. Comparar comportamiento y rendimiento con casos verificables antes de dar la función por terminada.
+
+No copiar subsistemas completos ni asumir que una versión Linux de otro navegador es compatible con Kalsit. La compatibilidad de una función se demuestra por sus dependencias y contratos, no por el lenguaje en que fue escrita.
+
+**Referencias actuales:** Epiphany para integración GTK/WebKitGTK; Brave y adblock-rust para filtrado; Firefox para políticas de privacidad/permisos; Chromium para patrones de UX y funciones generales; Orion para estudiar límites de una arquitectura WebExtensions sobre WebKit. Son fuentes de investigación, no dependencias aprobadas automáticamente.
 # 1. Objetivo del proyecto
 
 Desarrollar **Kalsit**, un navegador de escritorio ligero, estable, seguro, eficiente y agradable de usar, construido en Rust con GTK4/libadwaita y WebKitGTK.
@@ -94,7 +113,7 @@ Este estado refleja los datos comunicados y las revisiones anteriores; debe actu
 ## Base técnica y entorno
 
 - [x] Proyecto Rust con GTK4/libadwaita y WebKitGTK.
-- [x] Rama de trabajo definida: `ui/pestanas-propias`.
+- [x] Rama de trabajo vigente: `work/kalsit-consolidacion-2027` (actualizada el 02-01-2027).
 - [x] Política de no tocar `main`.
 - [x] Política de no depender de GitHub Actions.
 - [x] El usuario realiza la compilación y las pruebas en Debian.
