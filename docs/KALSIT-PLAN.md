@@ -2587,3 +2587,11 @@ El filtro del historial debe derivarse del `GtkEntry` del panel que lo presenta,
 No se copiará código de Epiphany. Se adopta únicamente el patrón de propiedad/callbacks; su código está bajo GPL-3.0-or-later y cualquier reutilización futura de código requeriría una revisión de licencia y atribución independiente.
 
 **Fuentes:** [Epiphany HACKING.md](https://github.com/GNOME/epiphany/blob/main/HACKING.md), [ephy-window.c](https://github.com/GNOME/epiphany/blob/main/src/ephy-window.c), [ephy-tab-view.c](https://github.com/GNOME/epiphany/blob/main/src/ephy-tab-view.c).
+
+
+### Implementación de propiedad de UI por ventana (02-01-2027)
+
+- Se eliminó el singleton `CUSTOM_TAB_STRIP` y la referencia débil de la tira personalizada se transporta explícitamente en `TabCreationContext`. Cada callback de pestaña refresca únicamente la tira asociada a su ventana.
+- La ventana principal y `BrowserController` conservan su propia referencia débil; las ventanas secundarias que usan `AdwTabBar` pasan `None`. La creación de popups propaga el mismo contexto propietario.
+- Se eliminó `HISTORY_FILTER`; `refresh_history_list` recibe el texto del `GtkEntry` que contiene la búsqueda. El campo de búsqueda es ahora la única fuente de verdad.
+- Esta es una corrección acotada de propiedad, no una extracción general de ventanas. El registro de ventanas permanece aplazado hasta que exista una necesidad concreta.

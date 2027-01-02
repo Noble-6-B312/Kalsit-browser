@@ -26,6 +26,7 @@ pub(crate) struct BrowserController {
     pub(crate) controls: Controls,
     pub(crate) history: Rc<RefCell<VisitHistory>>,
     pub(crate) history_list: gtk::Box,
+    pub(crate) tab_strip: gtk::glib::WeakRef<gtk::Box>,
     pub(crate) settings: Rc<RefCell<settings::BrowserSettings>>,
 }
 
@@ -92,6 +93,7 @@ impl BrowserController {
                     controls: &self.controls,
                     history: Some(&self.history),
                     history_list: &self.history_list,
+                    tab_strip: Some(&self.tab_strip),
                 },
                 crate::TabOpenOptions { related_source: None, defer_presentation: false },
             );

@@ -21,6 +21,7 @@ pub(crate) fn attach_create_event(
     let controls = context.controls.clone();
     let history = context.history.cloned();
     let weak_history_list = context.history_list.downgrade();
+    let tab_strip = context.tab_strip.cloned();
 
     web_view.connect_create(move |source_view, navigation_action| {
         if !navigation_action.is_user_gesture() {
@@ -49,6 +50,7 @@ pub(crate) fn attach_create_event(
                 controls: &controls,
                 history: history.as_ref(),
                 history_list: &history_list,
+                tab_strip: tab_strip.as_ref(),
             },
             TabOpenOptions {
                 related_source: Some(source_view),

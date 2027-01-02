@@ -959,3 +959,14 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - Posponer el registro de ventanas hasta que exista una necesidad funcional concreta de enrutar aperturas externas o coordinar cierre/limpieza entre ventanas. No introducir una abstracción solo para imitar Epiphany.
 - Archivos previstos para la corrección de la tira: `src/main.rs`, `src/ui/browser_controller.rs` y `src/ui/popup.rs` (este último solo si el contexto requiere propagación explícita). El filtro del historial se limita a `src/main.rs`. Antes de editar, enumerar y revisar todos los constructores de `TabCreationContext`.
 - Estado: investigación y revisión estática únicamente; no se modificó código funcional ni se ejecutaron `cargo fmt/check/test/run` o Actions.
+
+
+### 02-01-2027 — Corrección de estado UI global tras estudiar Epiphany
+
+- Punto de partida: commit documental `04ed9c26990aa34ce62a3e79990dc3b56c36aa2c` (comparación con `EphyWindow`/`EphyTabView`).
+- Archivos modificados: `src/main.rs`, `src/ui/browser_controller.rs` y `src/ui/popup.rs`; ambos planes se actualizan en este commit.
+- `CUSTOM_TAB_STRIP` deja de ser un `thread_local!`. `TabCreationContext` recibe una referencia débil opcional a la tira personalizada propietaria; `append_tab` captura esa referencia y solo refresca esa tira. La ventana secundaria, que utiliza `AdwTabBar`, pasa `None`. `BrowserController` retiene la referencia débil de la tira principal y el flujo de popups la propaga.
+- `HISTORY_FILTER` se elimina. `refresh_history_list` recibe el texto actual del campo de búsqueda; al abrir el popover se lee ese mismo `GtkEntry` y al limpiar historial se refresca con consulta vacía.
+- Revisión estática de la transformación: se actualizaron los siete literales de `TabCreationContext` en `main.rs`, el contexto del controlador y el contexto anidado de popups; no quedan referencias a `CUSTOM_TAB_STRIP` ni `HISTORY_FILTER`.
+- No se ejecutaron `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni GitHub Actions. Se requiere validación local antes de considerar el cambio verificado.
+- `main`, el respaldo, el PR #4 y el árbol local permanecen intactos.

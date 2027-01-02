@@ -377,6 +377,7 @@ fn open_secondary_window(context: SecondaryWindowContext<'_>) {
                 controls: &controls_for_new_tab,
                 history: Some(&history_for_new_tab),
                 history_list: &history_list_for_new_tab,
+                tab_strip: None,
             },
             TabOpenOptions {
                 related_source: None,
@@ -399,6 +400,7 @@ fn open_secondary_window(context: SecondaryWindowContext<'_>) {
                 controls: &controls,
                 history: Some(&history),
                 history_list: history_list,
+                tab_strip: None,
             },
             TabOpenOptions {
                 related_source: None,
@@ -831,10 +833,6 @@ fn toggle_bookmark_bar(bar: &gtk::ScrolledWindow) {
     }
 }
 
-thread_local! {
-    static HISTORY_FILTER: RefCell<String> = const { RefCell::new(String::new()) };
-}
-
 fn icon_action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     let button = gtk::Button::new();
     let image = gtk::Image::from_icon_name(icon_name);
@@ -911,11 +909,12 @@ pub(crate) fn refresh_history_list(
     history: &Rc<RefCell<VisitHistory>>,
     tabs: &Weak<RefCell<HashMap<u32, TabRecord>>>,
     active_id: &Rc<Cell<u32>>,
+    query: &str,
 ) {
     while let Some(child) = container.first_child() {
         container.remove(&child);
     }
-    let query = HISTORY_FILTER.with(|filter| filter.borrow().to_lowercase());
+    let query = query.to_lowercase();
     let entries: Vec<String> = history
         .borrow()
         .entries()
@@ -1268,11 +1267,6 @@ fn refresh_bookmark_manager(
         row.append(&remove);
         container.append(&row);
     }
-}
-
-thread_local! {
-    static CUSTOM_TAB_STRIP: RefCell<Option<gtk::glib::WeakRef<gtk::Box>>> =
-        const { RefCell::new(None) };
 }
 
 pub(crate) fn kalsit_asset_image(name: &str, size: i32) -> gtk::Image {
@@ -1761,6 +1755,7 @@ pub(crate) struct TabCreationContext<'a> {
     pub(crate) controls: &'a Controls,
     pub(crate) history: Option<&'a Rc<RefCell<VisitHistory>>>,
     pub(crate) history_list: &'a gtk::Box,
+    pub(crate) tab_strip: Option<&'a gtk::glib::WeakRef<gtk::Box>>,
 }
 
 /// Per-opening behavior that must remain specific to each new tab.
@@ -1775,7 +1770,7 @@ pub(crate) fn append_tab(
 ) -> (webkit6::WebView, gtk::glib::WeakRef<gtk::Box>) {
     let TabCreationContext {
         tab_view, tabs, settings, session, web_context, permission_manager,
-        threat_runtime, active_id, next_id, controls, history, history_list,
+        threat_runtime, active_id, next_id, controls, history, history_list, tab_strip,
     } = context;
     let TabOpenOptions { related_source, defer_presentation } = options;
     let id = allocate_tab_id(tabs, next_id);
@@ -1850,13 +1845,13 @@ pub(crate) fn append_tab(
     );
 
     let weak_tab_view_for_strip = tab_view.downgrade();
+    let weak_tab_strip = tab_strip.cloned();
     let refresh_strip: Rc<dyn Fn()> = Rc::new(move || {
-        if let Some(tab_view) = weak_tab_view_for_strip.upgrade() {
-            CUSTOM_TAB_STRIP.with(|stored| {
-                if let Some(strip) = stored.borrow().as_ref().and_then(|weak| weak.upgrade()) {
-                    refresh_custom_tab_strip(&tab_view, &strip);
-                }
-            });
+        if let (Some(tab_view), Some(strip)) = (
+            weak_tab_view_for_strip.upgrade(),
+            weak_tab_strip.as_ref().and_then(|weak| weak.upgrade()),
+        ) {
+            refresh_custom_tab_strip(&tab_view, &strip);
         }
     });
     ui::tab_lifecycle::attach_title_and_favicon_events(
@@ -2175,12 +2170,17 @@ fn main() -> gtk::glib::ExitCode {
         let tabs_for_popover = Rc::downgrade(&tabs);
         let active_for_popover = Rc::clone(&active_id);
         let history_list_for_popover = history_list.downgrade();
+        let history_search_for_popover = history_search.downgrade();
         history_popover.connect_show(move |_| {
             if let (Some(list), Some(tabs)) =
                 (history_list_for_popover.upgrade(), tabs_for_popover.upgrade())
             {
+                let query = history_search_for_popover
+                    .upgrade()
+                    .map(|entry| entry.text().to_string())
+                    .unwrap_or_default();
                 refresh_history_list(
-                    &list, &history_for_popover, &Rc::downgrade(&tabs), &active_for_popover,
+                    &list, &history_for_popover, &Rc::downgrade(&tabs), &active_for_popover, &query,
                 );
             }
         });
@@ -2189,11 +2189,11 @@ fn main() -> gtk::glib::ExitCode {
         let tabs_for_search = Rc::downgrade(&tabs);
         let active_for_search = Rc::clone(&active_id);
         history_search.connect_changed(move |entry| {
-            HISTORY_FILTER.with(|filter| *filter.borrow_mut() = entry.text().to_string());
+            let query = entry.text().to_string();
             if let (Some(list), Some(tabs)) =
                 (history_list_for_search.upgrade(), tabs_for_search.upgrade()) {
                 refresh_history_list(
-                    &list, &history_for_search, &Rc::downgrade(&tabs), &active_for_search,
+                    &list, &history_for_search, &Rc::downgrade(&tabs), &active_for_search, &query,
                 );
             }
         });
@@ -2226,14 +2226,13 @@ fn main() -> gtk::glib::ExitCode {
                             show_alert(Some(parent), "No se pudo borrar el historial guardado", &error);
                         }
                     }
-                    HISTORY_FILTER.with(|filter| filter.borrow_mut().clear());
                     if let Some(search) = search_for_confirm.upgrade() {
                         search.set_text("");
                     }
                     if let (Some(list), Some(tabs)) =
                         (list_for_confirm.upgrade(), tabs_for_confirm.upgrade()) {
                         refresh_history_list(
-                            &list, &history_for_confirm, &Rc::downgrade(&tabs), &active_for_confirm,
+                            &list, &history_for_confirm, &Rc::downgrade(&tabs), &active_for_confirm, "",
                         );
                     }
                 },
@@ -2274,11 +2273,7 @@ fn main() -> gtk::glib::ExitCode {
         tab_strip_scroll.set_vexpand(false);
         tab_strip_scroll.add_css_class("kalsit-tab-strip-scroll");
         tab_strip_scroll.set_child(Some(&tab_strip));
-        CUSTOM_TAB_STRIP.with(|stored| {
-            let weak = gtk::glib::WeakRef::new();
-            weak.set(Some(&tab_strip));
-            *stored.borrow_mut() = Some(weak);
-        });
+        let tab_strip_ref = tab_strip.downgrade();
         let strip_for_pages = tab_strip.downgrade();
         tab_view.connect_n_pages_notify(move |view| {
             if let Some(strip) = strip_for_pages.upgrade() {
@@ -2962,6 +2957,7 @@ fn main() -> gtk::glib::ExitCode {
         let controls_for_new_tab = controls.clone();
         let history_for_new_tab = Rc::clone(&history);
         let history_list_for_new_tab = history_list.clone();
+    let tab_strip_for_new_tab = tab_strip_ref.clone();
         new_tab.connect_clicked(move |_| {
             append_tab(
             &TabCreationContext {
@@ -2977,6 +2973,7 @@ fn main() -> gtk::glib::ExitCode {
                 controls: &controls_for_new_tab,
                 history: Some(&history_for_new_tab),
                 history_list: &history_list_for_new_tab,
+                tab_strip: Some(&tab_strip_for_new_tab),
             },
             TabOpenOptions {
                 related_source: None,
@@ -2997,6 +2994,7 @@ fn main() -> gtk::glib::ExitCode {
         let controls_for_menu = controls.clone();
         let history_for_menu = Rc::clone(&history);
         let history_list_for_menu = history_list.clone();
+    let tab_strip_for_menu = tab_strip_ref.clone();
         let menu_popover_for_new_tab = main_menu.clone();
         menu_new_tab.connect_clicked(move |_| {
             append_tab(
@@ -3013,6 +3011,7 @@ fn main() -> gtk::glib::ExitCode {
                 controls: &controls_for_menu,
                 history: Some(&history_for_menu),
                 history_list: &history_list_for_menu,
+                tab_strip: Some(&tab_strip_for_menu),
             },
             TabOpenOptions {
                 related_source: None,
@@ -3054,6 +3053,7 @@ fn main() -> gtk::glib::ExitCode {
         let next_for_private = Rc::clone(&next_id);
         let controls_for_private = controls.clone();
         let history_list_for_private = history_list.clone();
+    let tab_strip_for_private = tab_strip_ref.clone();
         let menu_for_private = main_menu.clone();
         menu_incognito.connect_clicked(move |_| {
             let session = profile::create_ephemeral_session();
@@ -3082,6 +3082,7 @@ fn main() -> gtk::glib::ExitCode {
                 controls: &controls_for_private,
                 history: None,
                 history_list: &history_list_for_private,
+                tab_strip: Some(&tab_strip_for_private),
             },
             TabOpenOptions {
                 related_source: None,
@@ -3702,6 +3703,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
         let controls_for_keys = controls.clone();
         let history_for_keys = Rc::clone(&history);
         let history_list_for_keys = history_list.clone();
+        let tab_strip_for_keys = tab_strip_ref.clone();
         let history_popover_for_keys = history_popover.clone();
         let downloads_popover_for_keys = downloads_popover.clone();
         let bookmarks_popover_for_keys = bookmarks_popover.clone();
@@ -3831,6 +3833,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
                 controls: &controls_for_keys,
                 history: Some(&history_for_keys),
                 history_list: &history_list_for_keys,
+                tab_strip: Some(&tab_strip_for_keys),
             },
             TabOpenOptions {
                 related_source: None,
@@ -3902,6 +3905,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
                 controls: &controls,
                 history: Some(&history),
                 history_list: &history_list,
+                tab_strip: Some(&tab_strip_ref),
             },
             TabOpenOptions {
                 related_source: None,
@@ -3918,7 +3922,9 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
         window.present();
         *controller.borrow_mut() = Some(BrowserController {
             window, tab_view, tabs, session, web_context,
-            permission_manager, threat_runtime, active_id, next_id, controls, history, history_list, settings,
+            permission_manager, threat_runtime, active_id, next_id, controls, history, history_list,
+            tab_strip: tab_strip_ref,
+            settings,
         });
         });
     }
