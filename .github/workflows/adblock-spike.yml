@@ -1,0 +1,54 @@
+name: Adblock WebKit spike
+
+on:
+  push:
+    branches:
+      - work/kalsit-consolidacion-2027
+    paths:
+      - 'experiments/adblock-webkit-spike/**'
+      - '.github/workflows/adblock-spike.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adblock-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  debian-13-webkit:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 20
+    steps:
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential \
+            ca-certificates \
+            curl \
+            git \
+            libgtk-4-dev \
+            libwebkitgtk-6.0-dev \
+            pkg-config \
+            xvfb
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install stable Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Show toolchain and WebKit
+        run: |
+          rustc --version
+          cargo --version
+          pkg-config --modversion webkitgtk-6.0
+      - name: Build isolated spike
+        run: cargo build --manifest-path experiments/adblock-webkit-spike/Cargo.toml
+      - name: Run local filter fixture under virtual display
+        env:
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1'
+        run: |
+          timeout 90s xvfb-run -a --server-args="-screen 0 1280x800x24" \
+            cargo run --manifest-path experiments/adblock-webkit-spike/Cargo.toml

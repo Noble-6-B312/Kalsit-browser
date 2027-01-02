@@ -168,8 +168,8 @@ fn main() {
         let (json, rule_count) = match compile_fixture_rules() {
             Ok(result) => result,
             Err(error) => {
-                status.set_text(&format!("CONVERSION FAILED: {error}"));
-                return;
+                eprintln!("CONVERSION FAILED: {error}");
+                std::process::exit(1);
             }
         };
 
@@ -179,8 +179,8 @@ fn main() {
 
         let store_path = std::env::temp_dir().join("kalsit-adblock-webkit-spike");
         if let Err(error) = std::fs::create_dir_all(&store_path) {
-            status.set_text(&format!("Could not create filter store: {error}"));
-            return;
+            eprintln!("Could not create filter store: {error}");
+            std::process::exit(1);
         }
         let store = webkit6::UserContentFilterStore::new(
             store_path.to_string_lossy().as_ref(),
@@ -191,6 +191,7 @@ fn main() {
         let status_for_task = status.clone();
         let requests_for_task = Arc::clone(&requests);
         let page_uri_for_task = page_uri.clone();
+        let app_for_task = app.clone();
 
         gtk::glib::MainContext::default().spawn_local(async move {
             let filter_result = async {
@@ -202,10 +203,8 @@ fn main() {
             let filter = match filter_result {
                 Ok(filter) => filter,
                 Err(error) => {
-                    status_for_task.set_text(&format!(
-                        "WEBKIT FILTER STORE FAILED: {error}"
-                    ));
-                    return;
+                    eprintln!("WEBKIT FILTER STORE FAILED: {error}");
+                    std::process::exit(1);
                 }
             };
 
@@ -215,7 +214,8 @@ fn main() {
             );
             view_for_task.load_uri(&page_uri_for_task);
 
-            let deadline = Instant::now() + Duration::from_secs(10);
+            let deadline = Instant::now() + Duration::from_secs(15);
+            let app_for_timer = app_for_task.clone();
             gtk::glib::timeout_add_local(Duration::from_millis(250), move || {
                 let seen = requests_for_task
                     .lock()
@@ -239,6 +239,7 @@ fn main() {
                         "PASS — main document loaded; blocked.js was not requested; allowed.js loaded; .ad-slot is hidden.",
                     );
                     println!("PASS — observed local requests: {seen:?}");
+                    app_for_timer.quit();
                     return gtk::glib::ControlFlow::Break;
                 }
 
@@ -247,7 +248,7 @@ fn main() {
                         "INCOMPLETE — observed requests: {seen:?}. Expected /index.html, /allowed.js and /result?display=none; /blocked.js must be absent."
                     ));
                     eprintln!("INCOMPLETE — observed local requests: {seen:?}");
-                    return gtk::glib::ControlFlow::Break;
+                    std::process::exit(1);
                 }
 
                 gtk::glib::ControlFlow::Continue

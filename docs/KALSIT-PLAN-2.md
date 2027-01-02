@@ -997,3 +997,13 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - Decisión UI registrada por petición del usuario: añadir más adelante el acceso/panel de Protección del sitio junto a la barra de direcciones y reutilizar `kalsit-dragon.svg` como marca visual; no copiar el diseño de Brave. No se modifica la UI todavía.
 - No se ejecutaron `cargo fmt/check/test/run` ni Actions. `main`, el respaldo, PR #4 y el árbol local permanecen intactos.
 - Siguiente paso: ejecutar el spike localmente, corregir según el resultado y solo después decidir si se aprueba el motor y se diseña el panel de protección.
+
+
+## 02-01-2027 — Preparación de GitHub Actions para el spike
+
+- Se confirmó en el historial que el workflow CI existente tuvo ejecuciones exitosas el 1 de enero de 2027. El repositorio es público y el workflow usa un runner estándar GitHub-hosted, que GitHub documenta como gratuito e independiente de la cuota mensual de minutos.
+- El CI existente no cubría la rama de consolidación; además, su workflow principal ignora cambios documentales y solo ejecuta en `main` y `fix/compilacion`.
+- Se añadió `.github/workflows/adblock-spike.yml`, limitado a cambios del experimento en `work/kalsit-consolidacion-2027`. Usa Debian Trixie, WebKitGTK 6.0, GTK4 y Xvfb para compilar y ejecutar la fixture local sin pantalla física.
+- Se ajustó el spike para devolver código de salida distinto de cero si falla la conversión, la carga del filtro o cualquiera de las cuatro comprobaciones; termina normalmente tras PASS para que CI no quede colgado.
+- El commit que incorpora este workflow debe disparar la ejecución automáticamente. El resultado todavía no se conoce en el momento de registrar este cambio.
+- El workflow no ejecuta el CI completo del navegador ni modifica `main`, el respaldo o PR #4. No se ejecuta nada en el árbol local.
