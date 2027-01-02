@@ -30,6 +30,37 @@ pub(crate) struct BrowserController {
 }
 
 impl BrowserController {
+    /// Connects desktop-open requests to the active browser window.
+    /// Invalid external URIs are discarded before the application is activated.
+    pub(crate) fn attach_open_handler(
+        app: &gtk::Application,
+        controller: Rc<RefCell<Option<Self>>>,
+    ) {
+        app.connect_open(move |app, files, _hint| {
+            let urls: Vec<_> = files
+                .iter()
+                .filter_map(|file| {
+                    let uri = file.uri();
+                    crate::navigation::parse_external_uri(uri.as_str()).ok()
+                })
+                .collect();
+            if urls.is_empty() {
+                return;
+            }
+
+            if controller.borrow().is_none() {
+                app.activate();
+            }
+            let browser_ref = controller.borrow();
+            let Some(browser) = browser_ref.as_ref() else {
+                return;
+            };
+            for (index, url) in urls.iter().enumerate() {
+                browser.open_external_url(url, index == 0);
+            }
+        });
+    }
+
     pub(crate) fn open_external_url(&self, uri: &url::Url, reuse_start_tab: bool) {
         let current = self.tabs.borrow().get(&self.active_id.get()).map(|tab| {
             let is_empty_start = tab.stack.visible_child_name().as_deref() == Some("start")
