@@ -1063,3 +1063,11 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - Se detectó que el commit anterior registró los patrones explícitos de puerto en la documentación, pero `src/main.rs` conservaba las reglas antiguas `@@||127.0.0.1^*/allowed.js` y `@@||127.0.0.1^*/result`, incluso en la lista de líneas requeridas. Por tanto, no podía probar la hipótesis descrita en los documentos.
 - Corrección aplicada en `FILTER_LIST` y `required`: `@@||127.0.0.1:*/*allowed.js` y `@@||127.0.0.1:*/*result*`. La siguiente CI será la primera que ejecute realmente esos patrones.
 - No se cambia el motor, la conversión, la UI ni las dependencias del navegador. La prueba sigue aislada y el backend no está aprobado.
+
+
+## 02-01-2027 — Resultado de la ejecución con código desincronizado
+
+- La ejecución `53335393139` terminó en fallo, pero no llegó a ejecutar la fixture WebKit: `compile_fixture_rules` rechazó las excepciones porque `converted_lines` ya no contenía las reglas antiguas `^*` que la comprobación `required` todavía exigía.
+- Esto confirma la discrepancia código/documentación detectada en la revisión; no aporta evidencia sobre si los patrones explícitos de puerto funcionan.
+- Commit `c02a8b5ee1917d50d29f32d8a7b5faa0225f9019` corrige ambos lugares (`FILTER_LIST` y `required`) con los patrones explícitos. La ejecución `53335738774` es la primera que compila y ejecuta esa versión corregida; su resultado queda pendiente.
+- No se integra el motor ni se toca el runtime/UI principal. El panel de Protección del sitio sigue aplazado hasta validar el backend.

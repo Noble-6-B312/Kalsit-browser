@@ -2604,3 +2604,6 @@ No se copiará código de Epiphany. Se adopta únicamente el patrón de propieda
 ### Spike adblock/WebKit — discrepancia de código y documentación (02-01-2027)
 
 La revisión del HEAD `3d2ac37` detectó que el commit anterior había actualizado la documentación, pero no las reglas reales de `experiments/adblock-webkit-spike/src/main.rs`: la fixture aún conservaba los patrones `^*`. Se corrigen tanto `FILTER_LIST` como la lista `required` para que el código y la validación estática usen exactamente `@@||127.0.0.1:*/*allowed.js` y `@@||127.0.0.1:*/*result*`. La ejecución `53335393139` corresponde al código anterior y no puede validar esta corrección. El motor sigue sin aprobarse.
+
+
+Actualización CI (02-01-2027): la ejecución `53335393139` terminó en fallo durante la validación previa a WebKit porque el código aún comprobaba las líneas antiguas `^*`; no llegó a guardar/cargar el filtro. La corrección real de `FILTER_LIST` y `required` está en `c02a8b5`. La nueva ejecución `53335738774` prueba por primera vez ese código corregido.

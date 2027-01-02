@@ -380,3 +380,8 @@ The fifth CI run (`53334933675`) compiled, but the fixture still failed. Its gen
 ## CI follow-up — código y documentación desincronizados
 
 La revisión posterior al commit de patrones explícitos detectó que la documentación había sido actualizada, pero `experiments/adblock-webkit-spike/src/main.rs` todavía contenía `^*` en `FILTER_LIST` y en la comprobación `required`. La ejecución `53335393139` por tanto no prueba la hipótesis del puerto explícito. Ambos lugares del código se corrigen ahora a `@@||127.0.0.1:*/*allowed.js` y `@@||127.0.0.1:*/*result*`. La siguiente ejecución deberá mostrar el JSON nuevo; no se considera validado el backend hasta observar los cuatro comportamientos esperados.
+
+
+## CI follow-up — validación previa no alineada
+
+La ejecución `53335393139` falló en `compile_fixture_rules`: las reglas convertidas ya no coincidían con las líneas antiguas `^*` aún presentes en el arreglo `required`. La prueba terminó antes de guardar el JSON o iniciar la comprobación funcional en WebKit. El commit `c02a8b5` actualiza `FILTER_LIST` y `required` al mismo patrón explícito de puerto. La ejecución `53335738774` es la primera que prueba realmente esa versión; todavía no se declara compatibilidad.
