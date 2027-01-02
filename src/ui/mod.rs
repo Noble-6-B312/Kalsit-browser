@@ -4,6 +4,7 @@
 
 pub(crate) mod browser_controller;
 pub(crate) mod controls;
+pub(crate) mod context_menu;
 pub(crate) mod menu;
 pub(crate) mod new_tab;
 pub(crate) mod toolbar;
