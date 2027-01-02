@@ -197,7 +197,7 @@ Por eso, la unidad de reutilización preferida será **una biblioteca, algoritmo
 - [x] Investigar `adblock-rust` como biblioteca Rust independiente y confirmar su licencia MPL-2.0 y capacidades de filtrado.
 - [x] Separar el motor reutilizable de la capa de producto Shields: filtros de red/cosméticos frente a controles por sitio, cookies, fingerprinting y otras protecciones específicas del navegador.
 - [x] Comparar la ruta de conversión de `adblock-rust` con el filtro de contenido nativo de WebKitGTK y registrar limitaciones y riesgos de compatibilidad.
-- [~] Evaluar la dependencia transitiva y realizar la prueba de integración mínima en Debian 13; el spike aislado ya tiene un workflow CI específico en Debian Trixie/WebKitGTK y está pendiente de resultado. Todavía no se añade al `Cargo.toml` principal.
+- [~] Evaluar la dependencia transitiva y realizar la prueba de integración mínima en Debian 13; primer CI detectó que `webkit6 0.6.1` necesita habilitar explícitamente `gtk4/v4_10` en el spike. Corregido en el experimento; pendiente repetir compilación y prueba funcional. Todavía no se añade al `Cargo.toml` principal.
 - [ ] Diseñar controles propios por sitio, contadores y gestión de listas una vez validado el backend.
 
 **Decisión:** reutilizar el motor `adblock-rust` si supera la prueba aislada; implementar la integración y la UI de Kalsit sobre WebKitGTK. No importar Brave Core, sus componentes C++/Chromium ni afirmar paridad completa con Shields.

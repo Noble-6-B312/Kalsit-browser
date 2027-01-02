@@ -1007,3 +1007,12 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - Se ajustó el spike para devolver código de salida distinto de cero si falla la conversión, la carga del filtro o cualquiera de las cuatro comprobaciones; termina normalmente tras PASS para que CI no quede colgado.
 - El commit que incorpora este workflow debe disparar la ejecución automáticamente. El resultado todavía no se conoce en el momento de registrar este cambio.
 - El workflow no ejecuta el CI completo del navegador ni modifica `main`, el respaldo o PR #4. No se ejecuta nada en el árbol local.
+
+
+## 02-01-2027 — Corrección tras primer CI del spike
+
+- Primera ejecución `53331955714` falló durante `cargo build`, antes de ejecutar la fixture.
+- Diagnóstico del log: `webkit6 0.6.1` genera referencias a `gtk::Accessible`, tipo que gtk-rs solo exporta con la feature `v4_10`; el spike no habilitaba esa feature en su dependencia GTK.
+- El navegador principal ya solicita `gtk4/v4_10`; se alineó el spike con esa configuración sin modificar dependencias principales.
+- El fallo coincide con un problema documentado en el empaquetado de `webkit6 0.6.1`, que se corrige solicitando `gtk4/v4_10` explícitamente.
+- La corrección dispara una nueva ejecución del workflow. No considerar validado el motor hasta que compile y pase la fixture de red/cosmética.

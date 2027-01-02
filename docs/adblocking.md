@@ -348,3 +348,8 @@ cargo run --manifest-path experiments/adblock-webkit-spike/Cargo.toml
 ```
 
 **Status: implementation written, runtime validation pending.** A dedicated GitHub Actions workflow now builds and runs this fixture in a Debian Trixie container with GTK/WebKitGTK and Xvfb when the spike changes on the consolidation branch. The presence of the APIs in the published Rust bindings and the upstream converter is not proof that the generated JSON is accepted or that the four behaviors work. Do not add the dependency to the browser or enable production protection until the fixture reports PASS. The spike is a compatibility test, not the production adblock engine or a full Shields implementation.
+
+
+### Primer resultado CI y corrección
+
+La primera ejecución del workflow (`53331955714`) se detuvo en compilación: `webkit6 0.6.1` referencia `gtk::Accessible`, que requiere habilitar `gtk4/v4_10`. El spike se ha alineado con el feature flag que ya usa el navegador principal. La siguiente ejecución debe confirmar que la compilación continúa y, después, ejecutar la fixture. Este ajuste solo afecta al crate aislado.
