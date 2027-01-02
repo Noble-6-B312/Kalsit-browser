@@ -193,11 +193,13 @@ Por eso, la unidad de reutilización preferida será **una biblioteca, algoritmo
 
 ### Brave
 
-- [x] Investigar `adblock-rust` como biblioteca independiente para filtrado de anuncios y rastreadores.
-- [ ] Evaluar reglas por sitio y controles de privacidad.
-- [ ] Revisar licencias, dependencias y compatibilidad con WebKitGTK antes de adoptar cualquier componente.
+- [x] Investigar `adblock-rust` como biblioteca Rust independiente y confirmar su licencia MPL-2.0 y capacidades de filtrado.
+- [x] Separar el motor reutilizable de la capa de producto Shields: filtros de red/cosméticos frente a controles por sitio, cookies, fingerprinting y otras protecciones específicas del navegador.
+- [x] Comparar la ruta de conversión de `adblock-rust` con el filtro de contenido nativo de WebKitGTK y registrar limitaciones y riesgos de compatibilidad.
+- [~] Evaluar la dependencia transitiva y realizar la prueba de integración mínima en Debian 13; todavía no se añade al `Cargo.toml` principal.
+- [ ] Diseñar controles propios por sitio, contadores y gestión de listas una vez validado el backend.
 
-**Uso previsto:** referencia para protección por sitio y filtrado; no replicar toda la arquitectura de Brave.
+**Decisión:** reutilizar el motor `adblock-rust` si supera la prueba aislada; implementar la integración y la UI de Kalsit sobre WebKitGTK. No importar Brave Core, sus componentes C++/Chromium ni afirmar paridad completa con Shields.
 
 ### Chromium / Chrome
 
@@ -231,13 +233,14 @@ Primero se comprobará qué ofrece actualmente Kalsit y qué puede resolver WebK
 
 ## Bloqueo de anuncios y rastreadores
 
-- [?] Investigar `adblock-rust` y bibliotecas relacionadas.
-- [?] Revisar las capacidades nativas de filtrado de contenido de WebKitGTK.
-- [ ] Comparar compatibilidad con listas de filtros, actualización, excepciones por sitio y consumo.
-- [ ] Diseñar controles transparentes para activar/desactivar protección por sitio.
-- [ ] Decidir una única arquitectura de filtrado para evitar dos motores solapados.
+- [x] Investigar `adblock-rust` y confirmar MPL-2.0, capacidades y límites de conversión.
+- [x] Revisar `WebKitUserContentFilterStore`, `UserContentFilter` y `UserContentManager` en la versión de bindings usada por Kalsit.
+- [x] Elegir una única ruta inicial: `adblock-rust` convierte reglas a content-blocking JSON y WebKitGTK aplica el filtro nativo. La extensión web-process queda como alternativa bloqueada por problemas de contexto/nullability y mayor coste operativo.
+- [x] Distinguir el `ThreatRuntime` antiphishing actual de la futura protección de anuncios/rastreadores; no duplicar ambos sistemas.
+- [~] Comparar cobertura de listas, actualización, excepciones por sitio, reglas cosméticas y consumo mediante un spike local reproducible.
+- [ ] Diseñar controles transparentes por sitio, contadores y gestión de listas cuando el backend demuestre compatibilidad.
 
-**Dirección inicial:** priorizar una solución mantenible y compatible con WebKitGTK; no prometer paridad con Brave hasta verificar cobertura real.
+**Decisión vigente:** `adblock-rust` es el candidato reutilizable; no añadir aún la dependencia al `Cargo.toml` principal. Primero validar en Debian 13 una fixture local de bloqueo de red, excepción, navegación del documento y selector cosmético. No prometer paridad con Brave Shields.
 
 ## Contraseñas
 

@@ -22,7 +22,7 @@
 
 ### Ramas y límites
 - Rama activa: `work/kalsit-consolidacion-2027`.
-- HEAD funcional revisado: `30e48bf65e71d7db563c55253eaa25284a04e7d0` — `Expose settings window entry point within crate`. El siguiente commit documental registrará esta tanda.
+- HEAD revisado antes de esta tanda: `9aea18fc3f20b8ae42c6be683bbdadc8e3b9f0f4` — corrección de propiedad de la tira de pestañas y filtro de historial, seguida de formato. No hay compilación ni pruebas locales registradas.
 - Rama de respaldo: `backup/local-kalsit-2027`, no modificar.
 - `main` permanece intacta. No hacer merge, no borrar ramas y no alterar PR #4 sin autorización.
 - No usar GitHub Actions: cuota agotada. La compilación y las pruebas locales las ejecuta el usuario.
@@ -71,7 +71,7 @@ Commits de referencia:
 | Rama de trabajo | En uso | `work/kalsit-consolidacion-2027` |
 | Verificación del HEAD actual | No verificada | Los resultados CI históricos no validan los commits posteriores; no usar Actions por ahora |
 | Permisos por sitio | Parcial | Backend presente; ciclo completo de UI por terminar |
-| Protección web | Parcial, navegación conectada | Runtime y bloqueo de destinos peligrosos integrados; preferencias del centro aún no conectadas |
+| Protección web | Parcial | ThreatRuntime antiphishing conectado a navegación; ITP activo; bloqueo de anuncios/rastreadores aún no integrado |
 | Traducción del navegador | Parcial | Adaptador y estructuras; motor y enrutamiento integrados pendientes |
 | POC CT2RS | Separada | No mezclar ni sobrescribir con cambios remotos |
 | Perfiles | Base presente | Migración de identidad/rutas pendiente |
@@ -970,3 +970,16 @@ Usar una fila por ejecución: `fecha | commit | entorno | comando/caso | resulta
 - Revisión estática de la transformación: se actualizaron los siete literales de `TabCreationContext` en `main.rs`, el contexto del controlador y el contexto anidado de popups; no quedan referencias a `CUSTOM_TAB_STRIP` ni `HISTORY_FILTER`.
 - No se ejecutaron `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni GitHub Actions. Se requiere validación local antes de considerar el cambio verificado.
 - `main`, el respaldo, el PR #4 y el árbol local permanecen intactos.
+
+
+## 02-01-2027 — Investigación de Brave Shields y selección de arquitectura
+
+- HEAD de partida verificado: `9aea18fc3f20b8ae42c6be683bbdadc8e3b9f0f4` en `work/kalsit-consolidacion-2027`. Se leyeron Plan 1, Plan 2 y `docs/adblocking.md` antes de continuar.
+- Inspeccionado el estado existente: `profile::create_persistent_session` y `create_ephemeral_session` activan ITP de WebKit; `ThreatRuntime`/`threat_guard` clasifican destinos peligrosos con una lista local. Esto último no es filtrado de anuncios ni interceptación de cada recurso.
+- Consultado el repositorio oficial `brave/adblock-rust`: el crate independiente `adblock` está en Rust, versión upstream 0.14.0, edición 2024 y MPL-2.0. Expone parsing/matching y conversión a reglas de content-blocking. La licencia permite reutilización con obligaciones de avisos y disponibilidad de código fuente cubierto; no autoriza a redistribuir automáticamente listas de terceros.
+- Revisada la capa Shields como conjunto de funciones, no como una biblioteca única. La UI/gestión por sitio y varias protecciones de Brave dependen de servicios e integración propios del navegador/Chromium; no se trasladarán a Kalsit. Se reutilizaría el motor Rust y se implementaría la política/UI propia.
+- Se confirma la dirección técnica ya registrada en `docs/adblocking.md`: `adblock-rust` → content-blocking JSON → `WebKitUserContentFilterStore`/`UserContentManager`. La ruta `WebKitWebProcessExtension` no se elige como primera implementación: el binding auditado presenta una discrepancia de nullability y el callback no entrega contexto suficiente para clasificar correctamente todos los recursos.
+- Protección a separar por capas: (1) anuncios/rastreadores mediante filtros, (2) cookies/almacenamiento mediante ITP y APIs WebKit, (3) fingerprinting como investigación aparte, (4) phishing mediante el ThreatRuntime ya existente. No duplicar ITP ni el feed antiphishing.
+- **Archivos modificados en esta tanda:** `docs/adblocking.md`, `docs/KALSIT-PLAN.md` y `docs/KALSIT-PLAN-2.md`. Sin cambios funcionales ni dependencias añadidas.
+- Siguiente paso: crear un spike aislado y determinista para comprobar conversión y aplicación real en WebKitGTK 2.54.5, con fixture local de bloqueo, excepción, documento y cosmético. Mantener el runtime normal de Kalsit intacto hasta superar esa prueba.
+- No se ejecutaron `cargo fmt`, `cargo check`, `cargo test`, `cargo run` ni Actions. `main`, el respaldo, PR #4 y el árbol local permanecen intactos.

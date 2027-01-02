@@ -220,6 +220,42 @@ A site-level allowlist should disable the browser's content filter for that orig
 - Do not claim the same blocking coverage as Brave.
 - Do not add `adblock` to the main `Cargo.toml` until the isolated integration spike succeeds.
 
+## What can actually be reused from Brave Shields
+
+“Shields” is not one portable library. It is a product layer that combines several independent mechanisms, some tied to Chromium/Brave internals. Kalsit should reuse the portable engine and independently implement only the protections that WebKitGTK can support safely.
+
+### Reuse directly: adblock-rust
+
+- The standalone Rust crate `adblock` is the engine used by Brave's native blocker. It supports network matching, cosmetic filtering, resource replacements, Hosts syntax and uBlock Origin extensions. Its current upstream package is version 0.14.0, edition 2024, and declares MPL-2.0.
+- The crate can be integrated as a normal Rust dependency; it does not require Chromium, Blink, CXX or Brave's browser core. Kalsit must still review the resolved dependency tree, preserve MPL notices and make the corresponding covered source available when distributing the executable.
+- Reuse the engine/parser and its conversion support; do not copy Brave's C++/CXX wrapper, Chromium services, browser UI, or internal profile/network plumbing.
+- Filter-list data is a separate licensing and maintenance question. A permissive engine license does not grant rights to redistribute every list. Keep list source, license, update policy and enabled status explicit.
+
+### Reimplement with WebKitGTK / Kalsit
+
+| Shields capability | Kalsit path | Decision |
+|---|---|---|
+| Network ad/tracker filtering | `adblock-rust` → WebKit content-blocking JSON → `UserContentFilterStore` / `UserContentManager` | Leading implementation path; prove rule compatibility on Debian 13 first. |
+| Cosmetic hiding | Supported cosmetic rules converted by `adblock-rust` and applied by WebKit content filters | Separate test and coverage report; no scriptlets assumed. |
+| Per-site controls / blocked count | Kalsit's own origin policy and request/filter diagnostics | Reimplement; not portable from Brave's browser UI. |
+| Third-party cookies / tracking | WebKit ITP and `NetworkSession` policy | ITP is already explicitly enabled for normal and ephemeral sessions; test real sites before adding another cookie layer. |
+| Fingerprinting protection | WebKit-supported settings plus narrowly scoped Kalsit policy, if available | Research separately. Brave's API randomization and Chromium patches are not drop-in components. |
+| HTTPS upgrades | WebKit/network stack and Kalsit navigation policy | Audit existing HSTS/upgrade behavior before implementing another layer. |
+| Phishing / malware | Existing local `ThreatRuntime` and navigation guard | Separate from adblock. Do not duplicate its feed or confuse its status with ad/tracker protection. |
+| Resource replacement, scriptlets, CSP, query cleanup, bounce tracking | Browser-specific logic or engine extensions | Defer until a concrete WebKit-compatible design and tests exist. |
+
+Brave's own Shields description groups ad/tracker blocking, storage/cookie controls and fingerprinting under one user-facing panel, but those controls do not imply a shared implementation. Its desktop feature matrix also includes per-site switches; Kalsit should copy the clarity of the control model, not the Chromium-specific implementation.
+
+### Current Kalsit baseline
+
+- `profile::create_persistent_session` and `create_ephemeral_session` explicitly enable WebKit ITP. This is an existing tracking-protection layer, not an ad blocker and not proof that every tracker is blocked.
+- `ThreatRuntime` loads and exposes a locally verified threat list for dangerous navigation destinations. That work is not a network request filter for ads or analytics.
+- There is no `adblock` dependency, compiled WebKit content filter, downloaded ad list or Shields-style per-site adblock control in the current runtime.
+
+### Decision
+
+Adopt `adblock-rust` as the leading reusable engine candidate under MPL-2.0, but keep the already documented native WebKit content-filter experiment as the first integration route. Do not import Brave's browser core or build a custom request proxy. Do not claim “Brave Shields parity”. The first milestone is a deterministic local fixture proving network block + exception + document navigation + cosmetic selector on the actual Debian 13 WebKitGTK 2.54.5 runtime.
+
 ## Current status
 
 Research and documentation only. No blocker code, Cargo dependency, downloaded list, or WebKit filter has been added. No build or runtime test has been performed. GitHub Actions remains off-limits while the user's quota is exhausted.
