@@ -38,3 +38,9 @@ pub(crate) fn allocate_tab_id(tabs: &Tabs, next_id: &Cell<u32>) -> u32 {
     next_id.set(candidate.wrapping_add(1));
     candidate
 }
+
+/// Cierra la página correspondiente a una pestaña del TabView.
+pub(crate) fn close_tab(tab_view: &adw::TabView, page: &gtk::Box) {
+    let tab_page = tab_view.page(page);
+    tab_view.close_page(&tab_page);
+}

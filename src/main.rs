@@ -2075,11 +2075,6 @@ fn refresh_custom_tab_strip(tab_view: &adw::TabView, strip: &gtk::Box) {
     }
 }
 
-fn close_tab(tab_view: &adw::TabView, page: &gtk::Box) {
-    let tab_page = tab_view.page(page);
-    tab_view.close_page(&tab_page);
-}
-
 thread_local! {
     // Decode the bundled start-page artwork once per UI thread. Every tab can
     // share the immutable GDK texture instead of decoding a fresh copy.
@@ -2523,7 +2518,7 @@ pub(crate) fn append_tab(
             weak_tab_view_for_close.upgrade(),
             weak_page_for_close.upgrade(),
         ) {
-            close_tab(&tab_view, &page);
+            ui::tabs::close_tab(&tab_view, &page);
         }
     });
 
@@ -4627,7 +4622,7 @@ button.kalsit-shortcut { background: rgba(30,42,90,0.72); border: 1px solid rgba
                     if let Some(tab_page) = tab_view_for_keys.selected_page() {
                         let child = tab_page.child();
                         if let Ok(page) = child.downcast::<gtk::Box>() {
-                            close_tab(&tab_view_for_keys, &page);
+                            ui::tabs::close_tab(&tab_view_for_keys, &page);
                         }
                     }
                 }
